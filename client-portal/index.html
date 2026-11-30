@@ -21,6 +21,18 @@
     .phead .brand span { font-family: var(--mono); font-size: 11px; letter-spacing: .18em; color: var(--soft); text-transform: uppercase; }
     .pclinic { font-size: 26px; font-weight: 700; letter-spacing: -.02em; margin: 18px 0 2px; }
     .pupdated { color: var(--soft); font-size: 12.5px; margin-bottom: 20px; }
+    /* Εβδομάδα = κουμπί που ανοίγει (ήρθαν / δεν ήρθαν / υπολογισμός αμοιβής) */
+    details.wk { margin-bottom: 10px; overflow: hidden; }
+    details.wk > summary { list-style: none; cursor: pointer; display: flex; align-items: center; gap: 8px; flex-wrap: wrap; padding: 13px 16px; font-size: 13.5px; user-select: none; -webkit-user-select: none; }
+    details.wk > summary::-webkit-details-marker { display: none; }
+    details.wk > summary::before { content: "›"; display: inline-block; font-weight: 700; font-size: 16px; line-height: 1; color: var(--soft); transition: transform .15s; }
+    details.wk[open] > summary::before { transform: rotate(90deg); }
+    details.wk > summary:hover { background: rgba(0, 0, 0, .035); }
+    details.wk .wkamt { margin-left: auto; }
+    details.wk .wkbody { border-top: 1px solid var(--hair); padding-bottom: 6px; }
+    details.wk h4 { margin: 14px 16px 6px; font-size: 12px; letter-spacing: .06em; text-transform: uppercase; color: var(--soft); display: flex; align-items: center; gap: 8px; }
+    details.wk .wkempty { padding: 2px 16px 10px; color: var(--soft); font-size: 12.5px; }
+    details.wk .tablewrap { border-radius: 0; }
   </style>
 <script src="/app/shared/nozoom.js"></script>
   <script src="https://accounts.google.com/gsi/client" async defer></script>

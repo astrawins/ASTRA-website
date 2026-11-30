@@ -92,7 +92,7 @@ document.getElementById('pTabs').addEventListener('click', (e) => {
 
 async function load() {
   const body = document.getElementById('pBody');
-  let stats, camps, leads, bills = [], clinic = null, archive = [];
+  let stats, camps, leads, bills = [], clinic = null, archive = [], noshows = null;
   try {
     [stats, camps, leads] = await Promise.all([
       rest('monthly_stats?select=*&order=month.desc&limit=24'),
@@ -106,13 +106,15 @@ async function load() {
     } catch { bills = []; clinic = null; }
     /* Αρχείο παλιών leads που κάλεσε η astra: προαιρετικό — χωρίς view ή χωρίς εγγραφές, το tab δεν εμφανίζεται. */
     try { archive = await rest('client_archive?select=*&order=created_time.desc.nullslast&limit=2000'); } catch { archive = []; }
+    /* Ποιοι δεν ήρθαν / ακύρωσαν και πότε (ιστορικό): προαιρετικό — χωρίς το view πέφτουμε στο τωρινό στάδιο των leads. */
+    try { noshows = await rest('client_noshows?select=*&order=at.desc&limit=1000'); } catch { noshows = null; }
   } catch (e) {
     if (String(e.message).includes('session')) { location.href = '/login/'; return; }
     body.innerHTML = '<div class="card empty">Πρόβλημα φόρτωσης: ' + esc(e.message) + '</div>';
     return;
   }
   stats = stats.map(toCamel); camps = camps.map(toCamel);
-  D = { stats, camps, leads: leads.map(toCamel), bills: (bills || []).map(toCamel), clinic, archive: (archive || []).map(toCamel) };
+  D = { stats, camps, leads: leads.map(toCamel), bills: (bills || []).map(toCamel), clinic, archive: (archive || []).map(toCamel), noshows: Array.isArray(noshows) ? noshows.map(toCamel) : null };
   document.getElementById('archiveTab').hidden = !D.archive.length;
   const open = D.bills.filter((b) => (b.payStatus || 'pending') !== 'paid').length;
   document.getElementById('billsTab').hidden = !clinic;
@@ -247,7 +249,7 @@ function renderAppts() {
   const body = document.getElementById('pBody');
   const _n = new Date(); const today = _n.getFullYear() + '-' + String(_n.getMonth() + 1).padStart(2, '0') + '-' + String(_n.getDate()).padStart(2, '0');
   const rv = D.leads.filter((l) => l.status === 'rv').sort((a, b) => String(a.nextAction || '9999').localeCompare(String(b.nextAction || '9999')));
-  const shown = D.leads.filter((l) => l.attendedAt && (['show', 'won'].includes(l.status) || l.status === 'lost')).sort((a, b) => String(b.createdTime).localeCompare(String(a.createdTime))).slice(0, 15);
+  const weeks = weeksData();
   const row = (l) => `<div class="todayrow" data-id="${l.id}">
       <div class="who"><b>${esc(l.name)}</b><div class="sub">${esc(l.phone || '')}</div></div>
       <span class="due ${l.nextAction && l.nextAction < today ? 'over' : ''}">${l.nextAction ? new Date(l.nextAction).toLocaleDateString('el-GR', { weekday: 'short', day: 'numeric', month: 'short' }) + (l.apptTime ? ' · ' + hhmm(l.apptTime) : '') : 'χωρίς ημερομηνία'}</span>
@@ -261,8 +263,9 @@ function renderAppts() {
     <h3 class="sectionhead" style="margin-top:0">Κλεισμένα ραντεβού <span class="chip rv">${rv.length}</span></h3>
     <p style="color:var(--soft);font-size:13px;margin:-4px 0 12px">Επιβεβαιώστε ποιοι προσήλθαν — η αμοιβή της astra χρεώνεται μόνο για τα ραντεβού που έγιναν, και η ομάδα μας κάνει follow-up σε όσους δεν ήρθαν. Αν γράψετε και το ποσό που πλήρωσε ο ασθενής, υπολογίζεται το καθαρό σας κέρδος.</p>
     <div class="card section">${rv.length ? rv.map(row).join('') : '<div class="empty">Κανένα εκκρεμές ραντεβού.</div>'}</div>
-    ${shown.length ? `<h3 class="sectionhead">Επιβεβαιωμένα — ήρθαν <span class="chip show">${shown.length}</span></h3>
-    <div class="card">${shown.map((l) => `<div class="todayrow"><div class="who"><b>${esc(l.name)}</b></div>${l.status === 'lost' ? '<span class="chip plain" title="Ήρθε στο ιατρείο αλλά δεν αγόρασε — χωρίς χρέωση">Ήρθε · χωρίς αγορά</span>' : '<span class="chip show">Ήρθε ✓</span>'}</div>`).join('')}</div>` : ''}`;
+    ${weeks.length ? `<h3 class="sectionhead">Ραντεβού ανά εβδομάδα</h3>
+    <p style="color:var(--soft);font-size:13px;margin:-4px 0 12px">Πατήστε μια εβδομάδα για να δείτε ποιοι ήρθαν, ποιοι δεν ήρθαν και πώς βγαίνει η αμοιβή της astra για κάθε ραντεβού.</p>
+    ${weeks.map((w, i) => weekBlock(w, i === 0)).join('')}` : ''}`;
 }
 document.getElementById('pBody').addEventListener('click', async (e) => {
   const b = e.target.closest('[data-mark]'); if (!b) return;
@@ -296,12 +299,46 @@ function leadDetails(l) {
     || '<span style="color:var(--soft)">—</span>';
 }
 /* ---- Tab «Πορεία ενδιαφερομένων» ---- */
-let journeyQ = '';
+let journeyQ = '', journeyF = '';
+/* Κάθε chip είναι κουμπί-φίλτρο, όπως στο εσωτερικό dashboard: κλικ δείχνει μόνο αυτά, ξανά κλικ (ή «Ενεργά») τα καθαρίζει.
+   Χωρίς φίλτρο φαίνονται όλα εκτός από όσα δεν προχώρησαν. */
+const J_STAGES = [['neo', 'neo', 'Νέα επικοινωνία', ['neo']], ['noans', 'noans', 'Δεν απάντησε', ['noans']], ['epik', 'epik', 'Σε επικοινωνία', ['epik', 'think']],
+  ['rv', 'rv', 'Ραντεβού κλεισμένο', ['rv']], ['noshow', 'noshow', 'Δεν ήρθε · ξανακαλούμε', ['noshow']], ['cancel', 'cancel', 'Ακύρωσε · ξανακαλούμε', ['cancel']],
+  ['won', 'won', 'Ήρθε στο ιατρείο', ['show', 'won']], ['lost', 'lost', 'Δεν προχώρησε', ['lost']]];
+const J_APPTS = [['rvtoday', '📅 Ραντεβού σήμερα', 0, 0], ['rv1', '📞 Αύριο', 1, 1], ['rv2', '📅 Μεθαύριο', 2, 2], ['rv3', '📅 Σε 3 μέρες', 3, 3], ['rvweek', '📅 Εβδομάδα', 0, 7]];
+const jMatch = (k) => {
+  const s = J_STAGES.find((x) => x[0] === k); if (s) return (l) => s[3].includes(l.status);
+  const a = J_APPTS.find((x) => x[0] === k); if (a) { const from = addDays(a[2]), to = addDays(a[3]); return (l) => l.status === 'rv' && !!l.nextAction && String(l.nextAction).slice(0, 10) >= from && String(l.nextAction).slice(0, 10) <= to; }
+  return (l) => l.status !== 'lost';
+};
 function renderJourney() {
   const body = document.getElementById('pBody');
-  let ls = D.leads;
+  const isAppt = J_APPTS.some((x) => x[0] === journeyF);
+  let ls = D.leads.filter(jMatch(journeyF));
   if (journeyQ) ls = ls.filter((l) => (l.name + ' ' + (l.phone || '')).toLowerCase().includes(journeyQ.toLowerCase()));
-  const counts = Object.keys(P_STAGE).map((k) => `<span class="chip ${P_STAGE[k][1]}">${P_STAGE[k][0]} · ${D.leads.filter((l) => l.status === k).length}</span>`).join('');
+  if (isAppt) ls = [...ls].sort((a, b) => (String(a.nextAction || '') + (hhmm(a.apptTime) || '99')).localeCompare(String(b.nextAction || '') + (hhmm(b.apptTime) || '99')));
+  const chip = (k, cls, label, n) => `<button type="button" class="chip ${cls}${journeyF === k ? ' on' : ''}" data-jf="${k}" title="${journeyF === k ? 'Κλικ για όλα' : 'Κλικ: μόνο αυτά'}">${label} · ${n}</button>`;
+  const counts = J_STAGES.map(([k, cls, label]) => chip(k, cls, label, D.leads.filter(jMatch(k)).length)).join('')
+    + J_APPTS.map(([k, label]) => { const x = D.leads.filter(jMatch(k)); return chip(k, 'rv', label, x.length); }).join('')
+    + `<button type="button" class="chip plain${journeyF ? '' : ' on'}" data-jf="" title="Όλα εκτός από όσα δεν προχώρησαν">Ενεργά ${D.leads.filter((l) => l.status !== 'lost').length}</button>`;
+  const apptTable = () => {
+    const conf = ls.filter((l) => l.confirmedAt).length;
+    return `<div style="padding:12px 16px;border-bottom:1px solid var(--hair)"><b>${esc((J_APPTS.find((x) => x[0] === journeyF) || [])[1] || '')}</b> · ${ls.length} σύνολο · <span style="color:var(--good)">${conf} επιβεβαιωμένα τηλεφωνικά</span></div>`
+      + (ls.length ? `<table><thead><tr><th>Ημέρα</th><th>Ώρα</th><th>Ασθενής</th><th>Τηλέφωνο</th><th>Στοιχεία & σχόλια</th><th>Επιβεβαίωση</th></tr></thead><tbody>${ls.map((l) => `<tr>
+          <td style="white-space:nowrap">${dShort(l.nextAction)}</td><td class="mono"><b>${hhmm(l.apptTime) || '—'}</b></td><td><b>${esc(l.name)}</b></td>
+          <td class="mono" style="font-size:12.5px">${l.phone ? `<a href="tel:${esc(telHref(l.phone))}">${esc(l.phone)}</a>` : '—'}</td>
+          <td style="font-size:12.5px;max-width:300px">${leadDetails(l)}</td>
+          <td style="white-space:nowrap">${l.confirmedAt ? '<span class="chip show">Επιβεβαιωμένο ✓</span>' : '<span class="chip plain">Ανεπιβεβαίωτο</span>'}</td></tr>`).join('')}</tbody></table>`
+        : '<div class="empty">Κανένα ραντεβού εδώ.</div>');
+  };
+  if (isAppt) {
+    body.innerHTML = `<div class="pill-row">${counts}</div>
+      <div class="filters"><input id="jSearch" placeholder="Αναζήτηση ονόματος ή τηλεφώνου…" value="${esc(journeyQ)}" style="min-width:240px"></div>
+      <div class="card tablewrap">${apptTable()}</div>`;
+    const sa = document.getElementById('jSearch');
+    sa.addEventListener('input', () => { journeyQ = sa.value; renderJourney(); const s2 = document.getElementById('jSearch'); s2.focus(); s2.setSelectionRange(s2.value.length, s2.value.length); });
+    return;
+  }
   body.innerHTML = `
     <div class="pill-row">${counts}</div>
     <div class="filters"><input id="jSearch" placeholder="Αναζήτηση ονόματος ή τηλεφώνου…" value="${esc(journeyQ)}" style="min-width:240px"></div>
@@ -368,6 +405,11 @@ function renderLeadsMgr() {
   const si = document.getElementById('mSearch');
   si.addEventListener('input', () => { mQ = si.value; renderLeadsMgr(); const s2 = document.getElementById('mSearch'); s2.focus(); s2.setSelectionRange(s2.value.length, s2.value.length); });
 }
+document.getElementById('pBody').addEventListener('click', (e) => {
+  if (pTab !== 'journey') return;
+  const b = e.target.closest('[data-jf]'); if (!b) return;
+  journeyF = journeyF === b.dataset.jf ? '' : b.dataset.jf; renderJourney();
+});
 document.getElementById('pBody').addEventListener('click', async (e) => {
   if (pTab !== 'leads') return;
   const fb = e.target.closest('[data-mf]'); if (fb) { mFilter = fb.dataset.mf; renderLeadsMgr(); return; }
@@ -416,6 +458,66 @@ function currentWeekEstimate() {
   const net = share ? items.reduce((s, l) => s + (+l.amount || 0) / 1.24, 0) * ((+c.sharePct || 50) / 100) : items.reduce((s, l) => s + leadFee(c, l), 0);
   return { w, share, n: items.length, net: +net.toFixed(2), gross: +(net * 1.24).toFixed(2), pct: +c.sharePct || 50, fee: +c.apptFee || 50, opts: Array.isArray(c.feeOptions) ? c.feeOptions : [] };
 }
+/* ---- Ραντεβού ανά εβδομάδα (Δευ–Κυρ): ποιοι ήρθαν (με τον υπολογισμό της αμοιβής ανά ραντεβού) και ποιοι δεν ήρθαν.
+   Ίδιο μπλοκ στα tabs «Ραντεβού» και «Οφειλές». Κλεισμένη εβδομάδα → τα ραντεβού της εκκαθάρισης (billing.lead_ids). ---- */
+const weekOf = (day) => { const s = new Date(String(day).slice(0, 10) + 'T12:00:00'); s.setDate(s.getDate() - ((s.getDay() + 6) % 7)); const e = new Date(s); e.setDate(s.getDate() + 6); return { start: isoDay(s), end: isoDay(e) }; };
+const validDay = (d) => /^\d{4}-\d{2}-\d{2}/.test(String(d || ''));
+const dShort = (x) => (validDay(x) ? new Date(String(x).slice(0, 10) + 'T12:00:00').toLocaleDateString('el-GR', { weekday: 'short', day: 'numeric', month: 'short' }) : '—');
+const isShareModel = () => !!D.clinic && D.clinic.billingModel === 'share';
+/* Αμοιβή astra για ένα ραντεβού: 50 % (ή share_pct) του ποσού ΧΩΡΙΣ ΦΠΑ (ποσό ÷ 1,24)· χωρίς ποσό / σταθερή αμοιβή → leadFee. */
+const astraFee = (l) => { const c = D.clinic || {}; return isShareModel() ? +(((+l.amount || 0) / 1.24) * ((+c.sharePct || 50) / 100)).toFixed(2) : leadFee(c, l); };
+function weeksData() {
+  const W = {};
+  const get = (day) => { const w = weekOf(day); return W[w.start] || (W[w.start] = { ...w, came: [], free: [], missed: [], bill: null }); };
+  const billed = {};
+  D.bills.forEach((b) => { if (!validDay(b.periodStart)) return; const w = get(b.periodStart); w.bill = b; (b.leadIds || []).forEach((id) => { billed[id] = w.start; }); });
+  D.leads.forEach((l) => {
+    if (['show', 'won'].includes(l.status)) {
+      const day = l.attendedAt || l.saleDate || l.createdTime;
+      if (billed[l.id]) W[billed[l.id]].came.push(l); else if (validDay(day)) get(day).came.push(l);
+    } else if (l.status === 'lost' && validDay(l.attendedAt)) get(l.attendedAt).free.push(l); // ήρθε χωρίς αγορά — χωρίς χρέωση
+  });
+  const ev = D.noshows
+    ? D.noshows.map((n) => ({ id: n.leadId, name: n.name, day: isoDay(new Date(n.at)), kind: n.kind }))
+    : D.leads.filter((l) => ['noshow', 'cancel'].includes(l.status) && validDay(l.nextAction)).map((l) => ({ id: l.id, name: l.name, day: String(l.nextAction).slice(0, 10), kind: l.status }));
+  ev.forEach((x) => { if (!validDay(x.day)) return; const w = get(x.day); if (!w.missed.some((m) => m.id === x.id)) w.missed.push(x); });
+  const day = (l) => String(l.attendedAt || l.saleDate || l.createdTime || '');
+  return Object.values(W).map((w) => {
+    const here = new Set([...w.came, ...w.free].map((l) => l.id)); // ακύρωσε/δεν ήρθε αλλά τελικά ήρθε την ίδια εβδομάδα → μόνο στους «ήρθαν»
+    return { ...w, came: w.came.sort((a, b) => day(a).localeCompare(day(b))), missed: w.missed.filter((m) => !here.has(m.id)).sort((a, b) => a.day.localeCompare(b.day)) };
+  }).filter((w) => w.bill || w.came.length || w.free.length || w.missed.length).sort((a, b) => b.start.localeCompare(a.start));
+}
+function weekBlock(w, open) {
+  const c = D.clinic; const b = w.bill; const cur = w.start === thisWeek().start;
+  const share = isShareModel(); const pct = share ? (+c.sharePct || 50) : 50;
+  const net = b ? +b.total : +w.came.reduce((s, l) => s + astraFee(l), 0).toFixed(2);
+  const vat = b ? +b.vat : +(net * 0.24).toFixed(2); const gross = b ? +b.gross : +(net + vat).toFixed(2);
+  const pc = b ? (PAY[b.payStatus || 'pending'] || PAY.pending) : null;
+  const nCame = w.came.length + w.free.length;
+  const cameRows = w.came.map((l) => {
+    const amt = +l.amount || 0; const byAmt = amt > 0 && (share || !(c && c.feeFixed));
+    return `<tr><td><b>${esc(l.name)}</b></td><td class="mono" style="white-space:nowrap">${dShort(l.attendedAt || l.saleDate || l.createdTime)}</td>
+      <td class="num">${amt > 0 ? eur(amt) : '—'}</td>
+      ${c ? `<td class="num">${byAmt ? eur(amt / 1.24) : '—'}</td>
+      <td class="num"><b>${eur(astraFee(l))}</b>${byAmt ? '' : `<div style="font-size:11px;font-weight:400;color:var(--soft)">${c.feeFixed ? 'σταθερή αμοιβή' : 'δεν έχει καταχωρηθεί ποσό'}</div>`}</td>` : ''}</tr>`;
+  }).join('') + w.free.map((l) => `<tr><td><b>${esc(l.name)}</b></td><td class="mono" style="white-space:nowrap">${dShort(l.attendedAt)}</td><td class="num">—</td>${c ? '<td class="num">—</td><td class="num"><b>' + eur(0) + '</b><div style="font-size:11px;font-weight:400;color:var(--soft)">ήρθε χωρίς αγορά</div></td>' : ''}</tr>`).join('');
+  const foot = c && w.came.length ? `<tr><td colspan="4" style="text-align:right;color:var(--soft)">Αμοιβή astra (καθαρό)</td><td class="num"><b>${eur(net)}</b></td></tr>
+      <tr><td colspan="4" style="text-align:right;color:var(--soft)">ΦΠΑ 24%</td><td class="num">${eur(vat)}</td></tr>
+      <tr><td colspan="4" style="text-align:right"><b>Σύνολο ${b ? 'εκκαθάρισης' : '(εκτίμηση)'}</b></td><td class="num"><b>${eur(gross)}</b></td></tr>` : '';
+  return `<details class="card wk"${open ? ' open' : ''}>
+    <summary><b class="mono">${wkText(w.start, w.end)}</b>
+      <span class="chip won">${nCame} ${nCame === 1 ? 'ήρθε' : 'ήρθαν'}</span>
+      <span class="chip ${w.missed.length ? 'lost' : 'plain'}">${w.missed.length} δεν ${w.missed.length === 1 ? 'ήρθε' : 'ήρθαν'}</span>
+      ${c ? `<span class="wkamt mono"><b>${eur(gross)}</b></span>` : ''}
+      ${pc ? `<span class="chip ${pc[1]}">${pc[0]}</span>` : (cur ? '<span class="chip plain">τρέχουσα · κλείνει τη Δευτέρα</span>' : '')}</summary>
+    <div class="wkbody">
+      <h4>Ήρθαν <span class="chip won">${nCame}</span></h4>
+      ${nCame ? `<div class="tablewrap"><table><thead><tr><th>Ασθενής</th><th>Ημέρα</th><th class="num">Πλήρωσε</th>${c ? `<th class="num">Χωρίς ΦΠΑ (÷ 1,24)</th><th class="num">Αμοιβή astra (${pct}%)</th>` : ''}</tr></thead><tbody>${cameRows}${foot}</tbody></table></div>` : '<div class="wkempty">Κανένα ραντεβού που να έγινε αυτή την εβδομάδα.</div>'}
+      <h4>Δεν ήρθαν <span class="chip ${w.missed.length ? 'lost' : 'plain'}">${w.missed.length}</span></h4>
+      ${w.missed.length ? w.missed.map((m) => `<div class="todayrow"><div class="who"><b>${esc(m.name)}</b></div><span class="due">${dShort(m.day)}</span><span class="chip ${m.kind === 'cancel' ? 'cancel' : 'noshow'}" style="margin-left:auto">${m.kind === 'cancel' ? 'Ακύρωσε' : 'Δεν ήρθε'}</span></div>`).join('')
+        + '<div class="wkempty" style="padding-top:6px">Χωρίς χρέωση — η ομάδα της astra τους ξανακαλεί για νέο ραντεβού.</div>' : '<div class="wkempty">Κανείς ✓</div>'}
+    </div></details>`;
+}
 function renderBills() {
   const body = document.getElementById('pBody');
   const est = currentWeekEstimate();
@@ -429,15 +531,11 @@ function renderBills() {
   const how = est ? `<p style="color:var(--soft);font-size:13px;margin:-4px 0 14px">${est.share
     ? `Η αμοιβή της astra είναι ${est.pct}% επί του καθαρού ποσού (χωρίς ΦΠΑ) κάθε πώλησης που κλείνει. Κάθε Δευτέρα κλείνει η εκκαθάριση της προηγούμενης εβδομάδας· τα ποσά παρακάτω περιλαμβάνουν ΦΠΑ 24%.`
     : `Η αμοιβή της astra είναι το 50% της καθαρής αξίας (χωρίς ΦΠΑ) όσων πληρώθηκαν σε κάθε ραντεβού που πραγματοποιήθηκε (αν δεν έχει καταχωρηθεί ακόμη ποσό: ${est.opts.length ? est.opts.map((o) => `${esc(o.label)}: ${eur(o.fee)}`).join(' · ') : eur(est.fee)}) (το επιβεβαιώνετε με «Έγινε» στην καρτέλα Ραντεβού). Κάθε Δευτέρα κλείνει η εκκαθάριση της προηγούμενης εβδομάδας· τα ποσά παρακάτω περιλαμβάνουν ΦΠΑ 24%.`}</p>` : '';
-  const rows = D.bills.map((b) => {
-    const pc = PAY[b.payStatus || 'pending'] || PAY.pending;
-    const items = b.model === 'share' ? `${b.sales} πωλήσεις × ${+b.sharePct}%` : `${b.appts} ραντεβού × ${eur(+b.fee)}`;
-    return `<tr><td class="mono"><b>${wkText(b.periodStart, b.periodEnd)}</b></td><td>${items}</td><td class="num">${eur(+b.total)}</td><td class="num">${eur(+b.vat)}</td><td class="num"><b>${eur(+b.gross)}</b></td><td><span class="chip ${pc[1]}">${pc[0]}</span>${b.paidAt ? `<div style="font-size:11px;color:var(--soft)">${new Date(b.paidAt).toLocaleDateString('el-GR', { day: 'numeric', month: 'short' })}</div>` : ''}</td></tr>`;
-  }).join('');
+  /* Κάθε εβδομάδα = κουμπί που ανοίγει: ποιοι ήρθαν (πλήρωσε → χωρίς ΦΠΑ → 50 %), ποιοι δεν ήρθαν, σύνολο εκκαθάρισης. */
+  const weeks = weeksData().filter((w) => w.bill || w.came.length);
   body.innerHTML = tiles + `<h3 class="sectionhead">Εβδομαδιαίες εκκαθαρίσεις</h3>` + how
-    + `<div class="card tablewrap"><table><thead><tr><th>Εβδομάδα</th><th>Υπολογισμός</th><th class="num">Καθαρό</th><th class="num">ΦΠΑ</th><th class="num">Σύνολο</th><th>Κατάσταση</th></tr></thead><tbody>
-      ${rows || '<tr><td colspan="6" class="empty">Καμία εκκαθάριση ακόμα — η πρώτη κλείνει την επόμενη Δευτέρα.</td></tr>'}</tbody></table></div>
-    <p style="color:var(--soft);font-size:12.5px;margin-top:22px">Η πληρωμή γίνεται αυτόματα με την πάγια εντολή SEPA, ή με τραπεζική κατάθεση αν δεν έχει ενεργοποιηθεί. Για οτιδήποτε: info@astramarketing.gr</p>`;
+    + (weeks.length ? weeks.map((w, i) => weekBlock(w, i === 0)).join('') : '<div class="card empty">Καμία εκκαθάριση ακόμα — η πρώτη κλείνει την επόμενη Δευτέρα.</div>')
+    + `<p style="color:var(--soft);font-size:12.5px;margin-top:22px">Η πληρωμή γίνεται αυτόματα με την πάγια εντολή SEPA, ή με τραπεζική κατάθεση αν δεν έχει ενεργοποιηθεί. Για οτιδήποτε: info@astramarketing.gr</p>`;
 }
 /* ---- Tab «Ημερολόγιο»: το Google Calendar της κλινικής μέσα στο portal — σύνδεση ΜΙΑ φορά, μετά για πάντα ---- */
 const CAL = { status: null, offset: 0, cache: {}, loading: false };
