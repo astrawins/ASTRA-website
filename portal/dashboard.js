@@ -2682,12 +2682,22 @@ async function metaSyncAll(silent) {
       let ins;
       try { ins = await metaInsights(s.metaToken, t.account, t.since); }
       catch (e) { errs.push(t.name + ': ' + e.message); continue; }
-      for (const hit0 of ins) {
+      // Καμπάνιες με το ίδιο όνομα στο Meta αθροίζονται σε μία γραμμή
+      const byName = new Map();
+      for (const h of ins) {
+        const k = h.name.trim().toLowerCase(), p = byName.get(k);
+        if (p) { p.spend = +(p.spend + h.spend).toFixed(2); p.impressions += h.impressions; p.clicks += h.clicks; } else byName.set(k, { ...h });
+      }
+      for (const hit0 of byName.values()) {
         if (t.filter && !hit0.name.toLowerCase().includes(t.filter)) continue; // μόνο οι καμπάνιες της κλινικής μας
         const hit = t.share && t.share < 1 ? { ...hit0, spend: +(hit0.spend * t.share).toFixed(2) } : hit0; // μερίδιο δαπάνης της κλινικής
-        const cp = S.camps.find((c) => c.month === mk
+        const same = S.camps.filter((c) => c.month === mk
           && (t.clinicId ? c.clinicId === t.clinicId : true)
-          && c.name.trim().toLowerCase() === hit.name.trim().toLowerCase());
+          && c.name.trim().toLowerCase() === hit.name.trim().toLowerCase())
+          .sort((a, b) => String(a.id).localeCompare(String(b.id)));
+        const cp = same[0];
+        // Διπλή γραμμή (δύο συσκευές έκαναν το πρώτο sync της ημέρας ταυτόχρονα): κρατάμε μία, αλλιώς η δαπάνη μετράει δύο φορές
+        if (t.clinicId) for (const dup of same.slice(1)) { try { await data.remove('campaigns', dup.id); } catch { /* επόμενο sync */ } }
         if (cp) {
           await data.update('campaigns', cp.id, { spend: hit.spend, impressions: hit.impressions, clicks: hit.clicks });
           updated++;
