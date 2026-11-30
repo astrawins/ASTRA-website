@@ -442,6 +442,7 @@ const PAY = { pending: ['Προς πληρωμή', 'epik'], processing: ['Σε �
 /* Αμοιβή ανά ραντεβού: ανά πακέτο αν η κλινική έχει fee_options (επιλογή της ομάδας ή από την «Προσφορά»), αλλιώς appt_fee. */
 function leadFee(c, l) {
   if ((+l.amount || 0) > 0 && !c.feeFixed) return +((+l.amount) / 1.24 / 2).toFixed(2); // 50 % της καθαρής αξίας (ποσό ÷ 1,24) αυτού που πληρώθηκε· feeFixed = σταθερή αμοιβή
+  if (c.feeNoAmountZero && !c.feeFixed) return 0; // χωρίς ποσό = ήρθε αλλά δεν ολοκλήρωσε → χωρίς αμοιβή
   const os = Array.isArray(c.feeOptions) ? c.feeOptions : [];
   if (!os.length) return +c.apptFee || 50;
   const off = ((String(l.sheetNotes || '').match(/Προσφορά:\s*([^·]*)/) || [])[1] || '').trim();
@@ -499,7 +500,7 @@ function weekBlock(w, open) {
     return `<tr><td><b>${esc(l.name)}</b></td><td class="mono" style="white-space:nowrap">${dShort(l.attendedAt || l.saleDate || l.createdTime)}</td>
       <td class="num">${amt > 0 ? eur(amt) : '—'}</td>
       ${c ? `<td class="num">${byAmt ? eur(amt / 1.24) : '—'}</td>
-      <td class="num"><b>${eur(astraFee(l))}</b>${byAmt ? '' : `<div style="font-size:11px;font-weight:400;color:var(--soft)">${c.feeFixed ? 'σταθερή αμοιβή' : 'δεν έχει καταχωρηθεί ποσό'}</div>`}</td>` : ''}</tr>`;
+      <td class="num"><b>${eur(astraFee(l))}</b>${byAmt ? '' : `<div style="font-size:11px;font-weight:400;color:var(--soft)">${c.feeFixed ? 'σταθερή αμοιβή' : c.feeNoAmountZero ? 'ήρθε, δεν ολοκλήρωσε' : 'δεν έχει καταχωρηθεί ποσό'}</div>`}</td>` : ''}</tr>`;
   }).join('') + w.free.map((l) => `<tr><td><b>${esc(l.name)}</b></td><td class="mono" style="white-space:nowrap">${dShort(l.attendedAt)}</td><td class="num">—</td>${c ? '<td class="num">—</td><td class="num"><b>' + eur(0) + '</b><div style="font-size:11px;font-weight:400;color:var(--soft)">ήρθε χωρίς αγορά</div></td>' : ''}</tr>`).join('');
   const foot = c && w.came.length ? `<tr><td colspan="4" style="text-align:right;color:var(--soft)">Αμοιβή astra (καθαρό)</td><td class="num"><b>${eur(net)}</b></td></tr>
       <tr><td colspan="4" style="text-align:right;color:var(--soft)">ΦΠΑ 24%</td><td class="num">${eur(vat)}</td></tr>

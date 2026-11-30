@@ -3153,7 +3153,7 @@ function leadFeeOpt(l, c = clinicById(l.clinicId)) {
 /* Αμοιβή Astra = 50 % της καθαρής αξίας (ποσό ÷ 1,24 ΦΠΑ) αυτού που πλήρωσε ο πελάτης (leads.amount)·
    αν δεν έχει καταχωρηθεί ποσό ακόμη, πέφτει στο πακέτο (fee_options) ή στη σταθερή αμοιβή της κλινικής. */
 const feeFromAmount = (amt) => +((+amt || 0) / 1.24 / 2).toFixed(2);
-const leadFee = (l, c = clinicById(l.clinicId)) => { if (c && c.billingModel === 'leads') return 0; if ((+l.amount || 0) > 0 && !(c && c.feeFixed)) return feeFromAmount(l.amount); const o = leadFeeOpt(l, c); return o ? +o.fee : clinicFee(c); }; // feeFixed (Karma, FACEMED): σταθερή αμοιβή, το ποσό αγοράς δεν την αλλάζει
+const leadFee = (l, c = clinicById(l.clinicId)) => { if (c && c.billingModel === 'leads') return 0; if ((+l.amount || 0) > 0 && !(c && c.feeFixed)) return feeFromAmount(l.amount); if (c && c.feeNoAmountZero && !c.feeFixed) return 0; /* Jorge: χωρίς ποσό = ήρθε αλλά δεν ολοκλήρωσε → χωρίς αμοιβή */ const o = leadFeeOpt(l, c); return o ? +o.fee : clinicFee(c); }; // feeFixed (Karma, FACEMED): σταθερή αμοιβή, το ποσό αγοράς δεν την αλλάζει
 const sumFees = (c, ls) => +ls.reduce((s, l) => s + leadFee(l, c), 0).toFixed(2);
 /* «3 × 56,45€ + 1 × 44,35€» για περιγραφές χρέωσης */
 function feeBreakdown(c, ls) {
