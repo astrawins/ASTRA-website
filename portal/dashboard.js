@@ -1873,7 +1873,7 @@ $('btnSyncAll').onclick = async () => {
 /* ============ CLINIC DETAIL (χώρος πελάτη) ============ */
 let currentClinicId = null;
 let clSub = 'overview';
-const CL_SUBS = [['overview', 'Επισκόπηση'], ['crm', 'Ιστορικό & Επαφές'], ['leads', 'Leads'], ['archive', 'Αρχείο leads'], ['calendar', 'Ημερολόγιο'], ['stats', 'Στατιστικά'], ['money', 'Έσοδα & Έξοδα'], ['docs', 'Έγγραφα']];
+const CL_SUBS = [['overview', 'Επισκόπηση'], ['crm', 'Ιστορικό & Επαφές'], ['leads', 'Leads'], ['archive', 'Αρχείο leads'], ['rebook', 'Rebooks'], ['calendar', 'Ημερολόγιο'], ['stats', 'Στατιστικά'], ['money', 'Έσοδα & Έξοδα'], ['docs', 'Έγγραφα']];
 function showClinic(id, sub) {
   currentClinicId = id;
   if (sub) clSub = sub;
@@ -1910,7 +1910,7 @@ function renderClinicView() {
         <button class="btn small" data-act="cledit">Επεξεργασία</button>
       </div>
     </div>
-    <div class="clsubs">${CL_SUBS.map(([k, lb]) => `<button data-clsub="${k}" class="${clSub === k ? 'on' : ''}">${lb}</button>`).join('')}</div>`;
+    <div class="clsubs">${CL_SUBS.filter(([k]) => k !== 'rebook' || rebookRows(c).length).map(([k, lb]) => `<button data-clsub="${k}" class="${clSub === k ? 'on' : ''}">${lb}</button>`).join('')}</div>`;
   let body = '';
   if (clSub === 'overview') {
     const won = ls.filter((l) => l.status === 'won');
@@ -1942,6 +1942,7 @@ function renderClinicView() {
       : '<div class="card empty"><div class="big">Κανένα lead ακόμα</div>Σύνδεσε το Google Sheet της κλινικής ή πρόσθεσε χειροκίνητα με «+ Lead».</div>';
   }
   if (clSub === 'archive') body = archiveHTML(c);
+  if (clSub === 'rebook') body = rebookHTML(c);
   if (clSub === 'money') body = clinicMoneyHTML(c);
   if (clSub === 'calendar') {
     const today = todayISO();
@@ -2032,7 +2033,10 @@ let clDocKind = 'contract';
 let arTab = 'sheet', arCat = '', arStage = '', arQ = '';
 const AR_STAGES = ['neo', 'noans', 'epik', 'think', 'rv', 'won', 'lost'];
 const AR_ORDER = { rv: 0, epik: 1, think: 2, neo: 3, noans: 4, won: 5, lost: 6 };
-const archiveRows = (c) => (S.archive || []).filter((r) => r.clinicId === c.id);
+const isRebook = (r) => String(r.source || '').startsWith('rebook');
+const archiveRows = (c) => (S.archive || []).filter((r) => r.clinicId === c.id && !isRebook(r));
+const rebookRows = (c) => (S.archive || []).filter((r) => r.clinicId === c.id && isRebook(r));
+let rbCat = '', rbStage = '';
 const archiveById = (id) => (S.archive || []).find((r) => r.id === id);
 const arStageOf = (r) => (arTab === 'astra' ? r.astraStage : r.stage);
 function archiveHTML(c) {
@@ -2059,12 +2063,32 @@ function archiveHTML(c) {
       <span class="fhint">${ls.length} από ${pool.length} · ${arTab === 'astra' ? 'στάδιο όπως το βάλαμε εμείς — το στάδιο του sheet φαίνεται δίπλα για αναφορά' : 'στάδιο όπως το είχε το sheet της κλινικής — μόλις βάλεις στάδιο Astra, το lead περνά στην καρτέλα «Astra»'} · καλέσαμε ${called} · στα Leads ${promoted}</span></div>
     <div class="card tablewrap">${ls.length ? `<table><thead><tr><th>Όνομα</th><th>Υπηρεσία</th><th>${arTab === 'astra' ? 'Στάδιο Astra' : 'Στάδιο sheet'}</th><th>Από το sheet</th><th>Σημείωσή μας</th><th>Astra</th></tr></thead><tbody>${ls.map(archiveRowHTML).join('')}</tbody></table>` : '<div class="empty">Κανένα αποτέλεσμα με αυτά τα φίλτρα.</div>'}</div>`;
 }
-function archiveRowHTML(r) {
+/* ===== Rebooks — ραντεβού από το ημερολόγιο της κλινικής που ΔΕΝ ήρθαν ποτέ· τους καλούμε για νέο ραντεβού.
+   Ίδιος πίνακας (archive_leads, source «rebook…»), δική τους καρτέλα· στάδιο = astraStage (κενό = να κληθεί). */
+function rebookHTML(c) {
+  const all = rebookRows(c);
+  const cats = [...new Set(all.map((r) => r.category))].sort((a, b) => all.filter((r) => r.category === b).length - all.filter((r) => r.category === a).length);
+  const inCat = rbCat ? all.filter((r) => r.category === rbCat) : all;
+  const q = arQ.trim().toLowerCase();
+  const stOf = (r) => r.astraStage || 'todo';
+  const ls = inCat.filter((r) => (!rbStage || stOf(r) === rbStage) && (!q || (r.name + ' ' + r.phone).toLowerCase().includes(q)))
+    .sort((a, b) => (a.astraStage ? 1 : 0) - (b.astraStage ? 1 : 0) || String(a.createdTime || '').localeCompare(String(b.createdTime || '')));
+  const chipCat = (k, lb, n) => `<button type="button" class="chip plain${rbCat === k ? ' on' : ''}" data-rbcat="${esc(k)}">${esc(lb)} · ${n}</button>`;
+  const chipSt = (k, lb, n) => `<button type="button" class="chip ${k && k !== 'todo' ? k : 'plain'}${rbStage === k ? ' on' : ''}" data-rbst="${k}">${lb} · ${n}</button>`;
+  const used = AR_STAGES.filter((k) => inCat.some((r) => r.astraStage === k));
+  return `
+    <div class="pill-row" style="margin-bottom:8px">${chipCat('', 'Όλες οι θεραπείες', all.length)}${cats.map((k) => chipCat(k, k, all.filter((r) => r.category === k).length)).join('')}</div>
+    <div class="pill-row" style="margin-bottom:10px">${chipSt('', 'Όλοι', inCat.length)}${chipSt('todo', 'Να κληθούν', inCat.filter((r) => !r.astraStage).length)}${used.map((k) => chipSt(k, STATUS[k], inCat.filter((r) => r.astraStage === k).length)).join('')}</div>
+    <div class="filters"><input id="arQ" placeholder="Αναζήτηση ονόματος / τηλεφώνου…" value="${esc(arQ)}" style="min-width:220px">
+      <span class="fhint">${ls.length} από ${all.length} · ραντεβού που δεν ήρθαν ποτέ — κλήση για νέο ραντεβού · καλέσαμε ${all.filter((r) => r.calledAt).length}</span></div>
+    <div class="card tablewrap">${ls.length ? `<table><thead><tr><th>Όνομα</th><th>Θεραπεία</th><th>Στάδιο</th><th>Ραντεβού που χάθηκε</th><th>Σημείωσή μας</th><th>Ενέργειες</th></tr></thead><tbody>${ls.map((r) => archiveRowHTML(r, true)).join('')}</tbody></table>` : '<div class="empty">Κανένα αποτέλεσμα με αυτά τα φίλτρα.</div>'}</div>`;
+}
+function archiveRowHTML(r, rebook = false) {
   const ph = intlPhone(r.phone);
   const when = r.createdTime ? new Date(r.createdTime).toLocaleDateString('el-GR', { day: 'numeric', month: 'short', year: '2-digit' }) : '';
   const info = [r.answers, r.stageRaw, r.appt ? 'Ραντεβού: ' + r.appt : '', r.notes, r.campaign && r.campaign !== r.category ? 'Καμπάνια: ' + r.campaign : '', r.source && r.source !== r.category ? 'Πηγή: ' + r.source : ''].filter(Boolean);
   const called = r.calledAt ? ` <span class="chip plain" title="${esc(r.calledBy || '')}">☎ ${r.calls || 1}× · ${new Date(r.calledAt).toLocaleDateString('el-GR', { day: 'numeric', month: 'short' })}</span>` : '';
-  const stageCell = arTab === 'astra'
+  const stageCell = rebook ? (r.astraStage ? `<span class="chip ${r.astraStage}">${STATUS[r.astraStage] || r.astraStage}</span>` : '<span class="chip plain">Να κληθεί</span>') : arTab === 'astra'
     ? `<span class="chip ${r.astraStage}">${STATUS[r.astraStage] || r.astraStage}</span> <span class="chip plain" title="Στάδιο όπως το είχε το sheet">sheet: ${STATUS[r.stage] || r.stage}</span>`
     : `<span class="chip ${r.stage}">${STATUS[r.stage] || r.stage}</span>`;
   return `<tr data-arid="${esc(r.id)}">
@@ -2074,7 +2098,7 @@ function archiveRowHTML(r) {
     <td><span class="chip plain">${esc(r.category)}</span></td>
     <td style="white-space:nowrap">${stageCell}${called}</td>
     <td style="font-size:12px;color:var(--soft);max-width:340px;white-space:normal">${info.map(esc).join('<br>')}</td>
-    <td><input data-arnotes="1" value="${esc(r.ourNotes || '')}" placeholder="σημείωση…" style="width:160px"></td>
+    <td><input data-arnotes="1" value="${esc(r.ourNotes || '')}" placeholder="σημείωση…" style="width:${rebook ? 220 : 160}px"></td>
     <td style="white-space:nowrap">${ph ? `<a class="btn small primary" href="tel:+${ph}" data-arcall="phone" title="Κλήση">☎</a> <a class="btn small" href="sms:+${ph}" data-arcall="sms" title="SMS">SMS</a> ` : ''}
       <select data-arstage="1" title="Στάδιο Astra — τι έγινε στη δική μας επικοινωνία"><option value=""${r.astraStage ? '' : ' selected'}>Στάδιο Astra…</option>${AR_STAGES.map((k) => `<option value="${k}"${r.astraStage === k ? ' selected' : ''}>${STATUS[k]}</option>`).join('')}</select>
       ${r.promotedLeadId ? '' : ' <button class="btn small" data-act="arpromote" title="Μεταφορά στα κανονικά Leads για follow-up">→ Lead</button>'}</td>
@@ -2104,12 +2128,14 @@ $('clinicView').addEventListener('click', async (e) => {
   const tab = e.target.closest('[data-artab]'); if (tab) { arTab = tab.dataset.artab; arCat = ''; arStage = ''; renderClinicView(); return; }
   const cat = e.target.closest('[data-arcat]'); if (cat) { arCat = cat.dataset.arcat; arStage = ''; renderClinicView(); return; }
   const st = e.target.closest('[data-arst]'); if (st) { arStage = arStage === st.dataset.arst ? '' : st.dataset.arst; renderClinicView(); return; }
+  const rc = e.target.closest('[data-rbcat]'); if (rc) { rbCat = rc.dataset.rbcat; rbStage = ''; renderClinicView(); return; }
+  const rs = e.target.closest('[data-rbst]'); if (rs) { rbStage = rbStage === rs.dataset.rbst ? '' : rs.dataset.rbst; renderClinicView(); return; }
   const tr = e.target.closest('tr[data-arid]'); if (!tr) return;
   const r = archiveById(tr.dataset.arid); if (!r) return;
   const call = e.target.closest('[data-arcall]');
   if (call) { // το tel:/sms: ανοίγει κανονικά — εδώ μόνο καταγραφή
     const patch = { calledAt: new Date().toISOString(), calledBy: userEmail(), calls: (+r.calls || 0) + 1 };
-    setTimeout(async () => { await archivePatch(r.id, patch); if (clSub === 'archive') renderClinicView(); }, 400);
+    setTimeout(async () => { await archivePatch(r.id, patch); if (clSub === 'archive' || clSub === 'rebook') renderClinicView(); }, 400);
     return;
   }
   const act = e.target.closest('[data-act="arpromote"]');
@@ -2124,8 +2150,8 @@ $('clinicView').addEventListener('change', async (e) => {
   if (e.target.matches('[data-arstage]')) {
     const r = archiveById(tr.dataset.arid);
     await archivePatch(tr.dataset.arid, { astraStage: e.target.value });
-    if (e.target.value && arTab === 'sheet') toast(`«${r ? r.name : ''}» → ${STATUS[e.target.value]} · πέρασε στην καρτέλα «Astra».`);
-    if (clSub === 'archive') renderClinicView();
+    if (e.target.value && arTab === 'sheet' && clSub !== 'rebook') toast(`«${r ? r.name : ''}» → ${STATUS[e.target.value]} · πέρασε στην καρτέλα «Astra».`);
+    if (clSub === 'archive' || clSub === 'rebook') renderClinicView();
   }
   if (e.target.matches('[data-arnotes]')) { await archivePatch(tr.dataset.arid, { ourNotes: e.target.value.trim() }); toast('Η σημείωση αποθηκεύτηκε.'); }
 });
