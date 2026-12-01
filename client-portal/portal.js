@@ -114,8 +114,9 @@ async function load() {
     return;
   }
   stats = stats.map(toCamel); camps = camps.map(toCamel);
-  D = { stats, camps, leads: leads.map(toCamel), bills: (bills || []).map(toCamel), clinic, archive: (archive || []).map(toCamel), noshows: Array.isArray(noshows) ? noshows.map(toCamel) : null };
+  D = { stats, camps, leads: leads.map(toCamel), bills: (bills || []).map(toCamel), clinic, archive: (archive || []).map(toCamel).filter((r) => !String(r.source || '').startsWith('rebook')), rebooks: (archive || []).map(toCamel).filter((r) => String(r.source || '').startsWith('rebook')), noshows: Array.isArray(noshows) ? noshows.map(toCamel) : null };
   document.getElementById('archiveTab').hidden = !D.archive.length;
+  document.getElementById('rebooksTab').hidden = !D.rebooks.length;
   const open = D.bills.filter((b) => (b.payStatus || 'pending') !== 'paid').length;
   document.getElementById('billsTab').hidden = !clinic;
   /* Κλινική «μόνο leads» (billing_model = 'leads'): η γραμματεία διαχειρίζεται η ίδια τα leads — Στατιστικά Meta χωρίς αμοιβή/οφειλές astra. */
@@ -709,6 +710,36 @@ function renderArchive() {
   body.querySelectorAll('[data-arf]').forEach((b) => b.addEventListener('click', () => { archiveF = b.dataset.arf; renderArchive(); }));
 }
 
+/* Rebooks: ραντεβού του ημερολογίου της κλινικής που δεν ήρθαν ποτέ — τους καλεί η astra για νέο ραντεβού. */
+const rbOutcome = (r) => (r.astraStage ? arOutcome(r) : ['Δεν έχει κληθεί ακόμη', 'plain']);
+let rebookF = '';
+function renderRebooks() {
+  const body = document.getElementById('pBody');
+  const all = [...(D.rebooks || [])].sort((a, b) => String(a.createdTime || '').localeCompare(String(b.createdTime || '')));
+  const groups = {}; all.forEach((r) => { const k = rbOutcome(r)[0]; groups[k] = (groups[k] || 0) + 1; });
+  const order = Object.entries(groups).sort((a, b) => b[1] - a[1]);
+  const ls = rebookF ? all.filter((r) => rbOutcome(r)[0] === rebookF) : all;
+  const called = all.filter((r) => r.astraStage).length, booked = all.filter((r) => ['rv', 'won', 'show'].includes(r.astraStage)).length;
+  body.innerHTML = `
+    <div class="tiles section">
+      ${tile('Ραντεβού που δεν ήρθαν', String(all.length), 'από το ημερολόγιό σας')}
+      ${tile('Τους καλέσαμε', String(called), 'από ' + all.length)}
+      ${tile('Νέο ραντεβού', String(booked), 'ξανακλείστηκαν')}
+    </div>
+    <p style="color:var(--soft);font-size:13px;margin:-4px 0 14px">Πελάτες που είχαν κλείσει ραντεβού και δεν ήρθαν ποτέ. Η ομάδα της astra τους καλεί για να κλείσουν νέο ραντεβού.</p>
+    <div class="pill-row"><button type="button" class="chip ${rebookF ? 'plain' : 'rv'}" data-rbf="" style="cursor:pointer;border:0">Όλα · ${all.length}</button>${order.map(([k, n]) => `<button type="button" class="chip ${rebookF === k ? 'rv' : 'plain'}" data-rbf="${esc(k)}" style="cursor:pointer;border:0">${esc(k)} · ${n}</button>`).join('')}</div>
+    <div class="card tablewrap"><table><thead><tr><th>Πελάτης</th><th>Θεραπεία</th><th>Ραντεβού που χάθηκε</th><th>Κλήση</th><th>Αποτέλεσμα</th></tr></thead><tbody>
+      ${ls.map((r) => {
+        const o = rbOutcome(r); const c = r.calledAt ? new Date(r.calledAt) : null;
+        return `<tr><td><b>${esc(r.name)}</b></td><td style="font-size:12.5px">${esc(r.category || '—')}</td>
+          <td class="mono" style="font-size:12.5px">${esc(r.appt || '—')}</td>
+          <td class="mono" style="font-size:12.5px">${c && !isNaN(c) ? c.toLocaleDateString('el-GR', { day: 'numeric', month: 'short' }) : '—'}${(+r.calls || 0) > 1 ? ` <span style="color:var(--soft)">· ${r.calls} κλήσεις</span>` : ''}</td>
+          <td><span class="chip ${o[1]}">${esc(o[0])}</span></td></tr>`;
+      }).join('') || '<tr><td colspan="5" class="empty">Τίποτα ακόμα.</td></tr>'}
+    </tbody></table></div>`;
+  body.querySelectorAll('[data-rbf]').forEach((b) => b.addEventListener('click', () => { rebookF = b.dataset.rbf; renderRebooks(); }));
+}
+
 function renderRoot() {
   document.getElementById('pAccount').hidden = pTab !== 'account';
   document.getElementById('pBody').hidden = pTab === 'account';
@@ -718,6 +749,7 @@ function renderRoot() {
   if (pTab === 'bills') return renderBills();
   if (pTab === 'calendar') return renderCal();
   if (pTab === 'archive') return renderArchive();
+  if (pTab === 'rebooks') return renderRebooks();
   if (pTab === 'leads') return renderLeadsMgr();
   return render();
 }
