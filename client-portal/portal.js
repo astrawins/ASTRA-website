@@ -728,14 +728,16 @@ function renderRebooks() {
     </div>
     <p style="color:var(--soft);font-size:13px;margin:-4px 0 14px">Πελάτες που είχαν κλείσει ραντεβού και δεν ήρθαν ποτέ. Η ομάδα της astra τους καλεί για να κλείσουν νέο ραντεβού.</p>
     <div class="pill-row"><button type="button" class="chip ${rebookF ? 'plain' : 'rv'}" data-rbf="" style="cursor:pointer;border:0">Όλα · ${all.length}</button>${order.map(([k, n]) => `<button type="button" class="chip ${rebookF === k ? 'rv' : 'plain'}" data-rbf="${esc(k)}" style="cursor:pointer;border:0">${esc(k)} · ${n}</button>`).join('')}</div>
-    <div class="card tablewrap"><table><thead><tr><th>Πελάτης</th><th>Θεραπεία</th><th>Ραντεβού που χάθηκε</th><th>Κλήση</th><th>Αποτέλεσμα</th></tr></thead><tbody>
+    <div class="card tablewrap"><table><thead><tr><th>Πελάτης</th><th>Θεραπεία</th><th>Ραντεβού που χάθηκε</th><th>Κλήση</th><th>Αποτέλεσμα</th><th>Σημειώσεις</th></tr></thead><tbody>
       ${ls.map((r) => {
         const o = rbOutcome(r); const c = r.calledAt ? new Date(r.calledAt) : null;
-        return `<tr><td><b>${esc(r.name)}</b></td><td style="font-size:12.5px">${esc(r.category || '—')}</td>
+        const tel = String(r.phone || '').replace(/[^\d+]/g, '');
+        return `<tr><td><b>${esc(r.name)}</b>${tel ? `<div class="mono" style="font-size:12px"><a href="tel:${esc(tel)}">${esc(r.phone)}</a></div>` : ''}</td><td style="font-size:12.5px">${esc(r.category || '—')}</td>
           <td class="mono" style="font-size:12.5px">${esc(r.appt || '—')}</td>
           <td class="mono" style="font-size:12.5px">${c && !isNaN(c) ? c.toLocaleDateString('el-GR', { day: 'numeric', month: 'short' }) : '—'}${(+r.calls || 0) > 1 ? ` <span style="color:var(--soft)">· ${r.calls} κλήσεις</span>` : ''}</td>
-          <td><span class="chip ${o[1]}">${esc(o[0])}</span></td></tr>`;
-      }).join('') || '<tr><td colspan="5" class="empty">Τίποτα ακόμα.</td></tr>'}
+          <td><span class="chip ${o[1]}">${esc(o[0])}</span></td>
+          <td style="font-size:12.5px;max-width:280px;white-space:normal">${esc(r.ourNotes || '—')}</td></tr>`;
+      }).join('') || '<tr><td colspan="6" class="empty">Τίποτα ακόμα.</td></tr>'}
     </tbody></table></div>`;
   body.querySelectorAll('[data-rbf]').forEach((b) => b.addEventListener('click', () => { rebookF = b.dataset.rbf; renderRebooks(); }));
 }
