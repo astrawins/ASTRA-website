@@ -55,6 +55,8 @@
     const u = new URL(CALENDLY_URL);
     // Pre-fill the first custom question in Calendly with the website / clinic name
     if (qs.get('website')) u.searchParams.set('a1', qs.get('website'));
+    // Pre-fill the name given in the form
+    if (qs.get('name')) u.searchParams.set('name', qs.get('name'));
     // Passed back by Calendly with the booking, so the sheet can match it to the form answers
     u.searchParams.set('salesforce_uuid', Funnel.sid);
     ['utm_source', 'utm_medium', 'utm_campaign', 'utm_content'].forEach(k => {
