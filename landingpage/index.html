@@ -5,11 +5,11 @@
 <meta name="robots" content="noindex, follow">
   <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>astra | Νέα ραντεβού για την κλινική σας</title>
-<meta name="description" content="30–100+ νέα ραντεβού από νέους πελάτες σε 30 ημέρες, για αισθητικές κλινικές και ινστιτούτα αισθητικής. Πληρωνόμαστε μόνο όταν δείτε αποτέλεσμα.">
+<meta name="description" content="20–30+ ραντεβού για full body laser σε 30 ημέρες, για αισθητικές κλινικές και ινστιτούτα αισθητικής. Αλλιώς πληρώνετε 0€.">
 <meta name="theme-color" content="#EDDBC4">
 <meta property="og:type" content="website">
 <meta property="og:title" content="astra | Νέα ραντεβού για την κλινική σας">
-<meta property="og:description" content="30–100+ νέα ραντεβού από νέους πελάτες σε 30 ημέρες. Πληρωνόμαστε μόνο όταν δείτε αποτέλεσμα.">
+<meta property="og:description" content="20–30+ ραντεβού για full body laser σε 30 ημέρες. Αλλιώς πληρώνετε 0€.">
 <meta property="og:image" content="https://astramarketing.gr/landingpage/assets/img/og.png">
 <link rel="icon" type="image/png" sizes="32x32" href="assets/img/favicon-32.png">
 <link rel="apple-touch-icon" href="assets/img/apple-touch-icon.png">
@@ -83,6 +83,20 @@
   }
   @media (max-width: 600px) { .sound { padding: 12px 16px; gap: 12px; font-size: 0.875rem; } }
   .hero .cta-block { margin-top: clamp(24px, 3.5vh, 36px); }
+
+  /* Partners under the hero button */
+  .partners { margin-top: clamp(36px, 5vh, 52px); padding-top: clamp(26px, 3.5vh, 34px); border-top: 1px solid var(--hair); }
+  .partners-title { color: var(--soft); font-size: clamp(0.9375rem, 1.3vw, 1.0625rem); font-weight: 600; font-stretch: 108%; line-height: 1.4; text-wrap: balance; }
+  .logos { list-style: none; display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: 30px clamp(30px, 4.4vw, 56px); margin: clamp(22px, 3vh, 30px) auto 0; max-width: 980px; }
+  .logos li { display: grid; place-items: center; opacity: .68; }
+  .logos img { height: var(--h, 34px); width: auto; filter: brightness(0); }
+  .logos .word { font-weight: 800; font-stretch: 115%; letter-spacing: .12em; font-size: 1.25rem; color: #000; line-height: 1.1; }
+  .logos .word small { display: block; margin-top: 4px; font-weight: 500; font-stretch: 100%; letter-spacing: .04em; font-size: .6875rem; }
+  @media (max-width: 600px) {
+    .logos { gap: 24px 28px; }
+    .logos img { height: calc(var(--h, 34px) * .8); }
+    .logos .word { font-size: 1.0625rem; }
+  }
 
   /* REVIEWS */
   .reviews { padding: clamp(40px, 6vh, 64px) 0; border-top: 1px solid var(--hair); }
@@ -179,8 +193,8 @@
     <div class="dust" data-dust="60"></div>
 
     <span class="eyebrow">Για αισθητικές κλινικές &amp; ινστιτούτα αισθητικής</span>
-    <h1 class="display lit">30–100+ νέα ραντεβού <span class="ink">για full body laser ή άλλη θεραπεία</span> σε 30 μέρες.</h1>
-    <p class="promise">Πληρωνόμαστε μόνο με αποτέλεσμα</p>
+    <h1 class="display lit">20–30+ ραντεβού <span class="ink">για full body laser</span> σε 30 ημέρες.</h1>
+    <p class="promise">Αλλιώς πληρώνετε 0€</p>
 
     <div class="vsl" id="vsl">
       <video id="vslVideo" autoplay muted loop playsinline preload="metadata" poster="assets/video/poster.jpg" aria-label="Παρουσίαση astra">
@@ -197,6 +211,21 @@
       <a class="btn" href="form.html" data-open-form>Κλείστε στρατηγική κλήση
         <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><path d="M4 12 12 4M6 4h6v6"/></svg></a>
       <small>Δωρεάν στρατηγική κλήση για την ανάπτυξη της κλινικής σας.</small>
+    </div>
+
+    <div class="partners">
+      <p class="partners-title">Συνεργαζόμαστε με αισθητικές κλινικές και ινστιτούτα όπως</p>
+      <ul class="logos">
+        <li><img src="assets/partners/facemed.png" alt="Facemed Clinic" style="--h:34px" width="494" height="166"></li>
+        <li><img src="assets/partners/antiagers.svg" alt="The Antiagers" style="--h:22px" width="240" height="41"></li>
+        <li><img src="assets/partners/healthyderma.png" alt="Healthy Derma Clinics" style="--h:44px" width="511" height="158"></li>
+        <li><img src="assets/partners/artistamedico.png" alt="Artista Medico" style="--h:58px"></li>
+        <li><img src="assets/partners/karmabeauty.png" alt="Karma Beauty Clinic" style="--h:56px"></li>
+        <li><span class="word">JORGE<small>Wellness Aesthetics</small></span></li>
+        <li><img src="assets/partners/pearlspa.png" alt="Pearl Beauty 'n' Spa" style="--h:58px"></li>
+        <li><img src="assets/partners/freshmed.png" alt="Fresh Med" style="--h:54px"></li>
+        <li><img src="assets/partners/foreverlaser.png" alt="Forever Laser Clinic" style="--h:28px" width="284" height="66"></li>
+      </ul>
     </div>
   </div>
 </header>
