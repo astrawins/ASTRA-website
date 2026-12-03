@@ -61,7 +61,7 @@ let booted = false;
 async function refresh() {
   try {
     const all = await data.loadAll();
-    S.clinics = all.clinics; S.leads = all.leads; S.camps = all.campaigns; S.fin = all.finance;
+    S.clinics = all.clinics; S.leads = all.leads; S.camps = all.campaigns; S.finAll = all.finance; S.fin = all.finance.filter((f) => String(f.date || '') >= '2026-10-10'); /* Οικονομικά: μετράμε από την 1η καμπάνια (10/10/2026)· τα παλιότερα μένουν στη βάση και πάνε μόνο στον λογιστή */
     S.rec = all.recurring || []; S.act = all.activity || []; S.tasks = all.tasks || []; S.cr = all.creatives || [];
     S.stats = all.monthly_stats || []; S.trash = all.trash || []; S.acct = all.accountant || []; S.clog = all.client_log || []; S.billing = all.billing || []; S.subs = all.subscriptions || []; S.calls = all.call_log || []; S.blocked = all.blocked_leads || []; S.archive = all.archive_leads || []; S.cgLeads = all.cg_leads || []; S.cgFin = all.cg_finance || [];
     notifyRemoteLeads();
@@ -3544,7 +3544,7 @@ const acctRow = (m) => S.acct.find((a) => a.id === m);
 function acctMonths() { const out = []; let m = nowMonth(); for (let i = 0; i < 12; i++) { out.push(m); m = prevMonth(m); } return out; }
 function prevMonth(m) { const [y, mo] = m.split('-').map(Number); return mo === 1 ? (y - 1) + '-12' : y + '-' + String(mo - 1).padStart(2, '0'); }
 /* Ο λογιστής παίρνει ανά μήνα: Excel (πρότυπό του) με τα έξοδα «απόδειξη χωρίς τιμολόγιο» + τα αρχεία των εξόδων με τιμολόγιο. */
-const acctExpenses = (m) => S.fin.filter((f) => f.kind === 'expense' && monthKey(f.date) === m).sort((a, b) => String(a.date).localeCompare(String(b.date)));
+const acctExpenses = (m) => (S.finAll || S.fin).filter((f) => f.kind === 'expense' && monthKey(f.date) === m).sort((a, b) => String(a.date).localeCompare(String(b.date)));
 const isInvoice = (f) => (f.docType || 'receipt') === 'invoice';
 function renderAccountant() {
   const sel = $('ac_month'); const cur = sel.value;
@@ -3666,7 +3666,7 @@ $('acFiles').addEventListener('click', async (e) => {
   } catch (err) { toast(err.message); }
 });
 function acctMatrix(m) {
-  const rows = S.fin.filter((f) => monthKey(f.date) === m).sort((a, b) => String(a.date).localeCompare(String(b.date)));
+  const rows = (S.finAll || S.fin).filter((f) => monthKey(f.date) === m).sort((a, b) => String(a.date).localeCompare(String(b.date)));
   const head = ['Ημερομηνία', 'Τύπος', 'Κατηγορία', 'Περιγραφή', 'Κλινική', 'Καθαρό', 'ΦΠΑ %', 'ΦΠΑ', 'Μικτό', 'Παραστατικό'];
   const body = rows.map((f) => [f.date, f.kind === 'income' ? 'Έσοδο' : 'Έξοδο', f.category || '', f.description || '', (clinicById(f.clinicId) || {}).name || '', +f.net || 0, +f.vatRate || 0, +f.vat || 0, +f.gross || 0, driveLink(f.receiptLink)]);
   const fid = (acctFiles(m).find((x) => x.folderId) || {}).folderId;
