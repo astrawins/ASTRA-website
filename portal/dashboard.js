@@ -2372,7 +2372,7 @@ function filteredLeads() {
     const booked = {};
     for (const x of S.act) if (x.type === 'status' && String(x.body || '').startsWith('Στάδιο → ' + STATUS.rv) && String(x.at) > (booked[x.leadId] || '')) booked[x.leadId] = String(x.at);
     const key = (l) => { const t = new Date((l.status === 'rv' && booked[l.id]) || l.createdTime || 0).getTime(); return Number.isFinite(t) ? t : 0; };
-    ls.sort((a, b) => key(b) - key(a));
+    ls.sort((a, b) => String(b.topAt || '').localeCompare(String(a.topAt || '')) || key(b) - key(a)); // όσα πατήθηκαν «πάνω πάνω» πρώτα (το πιο πρόσφατο πάτημα πρώτο)
   }
   return ls;
 }
@@ -2557,7 +2557,7 @@ function leadRowHTML(l) {
   const plat = l.platform === 'fb' ? 'FB' : l.platform === 'ig' ? 'IG' : l.platform === 'manual' ? 'χειρ.' : esc(l.platform || '');
   const over = l.nextAction && l.nextAction < todayISO() && !['won', 'lost'].includes(l.status);
   return `<tr data-id="${l.id}">
-    <td class="mono" title="${esc(l.createdTime)}">${dstr}</td>
+    <td class="mono" title="${esc(l.createdTime)}" style="white-space:nowrap">${l.topAt ? '<button class="copybtn" data-act="untop" title="Είναι πάνω πάνω · πάτα για να γυρίσει στη θέση του" style="opacity:1">📌</button>' : '<button class="copybtn" data-act="top" title="Πήγαινέ το πάνω πάνω" style="font-size:15px">⬆</button>'} ${dstr}</td>
     <td><b data-act="open" style="cursor:pointer">${esc(l.name)}</b>${petrosChip(l) ? ' ' + petrosChip(l) : ''}${areaChips(l) ? '<div style="margin-top:3px">' + areaChips(l) + '</div>' : ''}${apptBadge(l) ? '<div>' + apptBadge(l) + '</div>' : ''}${l.notes ? `<div style="font-size:11.5px;color:var(--soft)">${esc(l.notes)}</div>` : ''}${l.sheetNotes && !l.notes ? `<div style="font-size:11.5px;color:var(--soft)" title="Σημείωση από το sheet"><span class="srctag">sheet</span> ${esc(l.sheetNotes)}</div>` : ''}</td>
     <td class="mono" style="font-size:12.5px">${l.phone ? telLink(l.phone) + `<button class="copybtn" data-copy="${esc(l.phone)}" title="Αντιγραφή">${COPY_ICON}</button>` : ''}${l.phone && l.email ? '<br>' : ''}${esc(l.email || '')}</td>
     <td>${esc(c ? c.name : '—')}</td>
@@ -2591,6 +2591,13 @@ $('leadTable').addEventListener('click', (e) => {
     const id = cf.closest('tr').dataset.id, on = cf.dataset.act === 'confirm';
     updateLead(id, { confirmedAt: on ? new Date().toISOString() : null }, 'status', on ? 'Το ραντεβού επιβεβαιώθηκε τηλεφωνικά ✓' : 'Αφαιρέθηκε η επιβεβαίωση ραντεβού')
       .then(() => { toast(on ? 'Επιβεβαιώθηκε ✓' : 'Αναιρέθηκε'); renderLeads(); }).catch((err) => toast('Αποτυχία: ' + err.message));
+    return;
+  }
+  const tp = e.target.closest('[data-act=top],[data-act=untop]');
+  if (tp) {
+    const on = tp.dataset.act === 'top';
+    updateLead(tp.closest('tr').dataset.id, { topAt: on ? new Date().toISOString() : null })
+      .then(() => { toast(on ? 'Πήγε πάνω πάνω ⬆' : 'Γύρισε στη θέση του'); if (on) { const g = $('leadTable'); g.scrollIntoView({ block: 'start', behavior: 'smooth' }); } }).catch((err) => toast('Αποτυχία: ' + err.message));
     return;
   }
   const b = e.target.closest('[data-act=open]');
