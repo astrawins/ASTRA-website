@@ -219,7 +219,7 @@ function applyRoles() {
 
 /* ============ tabs ============ */
 const TABS = ['today', 'tasks', 'calendar', 'overview', 'clinics', 'leads', 'calls', 'campaigns', 'finance', 'clinicgrowth', 'reports', 'settings'];
-const TAB_LABELS = { today: 'Σήμερα', tasks: 'Tasks', calendar: 'Ημερολόγιο', overview: 'Επισκόπηση', clinics: 'Κλινικές', leads: 'Leads', calls: 'Στατιστικά κλήσεων', campaigns: 'Campaigns', finance: 'Οικονομικά', clinicgrowth: 'clinicgrowth', reports: 'Αναφορές', settings: 'Ρυθμίσεις' };
+const TAB_LABELS = { today: 'Σήμερα', tasks: 'Tasks', calendar: 'Ημερολόγιο', overview: 'Επισκόπηση', clinics: 'Κλινικές', leads: 'Leads', calls: 'Στατιστικά κλήσεων', campaigns: 'Campaigns', finance: 'Οικονομικά', clinicgrowth: 'astra leads', reports: 'Αναφορές', settings: 'Ρυθμίσεις' };
 function showTab(t) {
   activeTab = t;
   document.querySelectorAll('#tabs button').forEach((b) => b.classList.toggle('on', b.dataset.tab === t));
@@ -4498,7 +4498,7 @@ const cgWonMonth = (l) => monthKey(l.closedAt || l.updatedAt || l.createdAt);
 const cgReached = (l, sts) => sts.includes(l.status);
 /* Διαφημιστική δαπάνη: έρχεται μόνη της από την καμπάνια Meta της clinicgrowth («WEBSITE 5.0», act_1425318201834932) —
    μία εγγραφή εξόδου ανά ημέρα (id cgmeta-ΗΜΕΡΑ), που ενημερώνεται όσο αλλάζει το ποσό. Ένα ερώτημα το πολύ κάθε 30′. */
-const CG_CAMPAIGN = { id: '120247525340380705', name: 'WEBSITE 5.0' };
+const CG_CAMPAIGN = { id: '120246725678720705', name: 'ASTRA MC 1' }; // έως 3/12/2026 η καρτέλα ήταν «clinicgrowth» με την καμπάνια «WEBSITE 5.0» (εγγραφές cgmeta-*)· οι νέες εγγραφές δαπάνης είναι almeta-*
 let cgMetaBusy = false, cgMetaErr = '', cgMetaTried = 0;
 const cgMetaLast = () => { try { return +localStorage.getItem('cg-meta-sync') || 0; } catch { return 0; } };
 async function cgMetaSync(force) {
@@ -4509,7 +4509,7 @@ async function cgMetaSync(force) {
     const r = await fetch(`https://graph.facebook.com/v21.0/${CG_CAMPAIGN.id}/insights?fields=spend&time_increment=1&date_preset=maximum&limit=500&access_token=${encodeURIComponent(tok)}`);
     const j = await r.json(); if (j.error) throw new Error(j.error.message || 'σφάλμα Meta');
     for (const d of j.data || []) {
-      const amount = +(+d.spend || 0).toFixed(2); const id = 'cgmeta-' + d.date_start; const ex = S.cgFin.find((x) => x.id === id);
+      const amount = +(+d.spend || 0).toFixed(2); const id = 'almeta-' + d.date_start; const ex = S.cgFin.find((x) => x.id === id);
       if (ex) { if (+ex.amount !== amount) { ex.amount = amount; await data.update('cg_finance', id, { amount }); } }
       else if (amount > 0) S.cgFin.unshift(await data.create('cg_finance', { date: d.date_start, kind: 'expense', category: 'Διαφήμιση Meta', description: CG_CAMPAIGN.name + ' · αυτόματα από Meta', amount }, id));
     }
@@ -4570,18 +4570,18 @@ function renderCG() {
       <td class="num"><input class="amt" data-cgamt inputmode="decimal" aria-label="Αξία πώλησης" value="${+l.amount ? String(+l.amount).replace('.', ',') : ''}" placeholder="—"></td>
       <td><input class="note" data-cgnote aria-label="Σημειώσεις" value="${esc(l.notes || '')}"></td>
       <td><button class="btn small" data-cgdel title="Διαγραφή lead">✕</button></td></tr>`).join('')}</tbody></table>`
-    : `<div class="empty" style="padding:18px">Δεν έχει έρθει ακόμη lead${period === 'all' ? '' : ' αυτόν τον μήνα'}. Όποιος συμπληρώσει τη φόρμα στο clinicgrowth.gr/system/ εμφανίζεται εδώ και έρχεται ειδοποίηση.</div>`;
+    : `<div class="empty" style="padding:18px">Δεν έχει έρθει ακόμη lead${period === 'all' ? '' : ' αυτόν τον μήνα'}. Όποιος συμπληρώσει τη φόρμα στη landing astramarketing.gr/landingpage/ εμφανίζεται εδώ αμέσως και έρχεται ειδοποίηση· όταν κλείσει κλήση, το στάδιο γίνεται «Κλήση παρουσίασης».</div>`;
   /* οικονομικά */
   $('cgFinTable').innerHTML = st.fin.length || st.won.length ? `<table><thead><tr><th>Ημερομηνία</th><th>Τύπος</th><th>Κατηγορία</th><th>Περιγραφή</th><th class="num">Καθαρό €</th><th></th></tr></thead><tbody>${[
-    ...st.won.map((l) => ({ date: String(l.closedAt || l.updatedAt || l.createdAt).slice(0, 10), kind: 'income', category: 'Πώληση ιστοσελίδας', description: l.name, amount: +l.amount || 0, auto: true })),
+    ...st.won.map((l) => ({ date: String(l.closedAt || l.updatedAt || l.createdAt).slice(0, 10), kind: 'income', category: 'Νέα συνεργασία', description: l.name, amount: +l.amount || 0, auto: true })),
     ...st.fin,
   ].sort((a, b) => String(b.date).localeCompare(String(a.date))).map((f) => `<tr${f.auto ? '' : ` data-cgf="${esc(f.id)}"`}>
       <td style="white-space:nowrap">${new Date(f.date).toLocaleDateString('el-GR', { day: 'numeric', month: 'short', year: '2-digit' })}</td>
       <td><span class="chip ${f.kind === 'income' ? 'won' : 'lost'}">${f.kind === 'income' ? 'Έσοδο' : 'Έξοδο'}</span></td>
       <td>${esc(f.category || '')}</td><td>${esc(f.description || '')}${f.auto && !f.amount ? ' <span class="tmeta">— βάλε «Αξία πώλησης» στο lead</span>' : ''}</td>
       <td class="num">${eur(+f.amount || 0)}</td>
-      <td>${f.auto ? '<span class="tmeta">από lead</span>' : String(f.id).startsWith('cgmeta-') ? '<span class="tmeta">από Meta</span>' : '<button class="btn small" data-cgfdel title="Διαγραφή εγγραφής">✕</button>'}</td></tr>`).join('')}</tbody></table>`
-    : '<div class="empty" style="padding:18px">Καμία εγγραφή. Πρόσθεσε εδώ τη διαφημιστική δαπάνη και τα υπόλοιπα έξοδα της clinicgrowth· οι πωλήσεις μπαίνουν μόνες τους όταν ένα lead γίνει «Πελάτης».</div>';
+      <td>${f.auto ? '<span class="tmeta">από lead</span>' : /^(cg|al)meta-/.test(String(f.id)) ? '<span class="tmeta">από Meta</span>' : '<button class="btn small" data-cgfdel title="Διαγραφή εγγραφής">✕</button>'}</td></tr>`).join('')}</tbody></table>`
+    : '<div class="empty" style="padding:18px">Καμία εγγραφή. Πρόσθεσε εδώ τη διαφημιστική δαπάνη και τα υπόλοιπα έξοδα· οι συνεργασίες μπαίνουν μόνες τους όταν ένα lead γίνει «Πελάτης».</div>';
   const last = cgMetaLast(); const note = $('cgMetaNote');
   note.textContent = cgMetaErr ? 'Meta: ' + cgMetaErr : SET().metaToken ? `Διαφήμιση: καμπάνια «${CG_CAMPAIGN.name}»${last ? ' · ενημέρωση ' + new Date(last).toLocaleTimeString('el-GR', { hour: '2-digit', minute: '2-digit' }) : ''}` : '';
   note.style.display = note.textContent ? '' : 'none';
@@ -4605,7 +4605,7 @@ async function cgOpenMeeting(l) {
   }
   const d = l.meetingAt ? new Date(l.meetingAt) : null; const p2 = (x) => String(x).padStart(2, '0');
   openEventModal(null, d ? `${d.getFullYear()}-${p2(d.getMonth() + 1)}-${p2(d.getDate())}` : addDays(1), {
-    cgLead: l.id, title: 'clinicgrowth · ' + (l.name || 'lead') + ' — παρουσίαση', phone: l.phone || '', email: l.email || '', meet: true,
+    cgLead: l.id, title: 'astra · ' + (l.name || 'lead') + ' — παρουσίαση', phone: l.phone || '', email: l.email || '', meet: true,
     start: d && (d.getHours() || d.getMinutes()) ? `${p2(d.getHours())}:${p2(d.getMinutes())}` : '', desc: l.notes || '',
   });
 }

@@ -4,6 +4,8 @@
 (() => {
   const ENDPOINT = 'https://script.google.com/macros/s/AKfycbyV2gohWd3JXdKc0I2KSm3wvYN0jK2tcBsn9HPPCQ6MXRv7raVanxo7667hkh8_JIkDEQ/exec'; // e.g. https://script.google.com/macros/s/XXXX/exec
 
+  const HQ = 'https://uqddmzyoqaxdoycdpvth.supabase.co/functions/v1/cg-lead';
+
   const store = {
     get(k, d) { try { const v = sessionStorage.getItem(k); return v === null ? d : JSON.parse(v); } catch (e) { return d; } },
     set(k, v) { try { sessionStorage.setItem(k, JSON.stringify(v)); } catch (e) {} },
@@ -43,6 +45,14 @@
     if (!(navigator.sendBeacon && navigator.sendBeacon(ENDPOINT, blob))) {
       fetch(ENDPOINT, { method: 'POST', mode: 'no-cors', keepalive: true, headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body }).catch(() => {});
     }
+    // Astra HQ (καρτέλα «astra leads»): το ίδιο γεγονός πάει ΚΑΙ κατευθείαν στον server μας, ανεξάρτητα από το sheet
+    // και το ημερήσιο όριο του Apps Script. Αν αποτύχει το ένα, το άλλο δεν επηρεάζεται.
+    try {
+      const hq = new Blob([body], { type: 'text/plain;charset=utf-8' });
+      if (!(navigator.sendBeacon && navigator.sendBeacon(HQ, hq))) {
+        fetch(HQ, { method: 'POST', mode: 'no-cors', keepalive: true, headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body }).catch(() => {});
+      }
+    } catch (e) {}
   }
 
   const sent = new Set(store.get('astra_sent', []));
