@@ -1236,31 +1236,32 @@ function openLeadModal(id) {
 }
 /* Τηλεφωνική επιβεβαίωση ραντεβού (confirmedAt) — κουμπί στο modal, με αναίρεση */
 /* «Δεν απάντησε» στην καρτέλα (μόνο στο στάδιο Επικοινωνία): το τηλεφώνημα πάει αύριο· στην 3η συνεχόμενη φορά → Χαμένο (NOANS_LOST). */
-const NOANS_PRE = '☎ Δεν απάντησε (Επικοινωνία';
+const NOANS_PRE = '☎ Δεν απάντησε ('; // ακολουθεί το στάδιο: «(Επικοινωνία · 2η φορά)»
+const CALL_BTN_STAGES = ['epik', 'noshow', 'cancel']; // Επικοινωνία · No show · ξανακαλούμε · Ακύρωση · ξανακαλούμε
 function noansTries(id) { // πόσες συνεχόμενες φορές έχει πατηθεί, μετρώντας από την πιο πρόσφατη κίνηση σταδίου προς τα πίσω
   const acts = S.act.filter((a) => a.leadId === id && a.type === 'status').sort((a, b) => String(b.at).localeCompare(String(a.at)));
   let n = 0; for (const a of acts) { if (String(a.body || '').startsWith(NOANS_PRE)) n++; else break; }
   return n;
 }
 function setNoansBtn(l) {
-  $('lm_noansWrap').hidden = l.status !== 'epik';
+  $('lm_noansWrap').hidden = !CALL_BTN_STAGES.includes(l.status);
   const n = noansTries(l.id);
   $('lm_noans').textContent = n >= 2 ? '☎ Δεν απάντησε (3η φορά) → Χαμένο' : `☎ Δεν απάντησε (${n + 1}η φορά) → αύριο`;
   $('lm_noans').classList.toggle('danger', n >= 2);
 }
 $('lm_noans').onclick = async () => {
   if (!modalLeadId) return;
-  const id = modalLeadId, l = leadById(id); if (!l || l.status !== 'epik') return;
-  const tries = noansTries(id) + 1;
+  const id = modalLeadId, l = leadById(id); if (!l || !CALL_BTN_STAGES.includes(l.status)) return;
+  const tries = noansTries(id) + 1, stg = STATUS[l.status] || 'Επικοινωνία';
   $('lm_noans').disabled = true;
   try {
     await logCall(l, { kind: 'call', attempt: tries, channel: 'phone', outcome: 'no_answer' });
     if (tries >= 3) {
-      await updateLead(id, { status: 'lost', lostReason: NOANS_LOST, nextAction: null, followDue: null }, 'status', `${NOANS_PRE} · 3η φορά) → Χαμένο · ${NOANS_LOST.toLowerCase()}`);
+      await updateLead(id, { status: 'lost', lostReason: NOANS_LOST, nextAction: null, followDue: null }, 'status', `${NOANS_PRE}${stg} · 3η φορά) → Χαμένο · ${NOANS_LOST.toLowerCase()}`);
       $('leadModal').hidden = true; modalLeadId = null;
       toast('3 φορές δεν απάντησε → Χαμένο (' + NOANS_LOST + ').');
     } else {
-      await updateLead(id, { nextAction: addDays(1) }, 'status', `${NOANS_PRE} · ${tries}η φορά) → ξανά αύριο`);
+      await updateLead(id, { nextAction: addDays(1) }, 'status', `${NOANS_PRE}${stg} · ${tries}η φορά) → ξανά αύριο`);
       const l2 = leadById(id); if (l2 && modalLeadId === id) { $('lm_next').value = l2.nextAction || ''; setNoansBtn(l2); renderTimeline(l2); }
       toast('Δεν απάντησε (' + tries + 'η φορά) — το τηλεφώνημα πήγε για αύριο.');
     }
@@ -1270,7 +1271,7 @@ $('lm_noans').onclick = async () => {
 /* «Θέλει να το σκεφτεί» (καρτέλα, στάδιο Επικοινωνία): το τηλεφώνημα πάει σε 3 μέρες από σήμερα· το στάδιο μένει Επικοινωνία. */
 $('lm_think').onclick = async () => {
   if (!modalLeadId) return;
-  const id = modalLeadId, l = leadById(id); if (!l || l.status !== 'epik') return;
+  const id = modalLeadId, l = leadById(id); if (!l || !CALL_BTN_STAGES.includes(l.status)) return;
   $('lm_think').disabled = true;
   try {
     await updateLead(id, { nextAction: addDays(3) }, 'status', '💭 Θέλει να το σκεφτεί → ξανά σε 3 μέρες');
@@ -4655,11 +4656,6 @@ function renderCallStats() {
   const cnt = (xs) => ({ n: xs.length, talk: xs.filter((x) => x.contacted).length, book: xs.filter((x) => x.booked).length, show: xs.filter((x) => x.showed).length, won: xs.filter((x) => x.l.status === 'won').length });
   const T = cnt(info);
   const in10 = (a, b) => { if (!b || !a) return '0'; const v = Math.round((10 * a) / b); return v ? String(v) : 'λιγότερο από 1'; };
-  const step = (n, label, sub) => `<div style="flex:1;min-width:110px;padding:12px 14px;border-radius:12px;background:var(--bg2, rgba(0,0,0,.03))"><div style="font-size:26px;font-weight:700;line-height:1.1">${n}</div><div style="font-size:13px;margin-top:4px">${label}</div>${sub ? `<div class="tmeta" style="margin-top:2px">${sub}</div>` : ''}</div>`;
-  const arrow = '<div style="align-self:center;color:var(--soft);font-size:18px">→</div>';
-  const story = `<div class="card" style="padding:16px 18px;margin-bottom:18px">
-    <div style="display:flex;gap:8px;flex-wrap:wrap">${[step(T.n, 'leads μπήκαν'), step(T.talk, 'μιλήσαμε μαζί τους'), step(T.book, 'έκλεισαν ραντεβού'), step(T.show, 'ήρθαν στο ραντεβού', T.book - T.show > 0 ? `κάποια ραντεβού είναι ακόμα μπροστά` : ''), step(T.won, 'έγιναν πελάτες')].join(arrow)}</div>
-    <div style="margin-top:12px;font-size:14.5px">Με απλά λόγια: <b>από κάθε 10 leads, μιλάμε με τα ${in10(T.talk, T.n)} και κλείνουν ραντεβού τα ${in10(T.book, T.n)}.</b></div></div>`;
   /* «Τι μάθαμε»: μόνο ό,τι έχει αρκετά δεδομένα για να βγάλουμε συμπέρασμα */
   const tips = [];
   const fmed = csMedian(fm);
@@ -4679,32 +4675,54 @@ function renderCallStats() {
   const noWhy = lost.filter((x) => !x.l.lostReason).length, top = lostRows.find((r) => r[0] !== 'Χωρίς λόγο');
   if (lost.length) tips.push(['✖', `${lost.length} leads χάθηκαν.${top ? ` Συχνότερος λόγος: <b>${top[0]}</b>.` : ''}${noWhy >= 3 ? ` Σε ${noWhy} δεν γράφτηκε λόγος — διαλέγετε λόγο όταν βάζετε «Χαμένο».` : ''}`]);
   const forgotten = workLeads().filter((l) => (!cid || l.clinicId === cid) && l.status === 'neo' && !(+l.followStep) && Date.now() - t0(l) > 36e5 && Date.now() - t0(l) < 7 * 864e5).length;
-  tips.push(forgotten ? ['⚠', `<b style="color:var(--crit)">${forgotten} νέα leads περιμένουν πάνω από 1 ώρα χωρίς κλήση</b> — δες το «Σήμερα».`] : ['✓', 'Κανένα νέο lead δεν περιμένει πάνω από 1 ώρα.']);
+  tips.push(forgotten ? ['⚠', `<b style="color:var(--crit)">${forgotten} νέα leads περιμένουν πάνω από 1 ώρα χωρίς κλήση</b> — δες Leads → «Νέα».`] : ['✓', 'Κανένα νέο lead δεν περιμένει πάνω από 1 ώρα.']);
   const learned = `<h3 class="sectionhead">Τι μάθαμε</h3><div class="card" style="padding:6px 18px;margin-bottom:18px">${tips.map(([i, t]) => `<div style="display:flex;gap:10px;padding:9px 0;border-bottom:1px solid var(--line);font-size:14px"><span style="width:20px;text-align:center">${i}</span><span>${t}</span></div>`).join('')}</div>`;
-  const simple = (xs) => { const c = cnt(xs); return [c.n, c.talk, c.book, c.show, c.won, `<b>${in10(c.book, c.n)}</b>`]; };
-  const SIMPLE_HEAD = ['Leads', 'Μιλήσαμε', 'Ραντεβού', 'Ήρθαν', 'Πελάτες', 'Ραντεβού στα 10 leads'];
+  const pbar = (a, b) => `<span style="display:inline-flex;align-items:center;gap:8px;justify-content:flex-end"><span style="display:inline-block;width:72px;height:7px;border-radius:4px;background:var(--bg2, rgba(0,0,0,.07));overflow:hidden"><i style="display:block;height:100%;width:${b ? Math.round((100 * a) / b) : 0}%;background:var(--bronze, #9C6B3F);border-radius:4px"></i></span><b style="min-width:38px;display:inline-block;text-align:right">${csPct(a, b)}</b></span>`;
+  const simple = (xs) => { const c = cnt(xs); return [c.n, c.talk, c.book, c.show, c.won, pbar(c.book, c.n)]; };
+  const SIMPLE_HEAD = ['Leads', 'Μιλήσαμε', 'Ραντεβού', 'Ήρθαν', 'Πελάτες', 'Κλείνουν ραντεβού'];
+  /* Κεφαλίδα: η πορεία των leads ως «χωνί» + 5 βασικοί αριθμοί */
+  const fstep = (n, label, prev) => `<div style="display:flex;align-items:center;gap:12px;padding:6px 0"><div style="width:150px;flex:none"><div style="font-size:13.5px;font-weight:600">${label}</div>${prev != null ? `<div class="tmeta">${csPct(n, prev)} των προηγούμενων</div>` : '<div class="tmeta">στην περίοδο</div>'}</div><div style="flex:1;min-width:60px;background:var(--bg2, rgba(0,0,0,.05));border-radius:9px;height:28px;overflow:hidden"><div style="width:${T.n ? Math.max(n ? 2 : 0, Math.round((100 * n) / T.n)) : 0}%;height:100%;background:var(--bronze, #9C6B3F);border-radius:9px"></div></div><div style="width:52px;flex:none;text-align:right;font-family:var(--mono);font-size:18px;font-weight:600">${n}</div></div>`;
+  const outcomeKnown = info.filter((x) => x.booked && (x.showed || x.noshow));
+  const topLost = lostRows.find((r) => r[0] !== 'Χωρίς λόγο');
+  const head = `<div class="card" style="padding:14px 18px;margin-bottom:14px">
+      ${fstep(T.n, 'Leads μπήκαν', null)}${fstep(T.talk, 'Μιλήσαμε μαζί τους', T.n)}${fstep(T.book, 'Έκλεισαν ραντεβού', T.talk)}${fstep(T.show, 'Ήρθαν στο ραντεβού', T.book)}${fstep(T.won, 'Έγιναν πελάτες', T.show)}
+      <div style="margin-top:10px;font-size:14.5px">Με απλά λόγια: <b>από κάθε 10 leads, μιλάμε με τα ${in10(T.talk, T.n)} και κλείνουν ραντεβού τα ${in10(T.book, T.n)}.</b></div></div>
+    <div class="tiles" style="margin-bottom:18px">
+      <div class="tile"><div class="lb">1η κλήση μετά τη φόρμα</div><div class="v ${fmed != null && fmed <= 30 ? 'pos' : fmed != null && fmed > 240 ? 'neg' : ''}">${csMins(fmed)}</div><div class="d">συνήθης χρόνος · μέσα σε 10′: ${fm.filter((m) => m < 10).length} από ${fm.length}</div></div>
+      <div class="tile"><div class="lb">Σηκώνουν την 1η κλήση</div><div class="v">${csPct(c1, withCall.length)}</div><div class="d">${c1} από ${withCall.length} πρώτες κλήσεις</div></div>
+      <div class="tile"><div class="lb">Κλείνουν ραντεβού</div><div class="v pos">${csPct(T.book, T.n)}</div><div class="d">${T.book} από ${T.n} leads</div></div>
+      <div class="tile"><div class="lb">Έρχονται στο ραντεβού</div><div class="v">${csPct(outcomeKnown.filter((x) => x.showed).length, outcomeKnown.length)}</div><div class="d">από ${outcomeKnown.length} ραντεβού με γνωστό αποτέλεσμα</div></div>
+      <div class="tile"><div class="lb">Χαμένα</div><div class="v ${lost.length ? 'neg' : ''}">${lost.length}</div><div class="d">${topLost ? 'συχνότερα: ' + topLost[0] : '—'}</div></div>
+    </div>`;
+  const lostBars = lostRows.map((r) => [r[0], r[1], pbar(r[1], lost.length)]);
+  const two = (a, b) => `<div class="grid2" style="align-items:start">${`<div>${a}</div><div>${b}</div>`}</div>`;
+  const TABS_CS = [['src', 'Κλινικές & καμπάνιες'], ['calls', 'Κλήσεις'], ['msgs', 'Μηνύματα'], ['rv', 'Ραντεβού'], ['lost', 'Γιατί χάνονται']];
+  const nav = `<div class="clsubs" style="margin-bottom:14px">${TABS_CS.map(([k, lb]) => `<button data-cstab="${k}" class="${csTab === k ? 'on' : ''}">${lb}</button>`).join('')}</div>`;
   const cRows = S.clinics.filter((c) => teamClinic(c) && (!cid || c.id === cid)).map((c) => [esc(c.name), ...simple(info.filter((x) => x.l.clinicId === c.id))]).filter((r) => r[1]);
   if (!cid && cRows.length > 1) cRows.push(['<b>Σύνολο</b>', ...simple(info)]);
   const kRows = Object.entries(info.reduce((g, x) => { const k = x.l.campaign || '—'; (g[k] = g[k] || []).push(x); return g; }, {})).sort((a, b) => b[1].length - a[1].length).slice(0, 10).map(([k, xs]) => [esc(k), ...simple(xs)]);
-  $('callStats').innerHTML = story + learned
-    + card('Ανά κλινική', '', csTable(['Κλινική', ...SIMPLE_HEAD], cRows))
-    + card('Ανά καμπάνια', '', csTable(['Καμπάνια', ...SIMPLE_HEAD], kRows))
-    + `<details class="csmore"><summary class="btn" style="margin:6px 0 16px">Αναλυτικοί πίνακες (για βαθύτερη ανάλυση)</summary>`
-    + card('Πόσο γρήγορα καλέσαμε → τι έγινε', 'από όσα leads καλέσαμε', csTable(['Καλέσαμε μετά από', 'Leads', 'Σήκωσαν την 1η', 'Μιλήσαμε τελικά', 'Έκλεισαν ραντεβού'], speedRows))
-    + card('Πόση ώρα μετά το SMS να καλείς', '', csTable(['Καλέσαμε μετά το SMS', 'Leads', 'Σήκωσαν την 1η', 'Μιλήσαμε τελικά'], lagRows))
-    + card('Τι έγινε σε κάθε κλήση', 'η 3η και η 4η γίνονται από το 2ο τηλέφωνο', csTable(['Κλήση', 'Κλήσεις', OUT.answered, OUT.no_answer, OUT.closed, OUT.wrong], attRows))
-    + card('Απαντήσεις σε μηνύματα', '«↩ Απάντησε σε μήνυμα»', csTable(['Μήνυμα', 'Στάλθηκε', 'Απάντησε'], msgRows))
-    + card('Πότε σηκώνουν', 'στα 100 κλήσεις πόσες απαντήθηκαν · σε παρένθεση πόσες κλήσεις έγιναν', heat)
-    + card('Από πού στείλαμε το 1ο μήνυμα', '', csTable(['Κανάλι', 'Leads', 'Απάντησε στο μήνυμα', 'Σήκωσε την 1η κλήση', 'Μιλήσαμε τελικά'], chRows))
-    + card('Ραντεβού', '', csTable(['', 'Τιμή', ''], rvRows))
-    + card('Ανά διαφήμιση', 'top 15', csTable(['Διαφήμιση', 'Leads', 'Μιλήσαμε', 'Ραντεβού', 'Ήρθαν', 'Πελάτες'], groupRows((l) => l.adName)))
-    + (info.some((x) => leadArea(x.l)) ? card('Ανά σημείο', '«Πού σε βολεύει;» στη φόρμα', csTable(['Σημείο', 'Leads', 'Μιλήσαμε', 'Ραντεβού', 'Ήρθαν', 'Πελάτες'], groupRows(leadArea))) : '')
-    + (info.some((x) => leadAudience(x.l)) ? card('Ανά κοινό', 'ad set της διαφήμισης', csTable(['Κοινό', 'Leads', 'Μιλήσαμε', 'Ραντεβού', 'Ήρθαν', 'Πελάτες'], groupRows(leadAudience))) : '')
-    + card('Ανά πακέτο / προσφορά', '', csTable(['Πακέτο', 'Leads', 'Μιλήσαμε', 'Ραντεβού', 'Ήρθαν', 'Πελάτες'], groupRows(pkg)))
-    + card('Γιατί χάνονται', `${lost.length} χαμένα`, csTable(['Λόγος', 'Leads', '%'], lostRows, 'Κανένα χαμένο lead στην περίοδο.'))
-    + card('Ξεχασμένα ανά ημέρα', 'leads 09:00–21:00 που δεν είχαν καμία επαφή σε 1 ώρα', csTable(['Ημέρα', 'Leads', '>1 ώρα χωρίς επαφή', 'Συνήθης χρόνος 1ης επαφής'], dayRows))
-    + '</details>';
+  const G = {
+    src: () => card('Ανά κλινική', '', csTable(['Κλινική', ...SIMPLE_HEAD], cRows))
+      + card('Ανά καμπάνια', 'top 10', csTable(['Καμπάνια', ...SIMPLE_HEAD], kRows))
+      + card('Ανά διαφήμιση', 'top 15', csTable(['Διαφήμιση', 'Leads', 'Μιλήσαμε', 'Ραντεβού', 'Ήρθαν', 'Πελάτες'], groupRows((l) => l.adName)))
+      + (info.some((x) => leadAudience(x.l)) ? card('Ανά κοινό', 'ad set της διαφήμισης', csTable(['Κοινό', 'Leads', 'Μιλήσαμε', 'Ραντεβού', 'Ήρθαν', 'Πελάτες'], groupRows(leadAudience))) : '')
+      + two(info.some((x) => leadArea(x.l)) ? card('Ανά σημείο', '«Πού σε βολεύει;» στη φόρμα', csTable(['Σημείο', 'Leads', 'Μιλήσαμε', 'Ραντεβού', 'Ήρθαν', 'Πελάτες'], groupRows(leadArea))) : '',
+        card('Ανά πακέτο / προσφορά', '', csTable(['Πακέτο', 'Leads', 'Μιλήσαμε', 'Ραντεβού', 'Ήρθαν', 'Πελάτες'], groupRows(pkg)))),
+    calls: () => two(card('Πόσο γρήγορα καλέσαμε → τι έγινε', 'από όσα leads καλέσαμε', csTable(['Καλέσαμε μετά από', 'Leads', 'Σήκωσαν την 1η', 'Μιλήσαμε τελικά', 'Έκλεισαν ραντεβού'], speedRows)),
+        card('Τι έγινε σε κάθε κλήση', 'η 3η και η 4η από το 2ο τηλέφωνο', csTable(['Κλήση', 'Κλήσεις', OUT.answered, OUT.no_answer, OUT.closed, OUT.wrong], attRows)))
+      + card('Πότε σηκώνουν', 'ποσοστό κλήσεων που απαντήθηκαν · σε παρένθεση πόσες κλήσεις έγιναν · πιο σκούρο = σηκώνουν πιο συχνά', heat)
+      + card('Ξεχασμένα ανά ημέρα', 'leads 09:00–21:00 που δεν είχαν καμία επαφή σε 1 ώρα', csTable(['Ημέρα', 'Leads', '>1 ώρα χωρίς επαφή', 'Συνήθης χρόνος 1ης επαφής'], dayRows)),
+    msgs: () => two(card('Απαντήσεις σε μηνύματα', '«↩ Απάντησε σε μήνυμα»', csTable(['Μήνυμα', 'Στάλθηκε', 'Απάντησε'], msgRows)),
+        card('Πόση ώρα μετά το SMS να καλείς', '', csTable(['Καλέσαμε μετά το SMS', 'Leads', 'Σήκωσαν την 1η', 'Μιλήσαμε τελικά'], lagRows)))
+      + card('Από πού στείλαμε το 1ο μήνυμα', '', csTable(['Κανάλι', 'Leads', 'Απάντησε στο μήνυμα', 'Σήκωσε την 1η κλήση', 'Μιλήσαμε τελικά'], chRows)),
+    rv: () => two(card('Ραντεβού', '', csTable(['', 'Τιμή', ''], rvRows)),
+        card('«Θέλει να το σκεφτεί»', 'τι απέγιναν', csTable(['', 'Leads', '%'], thRows, 'Κανείς δεν το είπε στην περίοδο.'))),
+    lost: () => card('Γιατί χάνονται', `${lost.length} χαμένα`, csTable(['Λόγος', 'Leads', 'Μερίδιο'], lostBars, 'Κανένα χαμένο lead στην περίοδο.')),
+  };
+  $('callStats').innerHTML = head + learned + nav + (G[csTab] || G.src)();
 }
+let csTab = 'src';
+$('callStats').addEventListener('click', (e) => { const b = e.target.closest('[data-cstab]'); if (!b) return; csTab = b.dataset.cstab; renderCallStats(); });
 $('csClinic').addEventListener('change', renderCallStats);
 $('csPeriod').addEventListener('change', renderCallStats);
 
