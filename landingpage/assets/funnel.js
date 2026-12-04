@@ -1,9 +1,8 @@
 /* astra lead tracking
-   Sends the form answers and the Calendly booking to the Google Apps Script web app,
-   which builds the Leads tab. Paste your web-app URL below. */
+   Sends the form answers and the Calendly booking to the Astra HQ server (cg-lead),
+   which fills the «astra leads» tab and the «ASTRA PIPELINE» sheet. */
 (() => {
-  const ENDPOINT = 'https://script.google.com/macros/s/AKfycbyV2gohWd3JXdKc0I2KSm3wvYN0jK2tcBsn9HPPCQ6MXRv7raVanxo7667hkh8_JIkDEQ/exec'; // e.g. https://script.google.com/macros/s/XXXX/exec
-
+  // Έως 4/12/2026 τα γεγονότα πήγαιναν στο web app του παλιού sheet «astra Ads & Leads» (…AKfycbyV2goh…/exec).
   const HQ = 'https://uqddmzyoqaxdoycdpvth.supabase.co/functions/v1/cg-lead';
 
   const store = {
@@ -39,20 +38,14 @@
 
   function send(payload) {
     const body = JSON.stringify({ sid, device, referrer: document.referrer, page: location.pathname, ...utm, ...payload });
-    if (!ENDPOINT || internal) { console.info('[funnel] not sent' + (internal ? ' (your own visit)' : ''), body); return; }
-    // text/plain avoids a CORS preflight, which Apps Script cannot answer
+    if (internal) { console.info('[funnel] not sent (your own visit)', body); return; }
+    // Όλα πάνε σε ΕΝΑ σημείο: τον server του Astra HQ (function cg-lead). Εκείνος βάζει το lead στην καρτέλα «astra leads»,
+    // γράφει τη γραμμή στο sheet «ASTRA PIPELINE» και στέλνει το pre-call email. Κανένα Apps Script στη μέση.
+    // text/plain = χωρίς CORS preflight
     const blob = new Blob([body], { type: 'text/plain;charset=utf-8' });
-    if (!(navigator.sendBeacon && navigator.sendBeacon(ENDPOINT, blob))) {
-      fetch(ENDPOINT, { method: 'POST', mode: 'no-cors', keepalive: true, headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body }).catch(() => {});
+    if (!(navigator.sendBeacon && navigator.sendBeacon(HQ, blob))) {
+      fetch(HQ, { method: 'POST', mode: 'no-cors', keepalive: true, headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body }).catch(() => {});
     }
-    // Astra HQ (καρτέλα «astra leads»): το ίδιο γεγονός πάει ΚΑΙ κατευθείαν στον server μας, ανεξάρτητα από το sheet
-    // και το ημερήσιο όριο του Apps Script. Αν αποτύχει το ένα, το άλλο δεν επηρεάζεται.
-    try {
-      const hq = new Blob([body], { type: 'text/plain;charset=utf-8' });
-      if (!(navigator.sendBeacon && navigator.sendBeacon(HQ, hq))) {
-        fetch(HQ, { method: 'POST', mode: 'no-cors', keepalive: true, headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body }).catch(() => {});
-      }
-    } catch (e) {}
   }
 
   const sent = new Set(store.get('astra_sent', []));
