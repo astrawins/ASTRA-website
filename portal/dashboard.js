@@ -635,7 +635,7 @@ const DEF_MSG1 = 'Λάβαμε το αίτημά σας για την προσφ
 const DEF_MSG2 = 'Γεια σας {όνομα}! Σας καλέσαμε από την {κλινική} για το αίτημά σας, αλλά δεν σας βρήκαμε. Πείτε μας πότε σας βολεύει να μιλήσουμε, ή γράψτε μας εδώ ποια μέρα θέλετε να έρθετε και σας κλείνουμε ραντεβού. 😊';
 const DEF_MSG5 = 'Γεια σας {όνομα}, σας γράφουμε για τελευταία φορά από την {κλινική} για το αίτημά σας. Αν θέλετε ακόμα να κλείσουμε ραντεβού, απαντήστε εδώ με τη μέρα που σας βολεύει. Αλλιώς κλείνουμε το αίτημα — καλή συνέχεια! 😊';
 const DEF_MSG3 = 'Γεια σας {όνομα}, {εγώ} από την {κλινική}. Χάρηκα που μιλήσαμε! Όπως είπαμε, σας στέλνω εδώ την προσφορά για να τη δείτε με την ησυχία σας. Θα σας καλέσω ξανά σε 2 μέρες — αν στο μεταξύ αποφασίσετε, γράψτε μου εδώ ποια μέρα σας βολεύει και σας κλείνω ραντεβού. 😊';
-const DEF_MSG4 = 'Γεια σας {όνομα}, {εγώ} από {κλινική}. Το ραντεβού σας είναι {ημέρα} στις {ώρα}.\n📍 {διεύθυνση}\nΑν χρειαστεί αλλαγή ώρας, στείλτε μου ένα μήνυμα εδώ. Θα τα πούμε από κοντά! 😊';
+const DEF_MSG4 = 'Γεια σας {όνομα}, {εγώ} από {κλινική}. Το ραντεβού σας είναι {ημέρα} στις {ώρα}.\n📍 {διεύθυνση}\nΘα τα πούμε από κοντά! 😊';
 /* Μήνυμα ραντεβού: ημέρα + ώρα από την καρτέλα, διεύθυνση από την κλινική, link χάρτη. */
 const DEF_MSG6 = 'Γεια σας {όνομα}, σας υπενθυμίζουμε το ραντεβού σας στην {κλινική} {πότε}.\n📍 {διεύθυνση}\n📞 {τηλέφωνα}';
 /* {τηλέφωνα}: τα τηλέφωνα της ΚΛΙΝΙΚΗΣ (πεδίο «Τηλέφωνο» της καρτέλας της· σταθερό, κινητό ή και τα δύο χωρισμένα με «/» ή κόμμα) —
@@ -664,24 +664,64 @@ function remindersDue(l) {
   const ap = apptAt(l), now = Date.now();
   return REMINDERS.filter((r) => { const d = reminderDue(l, r); return d && d.getTime() <= now && ap.getTime() > now && !reminderSent(l, r); });
 }
+/* ===== Μικρό όνομα για τα μηνύματα (οδηγία 4/12/2026: «να είναι πάντα σωστό και να βγάζει νόημα») =====
+   Τα ονόματα των leads έρχονται όπως τα γράφει ο καθένας: λατινικά, ΚΕΦΑΛΑΙΑ, χωρίς τόνους, επώνυμο πρώτα, ψευδώνυμα.
+   Ψάχνουμε σε κάθε λέξη του ονόματος ένα γνωστό ελληνικό μικρό όνομα (ανεξαρτήτως γραφής) και το γράφουμε σωστά, στην κλητική
+   («Γεια σας Γιάννη»). Αν δεν αναγνωριστεί κανένα, το μήνυμα φεύγει ΧΩΡΙΣ όνομα («Γεια σας,») αντί για κάτι λάθος. */
+function phonKey(v) { // ίδιο κλειδί για «Γιάννης», «ΓΙΑΝΝΗΣ», «Giannis», «giannhs»
+  let t = String(v || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/ς/g, 'σ');
+  [['ου', 'u'], ['αι', 'e'], ['ει', 'i'], ['οι', 'i'], ['υι', 'i'], ['αυ', 'av'], ['ευ', 'ev'], ['μπ', 'v'], ['ντ', 'd'], ['γκ', 'g'], ['γγ', 'g'], ['τζ', 'tz'],
+    ['ou', 'u'], ['ai', 'e'], ['ei', 'i'], ['oi', 'i'], ['mp', 'v'], ['nt', 'd'], ['gk', 'g'], ['gg', 'g'], ['ng', 'g'], ['ph', 'f'], ['ch', 'h'], ['kh', 'h'], ['j', 'tz']].forEach(([a, b]) => { t = t.replaceAll(a, b); });
+  const M = { α: 'a', β: 'v', γ: 'g', δ: 'd', ε: 'e', ζ: 'z', η: 'i', θ: 'th', ι: 'i', κ: 'k', λ: 'l', μ: 'm', ν: 'n', ξ: 'ks', ο: 'o', π: 'p', ρ: 'r', σ: 's', τ: 't', υ: 'i', φ: 'v', χ: 'h', ψ: 'ps', ω: 'o',
+    y: 'i', w: 'o', b: 'v', c: 'k', q: 'k', f: 'v', x: 'ks' };
+  return [...t].map((ch) => M[ch] ?? ch).join('').replace(/[^a-z]/g, '').replace(/(.)\1+/g, '$1');
+}
+const NAME_VOC = (() => {
+  const m = new Map(), voc = {};
+  'Μαρία|Μαίρη|Μαριάννα|Μαριάνθη|Μαρίνα|Μαριλένα|Μαριέττα|Μάρθα|Μαργαρίτα|Μαριγώ|Μάγδα|Μαγδαληνή|Ελένη|Έλενα|Ελίνα|Λένα|Λένια|Ελεάνα|Ελεονώρα|Νόρα|Ελισάβετ|Ελίζα|Έλσα|Έλλη|Ελπίδα|Κατερίνα|Αικατερίνη|Κατίνα|Καίτη|Κάτια|Ρένα|Ειρήνη|Ρένια|Γεωργία|Γωγώ|Τζωρτζίνα|Τζίνα|Κωνσταντίνα|Ντίνα|Νατάσα|Αναστασία|Τασούλα|Σοφία|Σόφη|Βασιλική|Βίκυ|Βάσω|Βασιλεία|Αγγελική|Άντζελα|Αγγέλα|Άννα|Αννα-Μαρία|Ανθή|Ανθούλα|Αθηνά|Αθανασία|Νάνσυ|Αλεξάνδρα|Αλεξία|Αλίκη|Αμαλία|Ανδριάνα|Αντριάνα|Αντωνία|Αργυρώ|Αριάδνη|Ασπασία|Αφροδίτη|Αγάπη|Βαρβάρα|Βικτώρια|Βιβή|Βούλα|Παρασκευή|Εύη|Βιργινία|Γαρυφαλλιά|Γιάννα|Ιωάννα|Γιώτα|Παναγιώτα|Γλυκερία|Δανάη|Δάφνη|Δέσποινα|Δήμητρα|Δώρα|Θεοδώρα|Διονυσία|Ευαγγελία|Εύα|Βαγγελιώ|Ευγενία|Τζένη|Ευδοκία|Ευθυμία|Έφη|Ευτυχία|Ευανθία|Ευρυδίκη|Ζωή|Ζέτα|Ηλέκτρα|Ηλιάνα|Ήρα|Θάλεια|Θεοπίστη|Θεανώ|Ιουλία|Τζούλια|Ιφιγένεια|Ισμήνη|Καλλιόπη|Πόπη|Καλλιρόη|Κική|Κυριακή|Κλειώ|Κορίνα|Κρυσταλλία|Κρίστη|Λαμπρινή|Λίνα|Λία|Λίτσα|Λουκία|Λυδία|Μελίνα|Μυρτώ|Μιχαέλα|Μόνικα|Ναταλία|Νεφέλη|Νίκη|Νικολέτα|Νικόλ|Ξανθή|Ξένια|Πολυξένη|Όλγα|Ολυμπία|Ουρανία|Ράνια|Πηνελόπη|Πέπη|Πελαγία|Ραφαέλα|Ρεβέκκα|Ρούλα|Ροδάνθη|Ρόζα|Σταυρούλα|Σταματία|Ματίνα|Στέλλα|Στυλιανή|Στεφανία|Σύλβια|Σοφούλα|Σμαράγδα|Σωτηρία|Τίνα|Τόνια|Φανή|Φωτεινή|Φαίη|Φραντζέσκα|Φιλιώ|Φλώρα|Χαρά|Χαρούλα|Χαρίκλεια|Χριστίνα|Χρυσούλα|Χρύσα|Χρυσάνθη|Χρυσοβαλάντω|Χριστιάνα|Ζαφειρία|Ζωίτσα|Αρχοντία|Τζοάννα|Τζένιφερ|Κέλλυ|Σάντρα|Ντόρα|Ντέπη|Νάντια|Νίνα|Λιάνα|Τάνια|Σάσα|Ίρις|Ιωάννης:Γιάννη|Γιάννης:Γιάννη|Γιώργος:Γιώργο|Γεώργιος:Γιώργο|Δημήτρης:Δημήτρη|Δημήτριος:Δημήτρη|Κώστας:Κώστα|Κωνσταντίνος:Κωνσταντίνε|Ντίνος:Ντίνο|Νίκος:Νίκο|Νικόλαος:Νικόλαε|Νικόλας:Νικόλα|Παναγιώτης:Παναγιώτη|Πάνος:Πάνο|Τάκης:Τάκη|Βασίλης:Βασίλη|Βασίλειος:Βασίλη|Χρήστος:Χρήστο|Χριστόφορος:Χριστόφορε|Θανάσης:Θανάση|Αθανάσιος:Θανάση|Θάνος:Θάνο|Μιχάλης:Μιχάλη|Μιχαήλ:Μιχάλη|Αντώνης:Αντώνη|Αντώνιος:Αντώνη|Τάσος:Τάσο|Αναστάσιος:Αναστάσιε|Σπύρος:Σπύρο|Σπυρίδων:Σπύρο|Στέλιος:Στέλιο|Στυλιανός:Στέλιο|Σταύρος:Σταύρο|Στέφανος:Στέφανε|Στάθης:Στάθη|Ευστάθιος:Στάθη|Αλέξανδρος:Αλέξανδρε|Αλέξης:Αλέξη|Άλκης:Άλκη|Ανδρέας:Ανδρέα|Άγγελος:Άγγελε|Απόστολος:Απόστολε|Τόλης:Τόλη|Αργύρης:Αργύρη|Άρης:Άρη|Αχιλλέας:Αχιλλέα|Βαγγέλης:Βαγγέλη|Ευάγγελος:Βαγγέλη|Γρηγόρης:Γρηγόρη|Γεράσιμος:Γεράσιμε|Μάκης:Μάκη|Διονύσης:Διονύση|Εμμανουήλ:Μανώλη|Μανώλης:Μανώλη|Μάνος:Μάνο|Ηλίας:Ηλία|Θεόδωρος:Θόδωρε|Θοδωρής:Θοδωρή|Θωμάς:Θωμά|Ιάκωβος:Ιάκωβε|Ιάσονας:Ιάσονα|Ιπποκράτης:Ιπποκράτη|Κυριάκος:Κυριάκο|Λευτέρης:Λευτέρη|Ελευθέριος:Λευτέρη|Λάμπρος:Λάμπρο|Λεωνίδας:Λεωνίδα|Λουκάς:Λουκά|Μάριος:Μάριε|Μάρκος:Μάρκο|Ματθαίος:Ματθαίε|Νικήτας:Νικήτα|Ορέστης:Ορέστη|Παύλος:Παύλο|Πέτρος:Πέτρο|Περικλής:Περικλή|Πλάτωνας:Πλάτωνα|Ραφαήλ:Ραφαήλ|Σάββας:Σάββα|Σωτήρης:Σωτήρη|Σωκράτης:Σωκράτη|Τιμόθεος:Τιμόθεε|Φώτης:Φώτη|Φίλιππος:Φίλιππε|Φάνης:Φάνη|Χαράλαμπος:Χαράλαμπε|Μπάμπης:Μπάμπη|Χάρης:Χάρη|Χρύσανθος:Χρύσανθε|Οδυσσέας:Οδυσσέα|Παντελής:Παντελή|Ζήσης:Ζήση|Τρύφωνας:Τρύφωνα|Σίμος:Σίμο|Συμεών:Συμεών'.split('|').forEach((e) => { const [n, v] = e.split(':'); voc[n] = v || n; m.set(phonKey(n), v || n); });
+  'george:Γιώργος|yiannis:Γιάννης|yannis:Γιάννης|john:Γιάννης|nick:Νίκος|nikos:Νίκος|kostas:Κώστας|costas:Κώστας|mary:Μαίρη|jenny:Τζένη|vicky:Βίκυ|vicki:Βίκυ|kelly:Κέλλυ|nancy:Νάνσυ|sofia:Σοφία|sophia:Σοφία|helen:Ελένη|irene:Ειρήνη|irini:Ειρήνη|eirini:Ειρήνη|catherine:Κατερίνα|katherine:Κατερίνα|gregory:Γρηγόρης|peter:Πέτρος|paul:Παύλος|michael:Μιχάλης|alex:Αλέξης|chris:Χρήστος|steve:Στέφανος|bill:Βασίλης|tony:Αντώνης|angela:Άντζελα|julia:Τζούλια|joanna:Τζοάννα|georgina:Τζωρτζίνα|evi:Εύη|efi:Έφη|faye:Φαίη|fay:Φαίη|fani:Φανή|eleana:Ελεάνα|lenia:Λένια|stefanos:Στέφανος|panos:Πάνος|spyros:Σπύρος|tasos:Τάσος|alkis:Άλκης|nikitas:Νικήτας|despina:Δέσποινα|panagiota:Παναγιώτα|aggeliki:Αγγελική|eleni:Ελένη|zoi:Ζωή|zoe:Ζωή|zwh:Ζωή'.split('|').forEach((e) => { const [k, n] = e.split(':'); if (voc[n]) m.set(phonKey(k), voc[n]); });
+  return m;
+})();
+function greetName(l) {
+  const words = String((l && l.name) || '').split(/[\s\-_.,/+]+/).filter((w) => /\p{L}{2,}/u.test(w)).slice(0, 4);
+  for (const w of words) {
+    const k = phonKey(w), hit = NAME_VOC.get(k) || (/x/i.test(w) ? NAME_VOC.get(phonKey(w.replace(/x/gi, 'h'))) : null); // λατινικό x = «χ» (Xristina) ή «ξ» (Alexandra)
+    if (hit) return hit;
+  }
+  return '';
+}
+/* Βάζει το όνομα στο κείμενο· χωρίς όνομα καθαρίζει το κενό («Γεια σας , …» → «Γεια σας, …»). */
+const fillName = (txt, l) => txt.replaceAll('{όνομα}', greetName(l)).replace(/ +([,!.])/g, '$1').replace(/  +/g, ' ');
+/* ===== Κλινικές με δύο σημεία: η διεύθυνση γράφεται «Α & Β» στην καρτέλα της κλινικής. Στο SMS μπαίνει ΜΟΝΟ το σημείο του lead:
+   αυτό που διάλεξε η ομάδα (leads.appt_place) ή, αν δεν διάλεξε, αυτό που έγραψε ο ίδιος στη φόρμα («Μπορεί να έρθει: peristeri»). */
+const clinicPlaces = (c) => String((c && c.address) || '').split(/\s+&\s+|\n+|\s*;\s*/).map((x) => x.trim()).filter(Boolean);
+function leadPlace(l, c = clinicById(l.clinicId)) {
+  const ps = clinicPlaces(c);
+  if (ps.length < 2) return ps[0] || '';
+  if (l.apptPlace && ps.includes(l.apptPlace)) return l.apptPlace;
+  const want = noteField(l, 'Μπορεί να έρθει').split(/[\s_]+/).map(phonKey).filter((k) => k.length >= 5);
+  const hit = ps.filter((p) => want.some((k) => phonKey(p).includes(k)));
+  return hit.length === 1 ? hit[0] : '';
+}
+const needsPlace = (l) => clinicPlaces(clinicById(l.clinicId)).length > 1 && !leadPlace(l);
 /* Κείμενο μηνύματος ραντεβού (w=4) ή υπενθύμισης (w=6/7/8) */
 function apptText(l, w = 4) {
   const c = clinicById(l.clinicId); const st = SET();
-  const first = (l.name || '').trim().split(/\s+/)[0] || '';
-  const addr = (c && c.address || '').trim();
+  const addr = leadPlace(l, c);
   // {χάρτης}: μόνο αν η κλινική έχει σύντομο link (π.χ. maps.app.goo.gl)· αλλιώς τίποτα — η διεύθυνση γίνεται πατητή μόνη της στο SMS
   const map = (c && c.mapUrl || '').trim();
   const r = REMINDERS.find((x) => x.w === w);
   const phones = clinicPhones(c).join(' · ');
   let tpl = r ? (st.followMsg6 || DEF_MSG6) : (st.followMsg4 || DEF_MSG4);
   if (!phones) tpl = tpl.split('\n').filter((ln) => !ln.includes('{τηλέφωνα}')).join('\n');
-  return fillClinic(fillSender(tpl, c), c).replaceAll('{όνομα}', first)
+  return fillName(fillClinic(fillSender(tpl, c), c), l)
     .replaceAll('{πότε}', r ? r.pote(l) : '').replaceAll('{ημέρα}', apptDayText(l)).replaceAll('{ώρα}', hhmm(l.apptTime) || '—')
     .replaceAll('{διεύθυνση}', addr || (c && c.name) || '').replaceAll('{χάρτης}', map).replaceAll('{τηλέφωνα}', phones)
     .replace(/\n{2,}/g, '\n').trim();
 }
 /* Μία γραμμή κουμπιών SMS/Viber/Αντιγραφή για μήνυμα w */
 function apptBtns(l, w, title, extra = '') {
+  if (needsPlace(l)) return `<div class="followstrip"><span class="ftitle">${title}</span>${extra} <span class="chip plain">πρώτα το σημείο ραντεβού</span></div>`; // δύο διευθύνσεις → ποτέ και οι δύο στο ίδιο μήνυμα
   const ph = intlPhone(l.phone); const t = apptText(l, w);
   const r = REMINDERS.find((x) => x.w === w); const sent = r ? reminderSent(l, r) : S.calls.filter((x) => x.leadId === l.id && x.kind === 'msg' && +x.attempt === 4).sort((a, b) => String(b.at).localeCompare(String(a.at)))[0];
   const chip = sent ? `<span class="chip plain">στάλθηκε ${new Date(sent.at).toLocaleDateString('el-GR', { day: 'numeric', month: 'short' })} · ${esc(sent.channel)}</span>` : '';
@@ -700,7 +740,9 @@ function apptStrip(l, onlyDue = false) {
   const ap = apptAt(l); const now = Date.now();
   const rem = REMINDERS.map((r) => { const d = reminderDue(l, r); const due = d && d.getTime() <= now && ap.getTime() > now; const past = ap.getTime() <= now;
     return apptBtns(l, r.w, `✉ ${r.short}`, due && !reminderSent(l, r) ? ' <span class="chip lost">τώρα</span>' : (!past && d && d.getTime() > now ? ` <span class="chip plain">${esc(dueText(d.toISOString()))}</span>` : '')); }).join('');
-  return apptBtns(l, 4, '✉ Μήνυμα ραντεβού', warn) + rem;
+  const ps = clinicPlaces(clinicById(l.clinicId)), cur = leadPlace(l);
+  const sel = ps.length > 1 ? `<div class="followstrip"><span class="ftitle">📍 Σημείο ραντεβού</span><select data-aplace style="max-width:280px"><option value="">— διάλεξε σημείο —</option>${ps.map((p) => `<option${cur === p ? ' selected' : ''}>${esc(p)}</option>`).join('')}</select>${cur ? '' : ' <span class="chip lost">διάλεξε σημείο για να σταλεί μήνυμα</span>'}</div>` : '';
+  return sel + apptBtns(l, 4, '✉ Μήνυμα ραντεβού', warn) + rem;
 }
 /* Κλικ σε κουμπί μηνύματος ραντεβού/υπενθύμισης (καρτέλα ή σελίδα «Σήμερα») → καταγραφή */
 async function apptClick(e, l) {
@@ -727,8 +769,7 @@ function fillClinic(tpl, c) {
 function followText(l, which) {
   const c = clinicById(l.clinicId); const st = SET();
   const tpl = (which === 5 ? st.followMsg5 : which === 3 ? st.followMsg3 : which === 2 ? st.followMsg2 : st.followMsg1) || (which === 5 ? DEF_MSG5 : which === 3 ? DEF_MSG3 : which === 2 ? DEF_MSG2 : DEF_MSG1);
-  const first = (l.name || '').trim().split(/\s+/)[0] || '';
-  return fillClinic(fillSender(tpl, c), c).replaceAll('{όνομα}', first);
+  return fillName(fillClinic(fillSender(tpl, c), c), l);
 }
 /* Gmail: στο iPhone/iPad ανοίγει την εφαρμογή Gmail (googlegmail://), αλλού το Gmail στο web — όχι το Mail της Apple. */
 function gmailLink(l, w) {
@@ -1244,12 +1285,18 @@ $('lmTemplates').addEventListener('click', (e) => {
   const b = e.target.closest('[data-tpl]'); if (!b || !modalLeadId) return;
   const l = leadById(modalLeadId); const c = l && clinicById(l.clinicId);
   const t = c && c.templates && c.templates[+b.dataset.tpl]; if (!t) return;
-  const first = (l.name || '').trim().split(/\s+/)[0] || '';
-  const text = t.b.replaceAll('{όνομα}', first).replaceAll('{name}', first);
+  const first = greetName(l);
+  const text = t.b.replaceAll('{όνομα}', first).replaceAll('{name}', first).replace(/ +([,!.])/g, '$1');
   try { navigator.clipboard.writeText(text).then(() => toast('Αντιγράφηκε το μήνυμα «' + t.t + '».')).catch(() => toast(text)); } catch { toast(text); }
 });
 function renderApptStrip(l) { const h = apptStrip(l); $('lmAppt').innerHTML = h; $('lmAppt').hidden = !h; }
 $('lmAppt').addEventListener('click', async (e) => { const l = modalLeadId && leadById(modalLeadId); if (l) await apptClick(e, l); });
+$('lmAppt').addEventListener('change', async (e) => { // σημείο ραντεβού (κλινικές με δύο διευθύνσεις)
+  const sl = e.target.closest('[data-aplace]'); if (!sl || !modalLeadId) return;
+  const id = modalLeadId;
+  try { await updateLead(id, { apptPlace: sl.value || null }); } catch (err) { toast('Αποτυχία: ' + err.message); return; }
+  const l2 = leadById(id); if (l2 && modalLeadId === id) renderApptStrip(l2);
+});
 $('lmFollow').addEventListener('click', async (e) => { if (await followClick(e)) { const l = leadById(modalLeadId); if (l) { $('lmFollow').innerHTML = followStrip(l); $('lmFollow').hidden = !inFollow(l); renderTimeline(l); } } });
 $('lmClose').onclick = () => { $('leadModal').hidden = true; modalLeadId = null; };
 $('leadModal').addEventListener('click', (e) => { if (e.target === $('leadModal')) { $('leadModal').hidden = true; modalLeadId = null; } });
