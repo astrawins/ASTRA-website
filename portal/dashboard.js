@@ -22,7 +22,7 @@ else document.documentElement.classList.add('authed');
 
 /* ============ state ============ */
 const S = { clinics: [], leads: [], camps: [], fin: [], rec: [], act: [], tasks: [], cr: [], stats: [], trash: [], acct: [], clog: [], billing: [], subs: [], calls: [], cgLeads: [], cgFin: [], settings: null };
-let activeTab = 'today';
+let activeTab = 'leads';
 const $ = (id) => document.getElementById(id);
 const clinicById = (id) => S.clinics.find((c) => c.id === id);
 /* Κλινικές «μόνο leads» (π.χ. Pearl Spa): τα leads τα καλεί η γραμματεία τους — δεν εμφανίζονται στη διαχείριση της ομάδας
@@ -201,7 +201,7 @@ $('btnLogout').hidden = false;
 $('btnLogout').onclick = () => { logout(); location.href = '/login/'; };
 
 /* ============ roles (UI-level) ============ */
-const CALLER_TABS = ['today', 'calendar', 'leads'];
+const CALLER_TABS = ['calendar', 'leads'];
 function isCaller() {
   if (CONFIG.backend !== 'supabase') return false;
   const list = String(SET().callerEmails || '').split(',').map((s) => s.trim().toLowerCase()).filter(Boolean);
@@ -212,14 +212,14 @@ function applyRoles() {
   document.querySelectorAll('#tabs button').forEach((b) => {
     b.hidden = caller && !CALLER_TABS.includes(b.dataset.tab);
   });
-  if (caller && !CALLER_TABS.includes(activeTab)) showTab('today');
+  if (caller && !CALLER_TABS.includes(activeTab)) showTab('leads');
 }
 
 /* ============ tabs ============ */
 const TABS = ['today', 'tasks', 'calendar', 'overview', 'clinics', 'leads', 'calls', 'campaigns', 'finance', 'clinicgrowth', 'reports', 'settings'];
 const TAB_LABELS = { today: 'Σήμερα', tasks: 'Tasks', calendar: 'Ημερολόγιο', overview: 'Επισκόπηση', clinics: 'Κλινικές', leads: 'Leads', calls: 'Στατιστικά κλήσεων', campaigns: 'Campaigns', finance: 'Οικονομικά', clinicgrowth: 'astra leads', reports: 'Αναφορές', settings: 'Ρυθμίσεις' };
 /* Οι καρτέλες Tasks και Campaigns βγήκαν από το μενού (οδηγία 4/12/2026)· παλιά links (#tasks, #campaigns) πάνε αλλού. */
-const GONE_TABS = { tasks: 'today', campaigns: 'finance', overview: 'today' }; // + Επισκόπηση (4/12/2026): τα γραφήματά της πήγαν στα Οικονομικά
+const GONE_TABS = { today: 'leads', tasks: 'leads', campaigns: 'finance', overview: 'leads' }; // + Σήμερα (4/12/2026): τα meetings της ημέρας έρχονται με email 07:30 // + Επισκόπηση (4/12/2026): τα γραφήματά της πήγαν στα Οικονομικά
 function showTab(t) {
   t = GONE_TABS[t] || t;
   activeTab = t;
@@ -239,8 +239,8 @@ function initTab() {
   let t = (location.hash || '').replace('#', '');
   if (!TABS.includes(t)) { try { t = localStorage.getItem('astra-tab') || ''; } catch { t = ''; } }
   /* Κινητό: το app ανοίγει πάντα στο «Σήμερα» (πρόγραμμα ημέρας + tasks), εκτός αν το link ζητά άλλο tab. */
-  if (!(location.hash || '').replace('#', '') && window.matchMedia && window.matchMedia('(max-width: 900px)').matches) t = 'today';
-  showTab(TABS.includes(t) ? t : 'today');
+  if (!(location.hash || '').replace('#', '') && window.matchMedia && window.matchMedia('(max-width: 900px)').matches) t = 'leads';
+  showTab(TABS.includes(t) ? t : 'leads');
 }
 
 /* ============ deferred render ============ */
@@ -857,7 +857,7 @@ function lastNote(l) {
 function updateTodayBadge() {
   const { due, fresh, confirm } = todayItems();
   const n = due.length + fresh.length + confirm.length;
-  const el = $('todayCount');
+  const el = $('todayCount'); if (!el) return; // η καρτέλα «Σήμερα» βγήκε από το μενού
   el.textContent = n; el.style.display = n ? '' : 'none';
   const mb = $('mtabBadge');
   if (mb) { mb.textContent = n > 99 ? '99+' : n; mb.hidden = !n; }
