@@ -182,7 +182,7 @@
     <!-- ================= LEADS ================= -->
     <section id="tab-leads" hidden>
       <div class="pagehead">
-        <div><h2>Leads</h2><div class="sub">Όλα τα ενδιαφερόμενα άτομα ανά κλινική — άλλαξε στάδιο, σημείωσε ποιος αγόρασε και πόσα.</div></div>
+        <div><h2>Leads</h2><div class="sub">Σήμερα = τα τηλεφωνήματα της ημέρας (και όσα έμειναν πίσω). Βάλε «επόμενη ενέργεια» σε κάθε lead για να εμφανιστεί τη σωστή μέρα.</div></div>
         <div style="display:flex;gap:8px">
           <button class="btn" id="btnSyncAll">⟳ Συγχρονισμός όλων</button>
           <button class="btn primary" id="btnNewLead">+ Νέο lead</button>
@@ -208,6 +208,7 @@
         </div>
         <button class="btn small" id="btnLeadsCSV" style="margin-left:auto">⤓ Export CSV</button>
       </div>
+      <div id="leadDayBar" class="filters" style="flex-wrap:wrap;gap:6px"></div>
       <div id="leadClinicBar" class="filters" style="flex-wrap:wrap;gap:6px"></div>
       <div id="leadSubBar" class="filters" style="flex-wrap:wrap;gap:6px;align-items:center" hidden></div>
       <div id="dupBanner" hidden></div>

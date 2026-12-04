@@ -2366,10 +2366,51 @@ function confirmTableHTML(ls, fs = 'confirm') {
     </tr>`;
   }).join('') + '</tbody></table>';
 }
+/* Όψεις ημέρας στα Leads (οδηγία 4/12/2026): κάθε lead εμφανίζεται τη μέρα της «επόμενης ενέργειάς» του, για να μη μπλέκονται όλα μαζί.
+   today = τηλεφωνήματα με ημέρα ≤ σήμερα (τα εκπρόθεσμα μένουν μέχρι να γίνουν) + όσα ΔΕΝ έχουν ημέρα (▲) · neo = νέα leads ·
+   next = από αύριο και μετά, ανά μέρα · nodate = μόνο τα ▲ · all = όλα, όπως πριν. Φίλτρο σταδίου ή αναζήτηση → ισχύει το «all». */
+let leadDay = 'today';
+try { leadDay = localStorage.getItem('astra-leadday') || 'today'; } catch { /* storage blocked */ }
+const isCallLead = (l) => !['rv', 'show', 'won', 'lost', 'neo'].includes(l.status); // θέλει τηλεφώνημα: Δεν απάντησε / Επικοινωνία / No show / Ακύρωση
+const noDate = (l) => isCallLead(l) && !l.nextAction;
+const dueLead = (l) => !!l.nextAction && ((isCallLead(l) && l.nextAction <= todayISO()) || (l.status === 'rv' && l.nextAction < todayISO())); // + ραντεβού που πέρασε χωρίς αποτέλεσμα
+const DAY_VIEWS = { today: (l) => dueLead(l) || noDate(l), neo: (l) => l.status === 'neo', next: (l) => isCallLead(l) && !!l.nextAction && l.nextAction > todayISO(), nodate: noDate };
+const leadDayNow = () => ($('flStatus').value || $('flSearch').value.trim() || !DAY_VIEWS[leadDay] ? 'all' : leadDay);
+function renderLeadDayBar() {
+  const fc = $('flClinic').value, base = workLeads().filter((l) => !fc || l.clinicId === fc), day = leadDayNow();
+  const n = (k) => base.filter(DAY_VIEWS[k]).length, late = base.filter((l) => dueLead(l) && l.nextAction < todayISO()).length, nd = n('nodate');
+  const b = (k, label, extra = '') => `<button type="button" class="btn small${day === k ? ' primary' : ''}" data-day="${k}">${label}${extra}</button>`;
+  $('leadDayBar').innerHTML = b('today', 'Σήμερα · ' + n('today'), late ? ` <b style="color:${day === 'today' ? 'inherit' : 'var(--crit)'}">(${late} εκπρόθεσμα)</b>` : '')
+    + b('neo', 'Νέα · ' + n('neo')) + b('next', 'Επόμενες μέρες · ' + n('next')) + b('all', 'Όλα')
+    + (nd ? `<button type="button" class="btn small${day === 'nodate' ? ' primary' : ''}" data-day="nodate" style="${day === 'nodate' ? '' : 'color:var(--crit);border-color:var(--crit)'}" title="Leads που περιμένουν τηλεφώνημα αλλά δεν έχουν ημέρα — βάλε επόμενη ενέργεια">▲ Χωρίς επόμενη ενέργεια · ${nd}</button>` : '');
+}
+$('leadDayBar').addEventListener('click', (e) => {
+  const b = e.target.closest('[data-day]'); if (!b) return;
+  leadDay = b.dataset.day; $('flStatus').value = ''; $('flSearch').value = '';
+  try { localStorage.setItem('astra-leadday', leadDay); } catch { /* storage blocked */ }
+  renderLeads();
+});
+/* Λίστα ημέρας: ενότητες με τίτλο (▲ χωρίς ημέρα → εκπρόθεσμα → σήμερα · ή ανά μέρα για τις «Επόμενες μέρες»). */
+function dayListHTML(ls, day) {
+  const dl = (d) => new Date(d + 'T12:00:00').toLocaleDateString('el-GR', { weekday: 'long', day: 'numeric', month: 'long' });
+  const sec = (title, xs, cls = 'plain') => (xs.length ? `<div style="padding:12px 14px;font-weight:700;display:flex;gap:10px;align-items:center"><span>${title}</span><span class="chip ${cls}">${xs.length}</span></div><div class="tablewrap">${leadTableHTML(xs)}</div>` : '');
+  if (day === 'next') return [...new Set(ls.map((l) => l.nextAction))].sort().map((d) => sec(dl(d), ls.filter((l) => l.nextAction === d))).join('');
+  const t = todayISO();
+  return sec('<span style="color:var(--crit)">▲</span> Χωρίς επόμενη ενέργεια — βάλε ημέρα', ls.filter(noDate), 'lost')
+    + sec('Εκπρόθεσμα', ls.filter((l) => l.nextAction && l.nextAction < t), 'lost')
+    + sec('Για σήμερα', ls.filter((l) => l.nextAction === t));
+}
 function filteredLeads() {
   const fc = $('flClinic').value, fs = $('flStatus').value, q = $('flSearch').value.trim().toLowerCase();
+  const day = leadDayNow();
   let ls = workLeads();
   if (fc) ls = ls.filter((l) => l.clinicId === fc);
+  if (day !== 'all') {
+    ls = ls.filter(DAY_VIEWS[day]);
+    if (fc && flSub && flSubClinic === fc) ls = ls.filter(subMatch);
+    if (day === 'neo') return ls.sort((a, b) => String(b.createdTime || '').localeCompare(String(a.createdTime || '')));
+    return ls.sort((a, b) => String(a.nextAction || '').localeCompare(String(b.nextAction || '')) || (hhmm(a.apptTime) || '99').localeCompare(hhmm(b.apptTime) || '99') || String(b.createdTime || '').localeCompare(String(a.createdTime || '')));
+  }
   if (fs) ls = ls.filter(fsMatch(fs)); else ls = ls.filter((l) => !isGone(l)); // τα χαμένα μόνο αν πατηθεί το φίλτρο τους
   if (q) ls = ls.filter((l) => (l.name + ' ' + l.phone + ' ' + l.email).toLowerCase().includes(q));
   if (fc && flSub && flSubClinic === fc) ls = ls.filter(subMatch);
@@ -2378,7 +2419,7 @@ function filteredLeads() {
     const booked = {};
     for (const x of S.act) if (x.type === 'status' && String(x.body || '').startsWith('Στάδιο → ' + STATUS.rv) && String(x.at) > (booked[x.leadId] || '')) booked[x.leadId] = String(x.at);
     const key = (l) => { const t = new Date((l.status === 'rv' && booked[l.id]) || l.createdTime || 0).getTime(); return Number.isFinite(t) ? t : 0; };
-    ls.sort((a, b) => String(b.topAt || '').localeCompare(String(a.topAt || '')) || key(b) - key(a)); // όσα πατήθηκαν «πάνω πάνω» πρώτα (το πιο πρόσφατο πάτημα πρώτο)
+    ls.sort((a, b) => (Number(noDate(b)) - Number(noDate(a))) || String(b.topAt || '').localeCompare(String(a.topAt || '')) || key(b) - key(a)); // ▲ χωρίς επόμενη ενέργεια πάνω πάνω· // όσα πατήθηκαν «πάνω πάνω» πρώτα (το πιο πρόσφατο πάτημα πρώτο)
   }
   return ls;
 }
@@ -2472,9 +2513,11 @@ kb.addEventListener('drop', async (e) => {
 kb.addEventListener('click', (e) => { const c = e.target.closest('.kcard'); if (c) openLeadModal(c.dataset.id); });
 function renderLeads() {
   fillClinicSelect($('flClinic'), 'Όλες οι κλινικές');
+  renderLeadDayBar();
   renderLeadClinicBar();
   renderLeadSubBar();
   const ls = filteredLeads();
+  const dayV = leadDayNow();
   const fsNow = $('flStatus').value;
   const fc = $('flClinic').value, q = $('flSearch').value.trim().toLowerCase();
   const funnelBase = workLeads().filter((l) => (!fc || l.clinicId === fc) && (!q || (l.name + ' ' + l.phone + ' ' + l.email).toLowerCase().includes(q)));
@@ -2483,7 +2526,8 @@ function renderLeads() {
   document.querySelectorAll('.viewtoggle button').forEach((b) => b.classList.toggle('on', b.dataset.view === leadView));
   $('leadTable').hidden = leadView !== 'list';
   $('leadKanban').hidden = leadView !== 'kanban';
-  if (leadView === 'kanban' && !isApptFs(fsNow) && fsNow !== 'rvtoday') { renderKanban(ls); return; }
+  if (['today', 'next', 'nodate'].includes(dayV)) { $('leadTable').hidden = false; $('leadKanban').hidden = true; }
+  else if (leadView === 'kanban' && !isApptFs(fsNow) && fsNow !== 'rvtoday') { renderKanban(ls); return; }
   const el = $('leadTable');
   if (!S.leads.length) {
     el.innerHTML = '<div class="empty"><div class="big">Κανένα lead ακόμα</div>Μόλις συνδέσεις τα Google Sheets στις κλινικές, τα leads θα εμφανίζονται εδώ με ένα κλικ στο «Συγχρονισμός». Μπορείς και χειροκίνητα με «+ Νέο lead».</div>';
@@ -2491,7 +2535,8 @@ function renderLeads() {
   }
   if (fsNow === 'rvtoday') { el.hidden = false; $('leadKanban').hidden = true; el.innerHTML = todayApptTableHTML(ls); return; }
   if (isApptFs(fsNow)) { el.hidden = false; $('leadKanban').hidden = true; el.innerHTML = confirmTableHTML(ls, fsNow); return; }
-  if (!ls.length) { el.innerHTML = '<div class="empty">Κανένα αποτέλεσμα με αυτά τα φίλτρα.</div>'; return; }
+  if (!ls.length) { el.innerHTML = dayV === 'today' ? '<div class="empty"><div class="big">Τίποτα για σήμερα ✓</div>Όλα τα τηλεφωνήματα της ημέρας έγιναν. Δες τα «Νέα» και τις «Επόμενες μέρες».</div>' : dayV === 'neo' ? '<div class="empty">Κανένα νέο lead.</div>' : '<div class="empty">Κανένα αποτέλεσμα με αυτά τα φίλτρα.</div>'; return; }
+  if (['today', 'next', 'nodate'].includes(dayV)) { el.innerHTML = dayListHTML(ls, dayV); return; }
   if ($('flClinic').value) { el.innerHTML = leadTableHTML(ls); return; }
   /* Όλες οι κλινικές → ομαδοποίηση ανά κλινική, κάθε ομάδα ανοιγοκλείνει (η κατάσταση μένει αποθηκευμένη) */
   let closed = []; try { closed = JSON.parse(localStorage.getItem('astra-leadgrp-closed') || '[]'); } catch { /* storage blocked */ }
@@ -2513,7 +2558,8 @@ $('leadTable').addEventListener('toggle', (e) => {
 }, true);
 function renderLeadClinicBar() {
   const fs = $('flStatus').value, q = $('flSearch').value.trim().toLowerCase(), cur = $('flClinic').value;
-  const base = workLeads().filter((l) => (fs ? fsMatch(fs)(l) : !isGone(l)) && (!q || (l.name + ' ' + l.phone + ' ' + l.email).toLowerCase().includes(q)));
+  const dv = leadDayNow();
+  const base = workLeads().filter((l) => (dv !== 'all' ? DAY_VIEWS[dv](l) : fs ? fsMatch(fs)(l) : !isGone(l)) && (!q || (l.name + ' ' + l.phone + ' ' + l.email).toLowerCase().includes(q)));
   const chip = (id, name, n, nNew) => `<button type="button" class="btn small${cur === id ? ' primary' : ''}" data-clinic="${id}">${esc(name)} · ${n}${nNew ? ` <b style="color:${cur === id ? 'inherit' : 'var(--crit)'}">(${nNew} νέα)</b>` : ''}</button>`;
   $('leadClinicBar').innerHTML = chip('', 'Όλες', base.length, base.filter((l) => l.status === 'neo').length)
     + S.clinics.filter(teamClinic).map((c) => { const x = base.filter((l) => l.clinicId === c.id); return chip(c.id, c.name, x.length, x.filter((l) => l.status === 'neo').length); }).join('');
@@ -2569,7 +2615,7 @@ function leadRowHTML(l) {
     <td>${esc(c ? c.name : '—')}</td>
     <td style="font-size:12.5px">${esc(l.campaign || '—')}${plat ? ` <span class="chip plain">${plat}</span>` : ''}</td>
     <td><select data-f="status">${statusOptions(l)}</select></td>
-    <td style="white-space:nowrap"><input type="date" data-f="nextAction" value="${l.nextAction || ''}" style="${over ? 'color:var(--crit);font-weight:600' : ''}"> <input type="time" data-f="apptTime" value="${hhmm(l.apptTime)}" title="Ώρα ραντεβού" style="width:92px"></td>
+    <td style="white-space:nowrap">${noDate(l) ? '<span title="Χωρίς επόμενη ενέργεια — βάλε ημέρα" style="color:var(--crit);font-size:15px">▲</span> ' : ''}<input type="date" data-f="nextAction" value="${l.nextAction || ''}" style="${over ? 'color:var(--crit);font-weight:600' : noDate(l) ? 'border-color:var(--crit)' : ''}"> <input type="time" data-f="apptTime" value="${hhmm(l.apptTime)}" title="Ώρα ραντεβού" style="width:92px"></td>
     <td class="num">${l.status === 'won' ? `<input class="amt" data-f="amount" value="${l.amount || ''}" placeholder="0" inputmode="decimal">` : (+l.amount ? eur(+l.amount) : '—')}</td>
   </tr>`;
 }
