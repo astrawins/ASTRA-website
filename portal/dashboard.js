@@ -180,11 +180,9 @@ function maybeDailyDigest() {
   if (last === today) return;
   try { localStorage.setItem('astra_digest', today); } catch { /* ok */ }
   const { due, fresh, stale } = todayItems();
-  const tdue = undoneTasksDue().length;
   const parts = [];
   if (due.length) parts.push(due.length + ' ενέργειες για σήμερα');
   if (fresh.length) parts.push(fresh.length + ' νέα leads χωρίς επικοινωνία');
-  if (tdue) parts.push(tdue + ' tasks');
   if (stale.length) parts.push(stale.length + ' ξεχασμένα');
   if (subsDue().length) parts.push(subsDue().length + ' ετήσιες συνδρομές προς ανανέωση');
   if (parts.length) browserNotify('Καλημέρα! Η μέρα σου:', parts.join(' · '));
@@ -203,7 +201,7 @@ $('btnLogout').hidden = false;
 $('btnLogout').onclick = () => { logout(); location.href = '/login/'; };
 
 /* ============ roles (UI-level) ============ */
-const CALLER_TABS = ['today', 'tasks', 'calendar', 'leads'];
+const CALLER_TABS = ['today', 'calendar', 'leads'];
 function isCaller() {
   if (CONFIG.backend !== 'supabase') return false;
   const list = String(SET().callerEmails || '').split(',').map((s) => s.trim().toLowerCase()).filter(Boolean);
@@ -220,7 +218,10 @@ function applyRoles() {
 /* ============ tabs ============ */
 const TABS = ['today', 'tasks', 'calendar', 'overview', 'clinics', 'leads', 'calls', 'campaigns', 'finance', 'clinicgrowth', 'reports', 'settings'];
 const TAB_LABELS = { today: 'Σήμερα', tasks: 'Tasks', calendar: 'Ημερολόγιο', overview: 'Επισκόπηση', clinics: 'Κλινικές', leads: 'Leads', calls: 'Στατιστικά κλήσεων', campaigns: 'Campaigns', finance: 'Οικονομικά', clinicgrowth: 'astra leads', reports: 'Αναφορές', settings: 'Ρυθμίσεις' };
+/* Οι καρτέλες Tasks και Campaigns βγήκαν από το μενού (οδηγία 4/12/2026)· παλιά links (#tasks, #campaigns) πάνε αλλού. */
+const GONE_TABS = { tasks: 'today', campaigns: 'overview' };
 function showTab(t) {
+  t = GONE_TABS[t] || t;
   activeTab = t;
   document.querySelectorAll('#tabs button').forEach((b) => b.classList.toggle('on', b.dataset.tab === t));
   TABS.forEach((x) => { $('tab-' + x).hidden = x !== t; });
@@ -855,7 +856,7 @@ function lastNote(l) {
 }
 function updateTodayBadge() {
   const { due, fresh, confirm } = todayItems();
-  const n = due.length + fresh.length + confirm.length + undoneTasksDue().length;
+  const n = due.length + fresh.length + confirm.length;
   const el = $('todayCount');
   el.textContent = n; el.style.display = n ? '' : 'none';
   const mb = $('mtabBadge');
