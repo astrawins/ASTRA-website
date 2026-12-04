@@ -53,8 +53,7 @@
 
   if (CALENDLY_URL) {
     const u = new URL(CALENDLY_URL);
-    // Pre-fill the first custom question in Calendly with the website / clinic name
-    if (qs.get('website')) u.searchParams.set('a1', qs.get('website'));
+    // (Το a1 του Calendly είναι το «Phone Number»: η ιστοσελίδα ΔΕΝ προσυμπληρώνεται εκεί — την έχουμε ήδη από τη φόρμα.)
     // Pre-fill the name given in the form
     if (qs.get('name')) u.searchParams.set('name', qs.get('name'));
     // Pre-fill the email given in the form

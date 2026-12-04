@@ -75,6 +75,7 @@
     const u = new URL(CONFIG.calendlyUrl);
     u.searchParams.set('hide_gdpr_banner', '1');
     u.searchParams.set('primary_color', '5c3a21');
+    u.searchParams.set('utm_source', 'landing-page'); // το Astra HQ γράφει από πού ήρθε η κράτηση
     if (lead.name) u.searchParams.set('name', lead.name);
     if (lead.email) u.searchParams.set('email', lead.email);
     if (lead.phone) u.searchParams.set('a1', lead.phone);
