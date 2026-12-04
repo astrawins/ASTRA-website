@@ -22,7 +22,7 @@ else document.documentElement.classList.add('authed');
 
 /* ============ state ============ */
 const S = { clinics: [], leads: [], camps: [], fin: [], rec: [], act: [], tasks: [], cr: [], stats: [], trash: [], acct: [], clog: [], billing: [], subs: [], calls: [], cgLeads: [], cgFin: [], settings: null };
-let activeTab = 'overview';
+let activeTab = 'today';
 const $ = (id) => document.getElementById(id);
 const clinicById = (id) => S.clinics.find((c) => c.id === id);
 /* Κλινικές «μόνο leads» (π.χ. Pearl Spa): τα leads τα καλεί η γραμματεία τους — δεν εμφανίζονται στη διαχείριση της ομάδας
@@ -219,7 +219,7 @@ function applyRoles() {
 const TABS = ['today', 'tasks', 'calendar', 'overview', 'clinics', 'leads', 'calls', 'campaigns', 'finance', 'clinicgrowth', 'reports', 'settings'];
 const TAB_LABELS = { today: 'Σήμερα', tasks: 'Tasks', calendar: 'Ημερολόγιο', overview: 'Επισκόπηση', clinics: 'Κλινικές', leads: 'Leads', calls: 'Στατιστικά κλήσεων', campaigns: 'Campaigns', finance: 'Οικονομικά', clinicgrowth: 'astra leads', reports: 'Αναφορές', settings: 'Ρυθμίσεις' };
 /* Οι καρτέλες Tasks και Campaigns βγήκαν από το μενού (οδηγία 4/12/2026)· παλιά links (#tasks, #campaigns) πάνε αλλού. */
-const GONE_TABS = { tasks: 'today', campaigns: 'overview' };
+const GONE_TABS = { tasks: 'today', campaigns: 'finance', overview: 'today' }; // + Επισκόπηση (4/12/2026): τα γραφήματά της πήγαν στα Οικονομικά
 function showTab(t) {
   t = GONE_TABS[t] || t;
   activeTab = t;
@@ -240,7 +240,7 @@ function initTab() {
   if (!TABS.includes(t)) { try { t = localStorage.getItem('astra-tab') || ''; } catch { t = ''; } }
   /* Κινητό: το app ανοίγει πάντα στο «Σήμερα» (πρόγραμμα ημέρας + tasks), εκτός αν το link ζητά άλλο tab. */
   if (!(location.hash || '').replace('#', '') && window.matchMedia && window.matchMedia('(max-width: 900px)').matches) t = 'today';
-  if (TABS.includes(t)) showTab(t);
+  showTab(TABS.includes(t) ? t : 'today');
 }
 
 /* ============ deferred render ============ */
@@ -1874,6 +1874,7 @@ $('btnSyncAll').onclick = async () => {
 /* ============ CLINIC DETAIL (χώρος πελάτη) ============ */
 let currentClinicId = null;
 let clSub = 'overview';
+let clAll = false; // σελίδα κλινικής · Επισκόπηση: στατιστικά από την αρχή αντί για τον τρέχοντα μήνα
 const CL_SUBS = [['overview', 'Επισκόπηση'], ['crm', 'Ιστορικό & Επαφές'], ['leads', 'Leads'], ['archive', 'Αρχείο leads'], ['rebook', 'Rebooks'], ['calendar', 'Ημερολόγιο'], ['stats', 'Στατιστικά'], ['money', 'Έσοδα & Έξοδα'], ['docs', 'Έγγραφα']];
 function showClinic(id, sub) {
   currentClinicId = id;
@@ -1914,22 +1915,25 @@ function renderClinicView() {
     <div class="clsubs">${CL_SUBS.filter(([k]) => k !== 'rebook' || rebookRows(c).length).map(([k, lb]) => `<button data-clsub="${k}" class="${clSub === k ? 'on' : ''}">${lb}</button>`).join('')}</div>`;
   let body = '';
   if (clSub === 'overview') {
+    const sV = clAll ? computeStats(null, c) : sNow, per = clAll ? 'από την αρχή' : mLabel(nowMonth());
+    const inPer = (l) => clAll || monthKey(billDate(l)) === nowMonth();
     const won = ls.filter((l) => l.status === 'won');
     const revAll = ls.filter(isPaying).reduce((s, l) => s + (+l.amount || 0), 0);
-    body = `<div class="tiles section">
-        <div class="tile"><div class="lb">Leads · ${mLabel(nowMonth())}</div><div class="v">${sNow.leads}</div><div class="d">${ls.length} συνολικά</div></div>
-        <div class="tile"><div class="lb">Ραντεβού</div><div class="v">${sNow.rv}</div><div class="d">${sNow.shows} ήρθαν</div></div>
-        <div class="tile"><div class="lb">Πωλήσεις</div><div class="v">${sNow.sales}</div><div class="d">${won.length} συνολικά</div></div>
-        <div class="tile"><div class="lb">Έσοδα μήνα</div><div class="v">${eur(sNow.revenue)}</div><div class="d">${eur(revAll)} συνολικά</div></div>
-        ${(() => { const bk = ls.filter(isBooked); const bkM = bk.filter((l) => monthKey(billDate(l)) === nowMonth()); return `<div class="tile"><div class="lb">Έσοδα Astra</div><div class="v pos">${eur(sumFees(c, bkM))}</div><div class="d">${eur(sumFees(c, bk))} συνολικά · ${feeBreakdown(c, bkM) || '0 ραντεβού που έγιναν'}</div></div>`; })()}
-        ${shareOf(c) < 1 ? `<div class="tile"><div class="lb">Έξοδα Astra</div><div class="v neg">${eur(sNow.spend)}</div><div class="d">${Math.round(shareOf(c) * 100)}% του ad spend</div></div>
-        <div class="tile"><div class="lb">Ad spend σύνολο</div><div class="v">${eur(sNow.spend / shareOf(c))}</div><div class="d">όλη η δαπάνη Meta του μήνα</div></div>
-        ${(() => { const bkM = ls.filter(isBooked).filter((l) => monthKey(billDate(l)) === nowMonth()); const pr = sumFees(c, bkM) - sNow.spend; return `<div class="tile"><div class="lb">Κέρδος Astra</div><div class="v ${pr >= 0 ? 'pos' : 'neg'}">${eur(pr)}</div><div class="d">έσοδα Astra − έξοδα · ${mLabel(nowMonth())}</div></div>`; })()}`
-        : `<div class="tile"><div class="lb">Ad spend</div><div class="v ${+c.monthlyBudget && sNow.spend > +c.monthlyBudget ? 'neg' : ''}">${eur(sNow.spend)}</div><div class="d">${+c.monthlyBudget ? Math.round(100 * sNow.spend / +c.monthlyBudget) + '% του budget ' + eur(+c.monthlyBudget) : (sNow.cpl ? 'CPL ' + eur(sNow.cpl) : '—')}</div></div>`}
+    body = `<div class="filters" style="margin-bottom:12px"><button class="btn small ${clAll ? '' : 'primary'}" data-act="clmonth">Αυτός ο μήνας</button><button class="btn small ${clAll ? 'primary' : ''}" data-act="clall">Από την αρχή</button></div>
+      <div class="tiles section">
+        <div class="tile"><div class="lb">Leads · ${per}</div><div class="v">${sV.leads}</div><div class="d">${ls.length} συνολικά</div></div>
+        <div class="tile"><div class="lb">Ραντεβού</div><div class="v">${sV.rv}</div><div class="d">${sV.shows} ήρθαν</div></div>
+        <div class="tile"><div class="lb">Πωλήσεις</div><div class="v">${sV.sales}</div><div class="d">${won.length} συνολικά</div></div>
+        <div class="tile"><div class="lb">${clAll ? 'Έσοδα κλινικής' : 'Έσοδα μήνα'}</div><div class="v">${eur(sV.revenue)}</div><div class="d">${eur(revAll)} συνολικά</div></div>
+        ${(() => { const bk = ls.filter(isBooked); const bkM = bk.filter(inPer); return `<div class="tile"><div class="lb">Έσοδα Astra</div><div class="v pos">${eur(sumFees(c, bkM))}</div><div class="d">${eur(sumFees(c, bk))} συνολικά · ${feeBreakdown(c, bkM) || '0 ραντεβού που έγιναν'}</div></div>`; })()}
+        ${shareOf(c) < 1 ? `<div class="tile"><div class="lb">Έξοδα Astra</div><div class="v neg">${eur(sV.spend)}</div><div class="d">${Math.round(shareOf(c) * 100)}% του ad spend</div></div>
+        <div class="tile"><div class="lb">Ad spend σύνολο</div><div class="v">${eur(sV.spend / shareOf(c))}</div><div class="d">όλη η δαπάνη Meta · ${per}</div></div>
+        ${(() => { const bkM = ls.filter(isBooked).filter(inPer); const pr = sumFees(c, bkM) - sV.spend; return `<div class="tile"><div class="lb">Κέρδος Astra</div><div class="v ${pr >= 0 ? 'pos' : 'neg'}">${eur(pr)}</div><div class="d">έσοδα Astra − έξοδα · ${per}</div></div>`; })()}`
+        : `<div class="tile"><div class="lb">Ad spend</div><div class="v ${!clAll && +c.monthlyBudget && sV.spend > +c.monthlyBudget ? 'neg' : ''}">${eur(sV.spend)}</div><div class="d">${!clAll && +c.monthlyBudget ? Math.round(100 * sV.spend / +c.monthlyBudget) + '% του budget ' + eur(+c.monthlyBudget) : (sV.cpl ? 'CPL ' + eur(sV.cpl) : '—')}</div></div>`}
         ${(() => { const sp = speedToLead(c.id); return sp ? `<div class="tile"><div class="lb">1η ενέργεια (μ.ό.)</div><div class="v ${sp.avg <= 30 ? 'pos' : sp.avg > 240 ? 'neg' : ''}">${fmtMins(sp.avg)}</div><div class="d">${sp.n} leads · 30 ημέρες</div></div>` : ''; })()}
-        <div class="tile"><div class="lb">Κόστος / Lead</div><div class="v">${sNow.cpl ? eur(sNow.cpl) : '—'}</div><div class="d">δαπάνη ÷ ενδιαφερόμενοι</div></div>
-        <div class="tile"><div class="lb">Κόστος / Ραντεβού</div><div class="v">${sNow.rv && sNow.spend ? eur(sNow.spend / sNow.rv) : '—'}</div><div class="d">δαπάνη ÷ ραντεβού</div></div>
-        <div class="tile"><div class="lb">ROAS</div><div class="v ${sNow.spend > 0 ? (sNow.roas >= 2 ? 'pos' : sNow.roas < 1 ? 'neg' : '') : ''}">${sNow.spend > 0 ? sNow.roas.toFixed(2) + '×' : '—'}</div><div class="d">έσοδα ÷ δαπάνη</div></div>
+        <div class="tile"><div class="lb">Κόστος / Lead</div><div class="v">${sV.cpl ? eur(sV.cpl) : '—'}</div><div class="d">δαπάνη ÷ ενδιαφερόμενοι</div></div>
+        <div class="tile"><div class="lb">Κόστος / Ραντεβού</div><div class="v">${sV.rv && sV.spend ? eur(sV.spend / sV.rv) : '—'}</div><div class="d">δαπάνη ÷ ραντεβού</div></div>
+        <div class="tile"><div class="lb">ROAS</div><div class="v ${sV.spend > 0 ? (sV.roas >= 2 ? 'pos' : sV.roas < 1 ? 'neg' : '') : ''}">${sV.spend > 0 ? sV.roas.toFixed(2) + '×' : '—'}</div><div class="d">έσοδα ÷ δαπάνη</div></div>
       </div>
       ${(c.goalLeads || c.goalSales) ? `<div class="card" style="padding:14px 16px;margin-bottom:20px">${goalBar('Leads μήνα', sNow.leads, c.goalLeads)}${goalBar('Πωλήσεις μήνα', sNow.sales, c.goalSales)}</div>` : ''}
       <div class="pill-row">${ls.length ? funnelHTML(ls) : ''}</div>
@@ -2206,6 +2210,7 @@ $('clinicView').addEventListener('click', async (e) => {
   const c = clinicById(currentClinicId);
   const a = act.dataset.act;
   if (a === 'back') { showTab('clinics'); return; }
+  if (a === 'clall' || a === 'clmonth') { clAll = a === 'clall'; renderClinicView(); return; }
   if (a === 'open') { const tr = act.closest('[data-id]'); if (tr) openLeadModal(tr.dataset.id); return; }
   if (!c) return;
   if (a === 'clsync') { act.disabled = true; const n = await syncClinic(c, false); act.disabled = false; toast(n ? `Συγχρονίστηκαν ${n} νέα leads.` : 'Κανένα νέο lead.'); }
@@ -2897,10 +2902,13 @@ $('finRcFile').addEventListener('change', async (e) => {
   try { await attachReceipt(f, file); await refresh(); toast('Το παραστατικό δέθηκε με την εγγραφή ✓'); }
   catch (err) { toast(err.message); }
 });
-['fqMonth', 'ffKindFilter'].forEach((i) => $(i).addEventListener('input', renderFin));
-$('btnFinAll').onclick = () => { finAll = !finAll; renderFin(); };
+$('fqMonth').addEventListener('input', () => { finAll = false; finToday = false; renderFin(); });
+$('ffKindFilter').addEventListener('input', renderFin);
+$('btnFinAll').onclick = () => { finAll = !finAll; if (finAll) finToday = false; renderFin(); };
+$('btnFinToday').onclick = () => { finToday = !finToday; if (finToday) finAll = false; renderFin(); };
 let finDel = null;
 function monthRows(mk) { return S.fin.filter((f) => monthKey(f.date) === mk); }
+let finToday = false; // «Σήμερα»: η σύνοψη της ημέρας (ίδια με το βραδινό email)
 let finAll = false; // «Όλοι οι μήνες»: σύνολα και λίστα από την αρχή, αντί για έναν μήνα
 function renderFin() {
   const fq = $('fqMonth'); const cur = fq.value;
@@ -2908,8 +2916,9 @@ function renderFin() {
   fq.innerHTML = opts.map((m) => `<option value="${m}">${mLabel(m)}</option>`).join('');
   fq.value = cur && opts.includes(cur) ? cur : nowMonth();
   const mk = fq.value;
-  fq.disabled = finAll; $('btnFinAll').classList.toggle('primary', finAll); $('btnFinAll').textContent = finAll ? '✓ Από την αρχή' : 'Από την αρχή';
-  renderFinSimple(finAll ? null : mk);
+  $('btnFinToday').classList.toggle('primary', finToday); $('btnFinToday').textContent = finToday ? '✓ Σήμερα' : 'Σήμερα';
+  $('btnFinAll').classList.toggle('primary', finAll); $('btnFinAll').textContent = finAll ? '✓ Από την αρχή' : 'Από την αρχή';
+  renderFinSimple(finToday || finAll ? null : mk, finToday ? todayISO() : null);
   const inQ = finAll ? S.fin : monthRows(mk);
   const inc = inQ.filter((f) => f.kind === 'income'), exp = inQ.filter((f) => f.kind === 'expense');
   const sum = (a, k) => a.reduce((s, f) => s + (+f[k] || 0), 0);
@@ -2966,6 +2975,7 @@ function renderFin() {
   renderCashflow();
   renderProfit();
   renderExpChart();
+  try { renderOverview(); } catch (e) { console.error(e); } // τα γραφήματα της παλιάς Επισκόπησης ζουν πλέον εδώ
 }
 $('finTable').addEventListener('click', async (e) => {
   const at = e.target.closest('button[data-act=attfin]');
@@ -3245,27 +3255,52 @@ function monthsSince(from) {
   for (let k = 0; k < 240; k++) { const mk = y + '-' + String(m).padStart(2, '0'); if (mk > end) break; out.push(mk); m++; if (m > 12) { m = 1; y++; } }
   return out;
 }
-function clinicEarnings(mk) {
+function clinicEarnings(mk, onlyDay) {
   const okM = (m) => (mk ? m === mk : String(m || '') >= FIN_START.slice(0, 7));
   const rows = S.clinics.map((c) => {
     const share = isShare(c);
     const day = (l) => String(share ? (l.saleDate || l.createdTime || '') : billDate(l)).slice(0, 10);
-    const ls = S.leads.filter((l) => l.clinicId === c.id && isBooked(l) && (!share || (+l.amount || 0) > 0) && day(l) >= FIN_START && okM(monthKey(day(l))));
+    const ls = S.leads.filter((l) => l.clinicId === c.id && isBooked(l) && (!share || (+l.amount || 0) > 0) && day(l) >= FIN_START && (onlyDay ? day(l) === onlyDay : okM(monthKey(day(l)))));
     const fees = share ? shareNet(c, ls) : sumFees(c, ls);
-    const ad = ourAdSpend(c, okM);
+    const ad = onlyDay ? 0 : ourAdSpend(c, okM); // η διαφήμιση υπάρχει μόνο ανά μήνα → στη μέρα δεν αφαιρείται
     return { c, n: ls.length, fees, ad, total: +(fees - ad).toFixed(2) };
   }).filter((r) => r.n || r.ad).sort((a, b) => b.total - a.total);
   const sum = (k) => +rows.reduce((t, r) => t + r[k], 0).toFixed(2);
   return { rows, n: sum('n'), fees: sum('fees'), ad: sum('ad'), total: sum('total') };
 }
-function renderFinSimple(mk) {
-  const e = clinicEarnings(mk), per = mk ? mLabel(mk) : 'από την αρχή';
-  $('finSimpleTotal').innerHTML = `<div class="tile"><div class="lb">Βγάλαμε · ${per}</div><div class="v ${e.total >= 0 ? 'pos' : 'neg'}" style="font-size:34px">${eur(e.total)}</div><div class="d">${e.n} ραντεβού που έγιναν${e.ad ? ` · αμοιβές ${eur(e.fees)} − ${eur(e.ad)} διαφήμιση που πληρώνουμε εμείς` : ''}</div></div>`;
+/* Σύνοψη ημέρας — ίδιοι κανόνες με το βραδινό email (supabase/functions/daily-recap). Αν αλλάξει ο ένας, άλλαξε και τον άλλον. */
+function dayRecap(day) {
+  const dOf = (iso) => new Date(iso).toLocaleDateString('en-CA', { timeZone: 'Europe/Athens' });
+  const acts = S.act.filter((a) => a.type === 'status' && a.at && dOf(a.at) === day);
+  const pick = (re, ok) => [...new Set(acts.filter((a) => re.test(String(a.body || ''))).map((a) => a.leadId))].map(leadById).filter((l) => l && ok(l));
+  return {
+    booked: pick(/^Στάδιο → Ραντεβού/, (l) => ['rv', 'show', 'won'].includes(l.status)),
+    noshow: pick(/^Στάδιο → No show|^Δεν προσήλθε/, (l) => l.status === 'noshow'),
+    cancel: pick(/^Στάδιο → Ακύρωση/, (l) => l.status === 'cancel'),
+    pending: S.leads.filter((l) => l.status === 'rv' && l.nextAction === day),
+  };
+}
+function renderFinSimple(mk, onlyDay) {
+  const e = clinicEarnings(mk, onlyDay), per = onlyDay ? 'σήμερα' : mk ? mLabel(mk) : 'από την αρχή';
+  const box = $('finTodayBox'); box.hidden = !onlyDay;
+  if (onlyDay) {
+    const r = dayRecap(onlyDay);
+    const who = (l, when) => `<div class="todayrow" data-id="${l.id}"><div class="who"><b>${esc(l.name || '—')}</b><div class="sub">${esc((clinicById(l.clinicId) || {}).name || '')}</div></div>${when && l.nextAction ? `<span class="due">${new Date(l.nextAction).toLocaleDateString('el-GR', { weekday: 'short', day: 'numeric', month: 'short' })}${l.apptTime ? ' ' + hhmm(l.apptTime) : ''}</span>` : ''}</div>`;
+    const list = (title, ls, when) => (ls.length ? `<h3 class="sectionhead">${title} <span class="chip plain">${ls.length}</span></h3><div class="card">${ls.map((l) => who(l, when)).join('')}</div>` : '');
+    box.innerHTML = `<div class="tiles">
+        <div class="tile"><div class="lb">Κλείστηκαν σήμερα</div><div class="v">${r.booked.length}</div><div class="d">νέα ραντεβού</div></div>
+        <div class="tile"><div class="lb">Έγιναν</div><div class="v pos">${e.n}</div><div class="d">από τα ραντεβού της ημέρας</div></div>
+        <div class="tile"><div class="lb">Δεν ήρθαν</div><div class="v ${r.noshow.length ? 'neg' : ''}">${r.noshow.length}</div><div class="d">no show</div></div>
+        <div class="tile"><div class="lb">Ακύρωσαν</div><div class="v">${r.cancel.length}</div><div class="d">σήμερα</div></div>
+        <div class="tile"><div class="lb">Χωρίς ενημέρωση</div><div class="v">${r.pending.length}</div><div class="d">ραντεβού ημέρας που δεν σημειώθηκαν</div></div>
+      </div>${list('Κλείστηκαν σήμερα', r.booked, true)}${list('Δεν ήρθαν', r.noshow)}${list('Ακύρωσαν', r.cancel)}${list('Χωρίς ενημέρωση', r.pending)}`;
+  }
+  $('finSimpleTotal').innerHTML = `<div class="tile"><div class="lb">Βγάλαμε · ${per}</div><div class="v ${e.total >= 0 ? 'pos' : 'neg'}" style="font-size:34px">${eur(e.total)}</div><div class="d">${e.n} ραντεβού που έγιναν${e.ad ? ` · αμοιβές ${eur(e.fees)} − ${eur(e.ad)} διαφήμιση που πληρώνουμε εμείς` : ''}${onlyDay ? ' · στη μέρα δεν αφαιρείται διαφήμιση · το ίδιο recap έρχεται με email κάθε βράδυ στις 23:00' : ''}</div></div>`;
   $('finSimpleTable').innerHTML = e.rows.length
     ? '<table><thead><tr><th>Κλινική</th><th class="num">Ραντεβού</th><th class="num">Βγάλαμε</th></tr></thead><tbody>'
       + e.rows.map((r) => `<tr><td>${esc(r.c.name)}${r.ad ? ` <span class="chip plain">αμοιβές ${eur(r.fees)} − διαφήμιση ${eur(r.ad)}</span>` : ''}</td><td class="num">${r.n}</td><td class="num"><b class="${r.total >= 0 ? '' : 'neg'}">${eur(r.total)}</b></td></tr>`).join('')
       + `<tr><td><b>Σύνολο</b></td><td class="num"><b>${e.n}</b></td><td class="num"><b>${eur(e.total)}</b></td></tr></tbody></table>`
-    : `<div class="empty">Κανένα ραντεβού που έγινε ${mk ? 'σε αυτόν τον μήνα' : 'ακόμη'}.</div>`;
+    : `<div class="empty">Κανένα ραντεβού που έγινε ${onlyDay ? 'σήμερα' : mk ? 'σε αυτόν τον μήνα' : 'ακόμη'}.</div>`;
 }
 function apptEarnings(mk) {
   const rows = S.clinics.map((c) => {
@@ -3917,12 +3952,13 @@ function renderReport() {
 const ARCHIVE_START = '2026-10';
 function computeStats(m, clinic) {
   const inClinic = (x) => !clinic || x.clinicId === clinic.id;
-  const ls = S.leads.filter((l) => monthKey(l.createdTime) === m && inClinic(l));
-  const salesLs = S.leads.filter((l) => l.status === 'won' && monthKey(l.saleDate || l.createdTime) === m && inClinic(l));
-  const revenue = S.leads.filter((l) => isPaying(l) && monthKey(revDate(l)) === m && inClinic(l)).reduce((s, l) => s + (+l.amount || 0), 0);
-  const cps = S.camps.filter((c) => c.month === m && inClinic(c));
+  const isM = (k) => m == null || k === m; // m = null → όλα από την αρχή
+  const ls = S.leads.filter((l) => isM(monthKey(l.createdTime)) && inClinic(l));
+  const salesLs = S.leads.filter((l) => l.status === 'won' && isM(monthKey(l.saleDate || l.createdTime)) && inClinic(l));
+  const revenue = S.leads.filter((l) => isPaying(l) && isM(monthKey(revDate(l))) && inClinic(l)).reduce((s, l) => s + (+l.amount || 0), 0);
+  const cps = S.camps.filter((c) => isM(c.month) && inClinic(c));
   const spend = cps.reduce((s, c) => s + (+c.spend || 0), 0);
-  const fin = S.fin.filter((f) => monthKey(f.date) === m && inClinic(f));
+  const fin = S.fin.filter((f) => isM(monthKey(f.date)) && inClinic(f));
   const agencyIncome = fin.filter((f) => f.kind === 'income').reduce((s, f) => s + (+f.net || 0), 0);
   const agencyExpenses = fin.filter((f) => f.kind === 'expense').reduce((s, f) => s + (+f.net || 0), 0);
   return {
