@@ -216,7 +216,7 @@ function applyRoles() {
 }
 
 /* ============ tabs ============ */
-const TABS = ['today', 'tasks', 'calendar', 'overview', 'clinics', 'leads', 'calls', 'campaigns', 'finance', 'clinicgrowth', 'reports', 'settings'];
+const TABS = ['leads', 'today', 'tasks', 'calendar', 'overview', 'clinics', 'calls', 'campaigns', 'finance', 'clinicgrowth', 'reports', 'settings'];
 const TAB_LABELS = { today: 'Σήμερα', tasks: 'Tasks', calendar: 'Ημερολόγιο', overview: 'Επισκόπηση', clinics: 'Κλινικές', leads: 'Leads', calls: 'Στατιστικά κλήσεων', campaigns: 'Campaigns', finance: 'Οικονομικά', clinicgrowth: 'astra leads', reports: 'Αναφορές', settings: 'Ρυθμίσεις' };
 /* Οι καρτέλες Tasks και Campaigns βγήκαν από το μενού (οδηγία 4/12/2026)· παλιά links (#tasks, #campaigns) πάνε αλλού. */
 const GONE_TABS = { today: 'leads', tasks: 'leads', campaigns: 'finance', overview: 'leads' }; // + Σήμερα (4/12/2026): τα meetings της ημέρας έρχονται με email 07:30 // + Επισκόπηση (4/12/2026): τα γραφήματά της πήγαν στα Οικονομικά
@@ -1176,11 +1176,44 @@ function openLeadModal(id) {
   $('lm_notes').value = l.notes || '';
   setLostReason(l);
   setConfirmBtn(l);
+  setNoansBtn(l);
   renderApptStrip(l);
   renderTimeline(l);
   $('leadModal').hidden = false;
 }
 /* Τηλεφωνική επιβεβαίωση ραντεβού (confirmedAt) — κουμπί στο modal, με αναίρεση */
+/* «Δεν απάντησε» στην καρτέλα (μόνο στο στάδιο Επικοινωνία): το τηλεφώνημα πάει αύριο· στην 3η συνεχόμενη φορά → Χαμένο (NOANS_LOST). */
+const NOANS_PRE = '☎ Δεν απάντησε (Επικοινωνία';
+function noansTries(id) { // πόσες συνεχόμενες φορές έχει πατηθεί, μετρώντας από την πιο πρόσφατη κίνηση σταδίου προς τα πίσω
+  const acts = S.act.filter((a) => a.leadId === id && a.type === 'status').sort((a, b) => String(b.at).localeCompare(String(a.at)));
+  let n = 0; for (const a of acts) { if (String(a.body || '').startsWith(NOANS_PRE)) n++; else break; }
+  return n;
+}
+function setNoansBtn(l) {
+  $('lm_noansWrap').hidden = l.status !== 'epik';
+  const n = noansTries(l.id);
+  $('lm_noans').textContent = n >= 2 ? '☎ Δεν απάντησε (3η φορά) → Χαμένο' : `☎ Δεν απάντησε (${n + 1}η φορά) → αύριο`;
+  $('lm_noans').classList.toggle('danger', n >= 2);
+}
+$('lm_noans').onclick = async () => {
+  if (!modalLeadId) return;
+  const id = modalLeadId, l = leadById(id); if (!l || l.status !== 'epik') return;
+  const tries = noansTries(id) + 1;
+  $('lm_noans').disabled = true;
+  try {
+    await logCall(l, { kind: 'call', attempt: tries, channel: 'phone', outcome: 'no_answer' });
+    if (tries >= 3) {
+      await updateLead(id, { status: 'lost', lostReason: NOANS_LOST, nextAction: null, followDue: null }, 'status', `${NOANS_PRE} · 3η φορά) → Χαμένο · ${NOANS_LOST.toLowerCase()}`);
+      $('leadModal').hidden = true; modalLeadId = null;
+      toast('3 φορές δεν απάντησε → Χαμένο (' + NOANS_LOST + ').');
+    } else {
+      await updateLead(id, { nextAction: addDays(1) }, 'status', `${NOANS_PRE} · ${tries}η φορά) → ξανά αύριο`);
+      const l2 = leadById(id); if (l2 && modalLeadId === id) { $('lm_next').value = l2.nextAction || ''; setNoansBtn(l2); renderTimeline(l2); }
+      toast('Δεν απάντησε (' + tries + 'η φορά) — το τηλεφώνημα πήγε για αύριο.');
+    }
+  } catch (err) { toast('Αποτυχία: ' + err.message); }
+  $('lm_noans').disabled = false;
+};
 function setConfirmBtn(l) {
   const b = $('lm_confirm');
   const on = !!l.confirmedAt;
@@ -1224,7 +1257,7 @@ $('lm_status').addEventListener('change', async () => {
   if (!modalLeadId) return;
   const v = $('lm_status').value;
   await setUiStatus(modalLeadId, v);
-  const l = leadById(modalLeadId); if (l) { renderTimeline(l); setLostReason(l); }
+  const l = leadById(modalLeadId); if (l) { renderTimeline(l); setLostReason(l); setNoansBtn(l); }
   if (v === 'lost') toast('Διάλεξε λόγο απώλειας — μετρά στα Στατιστικά κλήσεων.');
   if (XSTAT[v]) toast('Δεν θα ξανακληθεί — βγήκε από κλήσεις και υπενθυμίσεις.');
   if (v === 'cancel' || v === 'noshow') toast('Μπήκε στις κλήσεις σήμερα για νέο ραντεβού.');
@@ -1232,7 +1265,8 @@ $('lm_status').addEventListener('change', async () => {
 });
 /* Λόγος απώλειας (leads.lost_reason) — εμφανίζεται μόνο όταν το lead είναι «Χαμένο». */
 const NO_SALE = 'Ήρθε χωρίς αγορά'; // ήρθε στο ιατρείο αλλά δεν αγόρασε: Χαμένο με attendedAt → μετρά στους «ήρθαν», αμοιβή 0 (χρεώνουμε μόνο ραντεβού που έγινε ΚΑΙ πληρώθηκε)
-const LOST_REASONS = [CANCEL_END, NOSHOW_END, 'Ακριβό', 'Μακριά', 'Δεν θυμάται τη φόρμα', 'Λάθος νούμερο', 'Δεν απάντησε ποτέ', 'Το σκέφτεται / αργότερα', 'Πήγε αλλού', NO_SALE, 'Αδράνεια', 'Άλλο'];
+const NOANS_LOST = 'Δεν απαντάει το τηλέφωνο';
+const LOST_REASONS = [CANCEL_END, NOSHOW_END, NOANS_LOST, 'Ακριβό', 'Μακριά', 'Δεν θυμάται τη φόρμα', 'Λάθος νούμερο', 'Δεν απάντησε ποτέ', 'Το σκέφτεται / αργότερα', 'Πήγε αλλού', NO_SALE, 'Αδράνεια', 'Άλλο'];
 function setLostReason(l) {
   $('lm_lostWrap').hidden = l.status !== 'lost' || !!XSTAT[uiStatus(l)];
   $('lm_lost').innerHTML = '<option value="">— διάλεξε —</option>' + LOST_REASONS.map((r) => `<option${l.lostReason === r ? ' selected' : ''}>${esc(r)}</option>`).join('');
@@ -2374,11 +2408,11 @@ try { leadDay = localStorage.getItem('astra-leadday') || 'today'; } catch { /* s
 const isCallLead = (l) => !['rv', 'show', 'won', 'lost', 'neo'].includes(l.status); // θέλει τηλεφώνημα: Δεν απάντησε / Επικοινωνία / No show / Ακύρωση
 const noDate = (l) => isCallLead(l) && !l.nextAction;
 const dueLead = (l) => !!l.nextAction && ((isCallLead(l) && l.nextAction <= todayISO()) || (l.status === 'rv' && l.nextAction < todayISO())); // + ραντεβού που πέρασε χωρίς αποτέλεσμα
-const DAY_VIEWS = { today: (l) => dueLead(l) || noDate(l), neo: (l) => l.status === 'neo', next: (l) => isCallLead(l) && !!l.nextAction && l.nextAction > todayISO(), nodate: noDate };
+const DAY_VIEWS = { today: (l) => l.status === 'neo' || dueLead(l) || noDate(l), neo: (l) => l.status === 'neo', next: (l) => isCallLead(l) && !!l.nextAction && l.nextAction > todayISO(), nodate: noDate };
 const leadDayNow = () => ($('flStatus').value || $('flSearch').value.trim() || !DAY_VIEWS[leadDay] ? 'all' : leadDay);
 function renderLeadDayBar() {
   const fc = $('flClinic').value, base = workLeads().filter((l) => !fc || l.clinicId === fc), day = leadDayNow();
-  const n = (k) => base.filter(DAY_VIEWS[k]).length, late = base.filter((l) => dueLead(l) && l.nextAction < todayISO()).length, nd = n('nodate');
+  const n = (k) => base.filter(DAY_VIEWS[k]).length - (k === 'today' ? base.filter(DAY_VIEWS.neo).length : 0), late = base.filter((l) => dueLead(l) && l.nextAction < todayISO()).length, nd = n('nodate');
   const b = (k, label, extra = '') => `<button type="button" class="btn small${day === k ? ' primary' : ''}" data-day="${k}">${label}${extra}</button>`;
   $('leadDayBar').innerHTML = b('today', 'Σήμερα · ' + n('today'), late ? ` <b style="color:${day === 'today' ? 'inherit' : 'var(--crit)'}">(${late} εκπρόθεσμα)</b>` : '')
     + b('neo', 'Νέα · ' + n('neo')) + b('next', 'Επόμενες μέρες · ' + n('next')) + b('all', 'Όλα')
@@ -2396,9 +2430,11 @@ function dayListHTML(ls, day) {
   const sec = (title, xs, cls = 'plain') => (xs.length ? `<div style="padding:12px 14px;font-weight:700;display:flex;gap:10px;align-items:center"><span>${title}</span><span class="chip ${cls}">${xs.length}</span></div><div class="tablewrap">${leadTableHTML(xs)}</div>` : '');
   if (day === 'next') return [...new Set(ls.map((l) => l.nextAction))].sort().map((d) => sec(dl(d), ls.filter((l) => l.nextAction === d))).join('');
   const t = todayISO();
-  return sec('<span style="color:var(--crit)">▲</span> Χωρίς επόμενη ενέργεια — βάλε ημέρα', ls.filter(noDate), 'lost')
-    + sec('Εκπρόθεσμα', ls.filter((l) => l.nextAction && l.nextAction < t), 'lost')
-    + sec('Για σήμερα', ls.filter((l) => l.nextAction === t));
+  const isNew = (l) => l.status === 'neo';
+  return sec('Νέα leads', ls.filter(isNew).sort((a, b) => String(b.createdTime || '').localeCompare(String(a.createdTime || ''))), 'neo')
+    + sec('<span style="color:var(--crit)">▲</span> Χωρίς επόμενη ενέργεια — βάλε ημέρα', ls.filter(noDate), 'lost')
+    + sec('Εκπρόθεσμα', ls.filter((l) => !isNew(l) && l.nextAction && l.nextAction < t), 'lost')
+    + sec('Για σήμερα', ls.filter((l) => !isNew(l) && l.nextAction === t));
 }
 function filteredLeads() {
   const fc = $('flClinic').value, fs = $('flStatus').value, q = $('flSearch').value.trim().toLowerCase();
@@ -2419,7 +2455,7 @@ function filteredLeads() {
     const booked = {};
     for (const x of S.act) if (x.type === 'status' && String(x.body || '').startsWith('Στάδιο → ' + STATUS.rv) && String(x.at) > (booked[x.leadId] || '')) booked[x.leadId] = String(x.at);
     const key = (l) => { const t = new Date((l.status === 'rv' && booked[l.id]) || l.createdTime || 0).getTime(); return Number.isFinite(t) ? t : 0; };
-    ls.sort((a, b) => (Number(noDate(b)) - Number(noDate(a))) || String(b.topAt || '').localeCompare(String(a.topAt || '')) || key(b) - key(a)); // ▲ χωρίς επόμενη ενέργεια πάνω πάνω· // όσα πατήθηκαν «πάνω πάνω» πρώτα (το πιο πρόσφατο πάτημα πρώτο)
+    ls.sort((a, b) => (Number(b.status === 'neo') - Number(a.status === 'neo')) || (Number(noDate(b)) - Number(noDate(a))) || String(b.topAt || '').localeCompare(String(a.topAt || '')) || key(b) - key(a)); // ▲ χωρίς επόμενη ενέργεια πάνω πάνω· // όσα πατήθηκαν «πάνω πάνω» πρώτα (το πιο πρόσφατο πάτημα πρώτο)
   }
   return ls;
 }
@@ -2535,7 +2571,7 @@ function renderLeads() {
   }
   if (fsNow === 'rvtoday') { el.hidden = false; $('leadKanban').hidden = true; el.innerHTML = todayApptTableHTML(ls); return; }
   if (isApptFs(fsNow)) { el.hidden = false; $('leadKanban').hidden = true; el.innerHTML = confirmTableHTML(ls, fsNow); return; }
-  if (!ls.length) { el.innerHTML = dayV === 'today' ? '<div class="empty"><div class="big">Τίποτα για σήμερα ✓</div>Όλα τα τηλεφωνήματα της ημέρας έγιναν. Δες τα «Νέα» και τις «Επόμενες μέρες».</div>' : dayV === 'neo' ? '<div class="empty">Κανένα νέο lead.</div>' : '<div class="empty">Κανένα αποτέλεσμα με αυτά τα φίλτρα.</div>'; return; }
+  if (!ls.length) { el.innerHTML = dayV === 'today' ? '<div class="empty"><div class="big">Τίποτα για σήμερα ✓</div>Κανένα νέο lead και όλα τα τηλεφωνήματα της ημέρας έγιναν. Δες τις «Επόμενες μέρες».</div>' : dayV === 'neo' ? '<div class="empty">Κανένα νέο lead.</div>' : '<div class="empty">Κανένα αποτέλεσμα με αυτά τα φίλτρα.</div>'; return; }
   if (['today', 'next', 'nodate'].includes(dayV)) { el.innerHTML = dayListHTML(ls, dayV); return; }
   if ($('flClinic').value) { el.innerHTML = leadTableHTML(ls); return; }
   /* Όλες οι κλινικές → ομαδοποίηση ανά κλινική, κάθε ομάδα ανοιγοκλείνει (η κατάσταση μένει αποθηκευμένη) */
