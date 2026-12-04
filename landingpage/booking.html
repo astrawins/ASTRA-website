@@ -64,7 +64,7 @@
       try { const v = JSON.parse(sessionStorage.getItem('astra_utm') || '{}')[k]; if (v) u.searchParams.set(k, v); } catch (e) {}
     });
     const cal = document.getElementById('cal');
-    cal.innerHTML = '<div class="calendly-inline-widget" data-url="' + u + '" style="min-width:320px;height:700px"></div>';
+    cal.innerHTML = '<div class="calendly-inline-widget" data-url="' + u.toString().replace(/\+/g, '%20') + '" style="min-width:320px;height:700px"></div>';
     const sc = document.createElement('script');
     sc.src = 'https://assets.calendly.com/assets/external/widget.js'; sc.async = true;
     document.body.appendChild(sc);
