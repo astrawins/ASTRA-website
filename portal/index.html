@@ -300,10 +300,34 @@
     <!-- ================= FINANCE ================= -->
     <section id="tab-finance" hidden>
       <div class="pagehead">
-        <div><h2>Οικονομικά</h2><div class="sub">Έσοδα, έξοδα και ΦΠΑ της Astra.</div></div>
-        <button class="btn primary" id="btnNewFin">+ Νέα εγγραφή</button>
+        <div><h2>Οικονομικά</h2><div class="sub">Πόσα βγάζουμε από κάθε κλινική — καθαρά ποσά, χωρίς ΦΠΑ.</div></div>
       </div>
-      <div class="card formpanel" id="finForm" hidden>
+      <div class="filters">
+        <select id="fqMonth" aria-label="Μήνας"></select>
+        <button class="btn small" id="btnFinAll">Από την αρχή</button>
+      </div>
+      <div class="tiles section" id="finSimpleTotal"></div>
+      <div class="card tablewrap section" id="finSimpleTable"></div>
+
+      <details class="tmore" id="finCharges"><summary>Χρεώσεις κλινικών (SEPA)</summary><div style="padding-top:14px">
+      <h3 class="sectionhead">Εβδομαδιαίες χρεώσεις (SEPA) <span class="chip plain">Δευτέρα–Κυριακή · ραντεβού × αμοιβή + ΦΠΑ · αυτόματη πάγια εντολή</span></h3>
+      <div class="filters">
+        <select id="wk_select"></select>
+        <button class="btn small primary" id="wkChargeAll">Χρέωση όλων με εντολή SEPA</button>
+        <span class="fhint" id="wkHint"></span>
+      </div>
+      <div class="card tablewrap section" id="weekTable"></div>
+
+      <h3 class="sectionhead">Μηνιαία σύνοψη χρεώσεων <span class="chip plain">ανάλυση ανά μήνα & email στον πελάτη</span></h3>
+      <div class="filters"><select id="bl_month"></select></div>
+      <div class="card tablewrap section" id="billingTable"></div>
+
+      </div></details>
+
+      <!-- Παλιές ενότητες (εγγραφές, φορολογία, πάγια, συνδρομές, λογιστής, πρόβλεψη): κρυμμένες με οδηγία 4/12/2026 — γίνονται εκτός dashboard. Μένουν στο DOM γιατί ο κώδικας τις γεμίζει. -->
+      <div id="finLegacy" hidden>
+      <button class="btn primary" id="btnNewFin">+ Νέα εγγραφή</button>
+<div class="card formpanel" id="finForm" hidden>
         <h3>Νέα εγγραφή</h3>
         <div class="fgrid">
           <div class="f"><label for="ff_kind">Τύπος</label><select id="ff_kind"><option value="income">Έσοδο</option><option value="expense">Έξοδο</option></select></div>
@@ -323,8 +347,6 @@
         <div class="factions"><button class="btn primary" id="btnSaveFin">Αποθήκευση</button><button class="btn" id="btnCancelFin">Άκυρο</button></div>
       </div>
       <div class="filters">
-        <select id="fqMonth"></select>
-        <button class="btn small" id="btnFinAll" title="Σύνολα και όλες οι εγγραφές από την αρχή">Όλοι οι μήνες</button>
         <select id="ffKindFilter"><option value="">Έσοδα + Έξοδα</option><option value="income">Μόνο έσοδα</option><option value="expense">Μόνο έξοδα</option></select>
         <button class="btn small" id="btnFinCSV" style="margin-left:auto">⤓ Export CSV</button>
       </div>
@@ -377,18 +399,6 @@
       <div class="filters"><button class="btn small" id="btnNewSub">+ Ετήσια συνδρομή</button></div>
       <div class="card tablewrap section" id="subTable"></div>
 
-      <h3 class="sectionhead">Εβδομαδιαίες χρεώσεις (SEPA) <span class="chip plain">Δευτέρα–Κυριακή · ραντεβού × αμοιβή + ΦΠΑ · αυτόματη πάγια εντολή</span></h3>
-      <div class="filters">
-        <select id="wk_select"></select>
-        <button class="btn small primary" id="wkChargeAll">Χρέωση όλων με εντολή SEPA</button>
-        <span class="fhint" id="wkHint"></span>
-      </div>
-      <div class="card tablewrap section" id="weekTable"></div>
-
-      <h3 class="sectionhead">Μηνιαία σύνοψη χρεώσεων <span class="chip plain">ανάλυση ανά μήνα & email στον πελάτη</span></h3>
-      <div class="filters"><select id="bl_month"></select></div>
-      <div class="card tablewrap section" id="billingTable"></div>
-
       <h3 class="sectionhead">Λογιστής <span class="chip plain">ένα Excel ανά μήνα στο πρότυπό του + τα παραστατικά</span></h3>
       <div class="card formpanel" style="margin-bottom:14px">
         <div class="fgrid">
@@ -419,6 +429,7 @@
 
       <h3 class="sectionhead">Έξοδα ανά κατηγορία <span class="chip plain">τρέχον τρίμηνο</span></h3>
       <div class="card" style="max-width:640px"><div id="chartExpenses" style="padding:10px 10px 10px"></div></div>
+          </div>
     </section>
 
     <!-- ================= REPORTS ================= -->

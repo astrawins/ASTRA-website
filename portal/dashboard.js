@@ -2903,11 +2903,13 @@ let finDel = null;
 function monthRows(mk) { return S.fin.filter((f) => monthKey(f.date) === mk); }
 let finAll = false; // «Όλοι οι μήνες»: σύνολα και λίστα από την αρχή, αντί για έναν μήνα
 function renderFin() {
-  const fq = $('fqMonth'); const opts = finMonths(); const cur = fq.value;
+  const fq = $('fqMonth'); const cur = fq.value;
+  const opts = [...new Set([...finMonths(), ...monthsSince(FIN_START.slice(0, 7))])].sort().reverse();
   fq.innerHTML = opts.map((m) => `<option value="${m}">${mLabel(m)}</option>`).join('');
   fq.value = cur && opts.includes(cur) ? cur : nowMonth();
   const mk = fq.value;
-  fq.disabled = finAll; $('btnFinAll').classList.toggle('primary', finAll); $('btnFinAll').textContent = finAll ? '✓ Όλοι οι μήνες' : 'Όλοι οι μήνες';
+  fq.disabled = finAll; $('btnFinAll').classList.toggle('primary', finAll); $('btnFinAll').textContent = finAll ? '✓ Από την αρχή' : 'Από την αρχή';
+  renderFinSimple(finAll ? null : mk);
   const inQ = finAll ? S.fin : monthRows(mk);
   const inc = inQ.filter((f) => f.kind === 'income'), exp = inQ.filter((f) => f.kind === 'expense');
   const sum = (a, k) => a.reduce((s, f) => s + (+f[k] || 0), 0);
@@ -3234,6 +3236,36 @@ function clinicMoneyHTML(c) {
     <div class="card tablewrap section">${months.length ? `<table><thead><tr><th>Μήνας</th><th class="num">Ραντεβού που έγιναν</th><th class="num">Έσοδα Astra</th><th class="num">Έξοδα Astra</th><th class="num">Κέρδος Astra</th><th class="num">Χρεώσεις στα Οικονομικά</th><th class="num">Διαφήμιση Meta (όλη)</th></tr></thead><tbody>${months.map((m) => tr(mLabel(m), row((k) => k === m))).join('')}${tr('Σύνολο', T, true)}</tbody></table>` : '<div class="empty">Δεν υπάρχουν ακόμη έσοδα ή έξοδα για αυτή την κλινική.</div>'}</div>
     <h3 class="sectionhead">Εγγραφές στα Οικονομικά για την κλινική <span class="chip plain">${list.length}</span></h3>
     <div class="card tablewrap">${list.length ? `<table><thead><tr><th>Ημ/νία</th><th>Τύπος</th><th>Κατηγορία</th><th>Περιγραφή</th><th class="num">Καθαρό</th><th class="num">Μικτό</th></tr></thead><tbody>${list.map((f) => `<tr><td class="mono">${new Date(f.date).toLocaleDateString('el-GR', { day: '2-digit', month: '2-digit', year: '2-digit' })}</td><td><span class="chip ${f.kind === 'income' ? 'won' : 'lost'}">${f.kind === 'income' ? 'Έσοδο' : 'Έξοδο'}</span></td><td>${esc(f.category || '')}</td><td>${esc(f.description || '')}</td><td class="num">${eur(f.net)}</td><td class="num"><b>${eur(f.gross)}</b></td></tr>`).join('')}</tbody></table>` : '<div class="empty">Καμία εγγραφή στα Οικονομικά δεν είναι δεμένη με αυτή την κλινική.</div>'}</div>`;
+}
+/* Οικονομικά, απλή όψη: πόσα βγάζουμε από κάθε κλινική (αμοιβές ραντεβού που έγιναν − διαφήμιση που πληρώνουμε εμείς).
+   mk = μήνας «YYYY-MM» ή null = από την αρχή (10/10/2026, πρώτη καμπάνια). */
+const FIN_START = '2026-10-10';
+function monthsSince(from) {
+  const out = []; let [y, m] = from.split('-').map(Number); const end = nowMonth();
+  for (let k = 0; k < 240; k++) { const mk = y + '-' + String(m).padStart(2, '0'); if (mk > end) break; out.push(mk); m++; if (m > 12) { m = 1; y++; } }
+  return out;
+}
+function clinicEarnings(mk) {
+  const okM = (m) => (mk ? m === mk : String(m || '') >= FIN_START.slice(0, 7));
+  const rows = S.clinics.map((c) => {
+    const share = isShare(c);
+    const day = (l) => String(share ? (l.saleDate || l.createdTime || '') : billDate(l)).slice(0, 10);
+    const ls = S.leads.filter((l) => l.clinicId === c.id && isBooked(l) && (!share || (+l.amount || 0) > 0) && day(l) >= FIN_START && okM(monthKey(day(l))));
+    const fees = share ? shareNet(c, ls) : sumFees(c, ls);
+    const ad = ourAdSpend(c, okM);
+    return { c, n: ls.length, fees, ad, total: +(fees - ad).toFixed(2) };
+  }).filter((r) => r.n || r.ad).sort((a, b) => b.total - a.total);
+  const sum = (k) => +rows.reduce((t, r) => t + r[k], 0).toFixed(2);
+  return { rows, n: sum('n'), fees: sum('fees'), ad: sum('ad'), total: sum('total') };
+}
+function renderFinSimple(mk) {
+  const e = clinicEarnings(mk), per = mk ? mLabel(mk) : 'από την αρχή';
+  $('finSimpleTotal').innerHTML = `<div class="tile"><div class="lb">Βγάλαμε · ${per}</div><div class="v ${e.total >= 0 ? 'pos' : 'neg'}" style="font-size:34px">${eur(e.total)}</div><div class="d">${e.n} ραντεβού που έγιναν${e.ad ? ` · αμοιβές ${eur(e.fees)} − ${eur(e.ad)} διαφήμιση που πληρώνουμε εμείς` : ''}</div></div>`;
+  $('finSimpleTable').innerHTML = e.rows.length
+    ? '<table><thead><tr><th>Κλινική</th><th class="num">Ραντεβού</th><th class="num">Βγάλαμε</th></tr></thead><tbody>'
+      + e.rows.map((r) => `<tr><td>${esc(r.c.name)}${r.ad ? ` <span class="chip plain">αμοιβές ${eur(r.fees)} − διαφήμιση ${eur(r.ad)}</span>` : ''}</td><td class="num">${r.n}</td><td class="num"><b class="${r.total >= 0 ? '' : 'neg'}">${eur(r.total)}</b></td></tr>`).join('')
+      + `<tr><td><b>Σύνολο</b></td><td class="num"><b>${e.n}</b></td><td class="num"><b>${eur(e.total)}</b></td></tr></tbody></table>`
+    : `<div class="empty">Κανένα ραντεβού που έγινε ${mk ? 'σε αυτόν τον μήνα' : 'ακόμη'}.</div>`;
 }
 function apptEarnings(mk) {
   const rows = S.clinics.map((c) => {
