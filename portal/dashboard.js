@@ -1255,6 +1255,18 @@ $('lm_noans').onclick = async () => {
   } catch (err) { toast('Αποτυχία: ' + err.message); }
   $('lm_noans').disabled = false;
 };
+/* «Θέλει να το σκεφτεί» (καρτέλα, στάδιο Επικοινωνία): το τηλεφώνημα πάει σε 3 μέρες από σήμερα· το στάδιο μένει Επικοινωνία. */
+$('lm_think').onclick = async () => {
+  if (!modalLeadId) return;
+  const id = modalLeadId, l = leadById(id); if (!l || l.status !== 'epik') return;
+  $('lm_think').disabled = true;
+  try {
+    await updateLead(id, { nextAction: addDays(3) }, 'status', '💭 Θέλει να το σκεφτεί → ξανά σε 3 μέρες');
+    const l2 = leadById(id); if (l2 && modalLeadId === id) { $('lm_next').value = l2.nextAction || ''; setNoansBtn(l2); renderTimeline(l2); }
+    toast('Θέλει να το σκεφτεί — το τηλεφώνημα πήγε σε 3 μέρες.');
+  } catch (err) { toast('Αποτυχία: ' + err.message); }
+  $('lm_think').disabled = false;
+};
 function setConfirmBtn(l) {
   const b = $('lm_confirm');
   const on = !!l.confirmedAt;
