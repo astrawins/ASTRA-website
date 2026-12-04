@@ -4499,6 +4499,7 @@ const cgReached = (l, sts) => sts.includes(l.status);
 /* Διαφημιστική δαπάνη: έρχεται μόνη της από την καμπάνια Meta της clinicgrowth («WEBSITE 5.0», act_1425318201834932) —
    μία εγγραφή εξόδου ανά ημέρα (id cgmeta-ΗΜΕΡΑ), που ενημερώνεται όσο αλλάζει το ποσό. Ένα ερώτημα το πολύ κάθε 30′. */
 const CG_CAMPAIGN = { id: '120246725678720705', name: 'ASTRA MC 1' }; // έως 3/12/2026 η καρτέλα ήταν «clinicgrowth» με την καμπάνια «WEBSITE 5.0» (εγγραφές cgmeta-*)· οι νέες εγγραφές δαπάνης είναι almeta-*
+const CG_SPEND_FROM = '2026-12-04'; // η δαπάνη μετρά από την ημέρα που ξανάνοιξε η καμπάνια· τα παλιά (Οκτ 2026) δεν μας ενδιαφέρουν
 let cgMetaBusy = false, cgMetaErr = '', cgMetaTried = 0;
 const cgMetaLast = () => { try { return +localStorage.getItem('cg-meta-sync') || 0; } catch { return 0; } };
 async function cgMetaSync(force) {
@@ -4506,7 +4507,7 @@ async function cgMetaSync(force) {
   if (!force && Date.now() - Math.max(cgMetaLast(), cgMetaTried) < 30 * 60000) return;
   cgMetaBusy = true; cgMetaErr = ''; cgMetaTried = Date.now();   // και σε σφάλμα: όχι νέα προσπάθεια σε κάθε render
   try {
-    const r = await fetch(`https://graph.facebook.com/v21.0/${CG_CAMPAIGN.id}/insights?fields=spend&time_increment=1&date_preset=maximum&limit=500&access_token=${encodeURIComponent(tok)}`);
+    const r = await fetch(`https://graph.facebook.com/v21.0/${CG_CAMPAIGN.id}/insights?fields=spend&time_increment=1&time_range=${encodeURIComponent(JSON.stringify({ since: CG_SPEND_FROM, until: todayISO() }))}&limit=500&access_token=${encodeURIComponent(tok)}`);
     const j = await r.json(); if (j.error) throw new Error(j.error.message || 'σφάλμα Meta');
     for (const d of j.data || []) {
       const amount = +(+d.spend || 0).toFixed(2); const id = 'almeta-' + d.date_start; const ex = S.cgFin.find((x) => x.id === id);
