@@ -115,7 +115,7 @@
     addEventListener('keydown', e => { if (e.key === 'Escape') parent.postMessage('astra:close-form', location.origin); });
   }
 
-  // One step: name, surname, business website → booking page
+  // One step: name, surname, email, phone, business website → booking page
   const BOOKING_URL = 'booking.html';
   const $ = id => document.getElementById(id);
   $('steps').innerHTML = `
@@ -125,6 +125,10 @@
         <div class="two">
           <label class="f">Όνομα<input name="first" autocomplete="given-name" required></label>
           <label class="f">Επώνυμο<input name="last" autocomplete="family-name" required></label>
+        </div>
+        <div class="two">
+          <label class="f">Email<input name="email" type="email" inputmode="email" autocomplete="email" autocapitalize="off" spellcheck="false" required></label>
+          <label class="f">Τηλέφωνο<input name="phone" type="tel" inputmode="tel" autocomplete="tel" required></label>
         </div>
         <label class="f">Ιστοσελίδα επιχείρησης
           <input name="website" placeholder="π.χ. www.clinic.gr" autocomplete="url" autocapitalize="off" spellcheck="false" required>
@@ -139,20 +143,29 @@
     e.preventDefault();
     const v = {};
     let bad = null;
-    ['first', 'last', 'website'].forEach(n => {
+    const valid = {
+      email: t => /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(t),
+      phone: t => /^[+\d][\d\s().-]*$/.test(t) && t.replace(/\D/g, '').length >= 10,
+    };
+    ['first', 'last', 'email', 'phone', 'website'].forEach(n => {
       const el = form.elements[n]; v[n] = el.value.trim();
-      const invalid = v[n].length < 2;
+      const invalid = valid[n] ? !valid[n](v[n]) : v[n].length < 2;
       el.setAttribute('aria-invalid', invalid);
       if (invalid && !bad) bad = el;
     });
-    if (bad) { $('err').textContent = 'Συμπληρώστε όνομα, επώνυμο και ιστοσελίδα ή όνομα εταιρείας.'; bad.focus(); return; }
+    if (bad) {
+      $('err').textContent = bad.name === 'email' ? 'Γράψτε ένα έγκυρο email.'
+        : bad.name === 'phone' ? 'Γράψτε ένα έγκυρο τηλέφωνο (τουλάχιστον 10 ψηφία).'
+        : 'Συμπληρώστε όλα τα πεδία. Στην ιστοσελίδα μπορείτε να γράψετε το όνομα της εταιρείας.';
+      bad.focus(); return;
+    }
     $('err').textContent = '';
     $('next').disabled = true;
     const name = `${v.first} ${v.last}`;
     Funnel.track('q3', { answer: v.website, label: 'Ιστοσελίδα επιχείρησης' });
     // Sheet "Form" tab columns: 1st answer = name, 3rd = website (2nd is no longer asked)
-    Funnel.lead({ answers: [name, '', v.website] });
-    const qs = new URLSearchParams({ sid: Funnel.sid, website: v.website, name });
+    Funnel.lead({ answers: [name, '', v.website], email: v.email, phone: v.phone });
+    const qs = new URLSearchParams({ sid: Funnel.sid, website: v.website, name, email: v.email });
     setTimeout(() => { (EMBED ? window.top : window).location.href = `${BOOKING_URL}?${qs}`; }, 350);
   });
 

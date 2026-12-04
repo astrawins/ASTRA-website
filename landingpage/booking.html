@@ -57,6 +57,8 @@
     if (qs.get('website')) u.searchParams.set('a1', qs.get('website'));
     // Pre-fill the name given in the form
     if (qs.get('name')) u.searchParams.set('name', qs.get('name'));
+    // Pre-fill the email given in the form
+    if (qs.get('email')) u.searchParams.set('email', qs.get('email'));
     // Passed back by Calendly with the booking, so the sheet can match it to the form answers
     u.searchParams.set('salesforce_uuid', Funnel.sid);
     ['utm_source', 'utm_medium', 'utm_campaign', 'utm_content'].forEach(k => {
