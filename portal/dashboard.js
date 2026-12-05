@@ -30,6 +30,17 @@ const clinicById = (id) => S.clinics.find((c) => c.id === id);
 const teamLead = (l) => { const c = clinicById(l.clinicId); return !(c && c.billingModel === 'leads'); };
 const teamClinic = (c) => c.billingModel !== 'leads';
 const workLeads = () => S.leads.filter(teamLead);
+/* Αναζήτηση: ονόματα χωρίς τόνους/κεφαλαία· τηλέφωνα μόνο με τα ψηφία τους — «694 456 2359», «+30 6944562359», «0030694…» βρίσκουν το ίδιο νούμερο. */
+const normTxt = (v) => String(v || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/ς/g, 'σ');
+const normTel = (v) => { let d = String(v || '').replace(/\D/g, '').replace(/^00/, ''); if (d.length > 10 && d.startsWith('30')) d = d.slice(2); return d; };
+function hitQ(q, text, phone) {
+  if (!q) return true;
+  if (normTxt(text).includes(normTxt(q))) return true;
+  if (!/^[\d\s+().\-]+$/.test(q)) return false;
+  let qd = String(q).replace(/\D/g, '');
+  if (/^\s*(\+|00)/.test(q)) qd = qd.replace(/^00/, '').replace(/^30/, ''); else if (qd.length > 10 && qd.startsWith('30')) qd = qd.slice(2);
+  return qd.length >= 2 && normTel(phone).includes(qd);
+}
 /* Χτύπος ζωής του Apps Script του sheet (clinics.sheet_last_ping, κάθε 1′ μέσω lead-intake): ζωντανό / σιωπηλό / σφάλμα Meta sync. */
 function sheetPulse(c) {
   if (!c.sheetId || !c.sheetLastPing) return '';
@@ -1702,9 +1713,9 @@ function closeSearch() { $('searchModal').hidden = true; }
 function renderSearch(q) {
   q = q.trim().toLowerCase();
   let rows = [];
-  const cl = S.clinics.filter((c) => !q || (c.name + ' ' + (c.doctor || '')).toLowerCase().includes(q))
+  const cl = S.clinics.filter((c) => !q || normTxt(c.name + ' ' + (c.doctor || '')).includes(normTxt(q)))
     .map((c) => ({ type: 'clinic', id: c.id, label: c.name, sub: c.specialty || '' }));
-  const ld = S.leads.filter((l) => q && ((l.name || '') + ' ' + (l.phone || '') + ' ' + (l.email || '')).toLowerCase().includes(q))
+  const ld = S.leads.filter((l) => q && hitQ(q, (l.name || '') + ' ' + (l.phone || '') + ' ' + (l.email || ''), l.phone))
     .sort((a, b) => String(b.createdTime || '').localeCompare(String(a.createdTime || '')))
     .map((l) => { const c = clinicById(l.clinicId); return { type: 'lead', id: l.id, label: l.name, sub: [c && c.name, l.phone].filter(Boolean).join(' · ') }; });
   if (q) rows = [...ld.slice(0, 10), ...cl.slice(0, 4)];
@@ -2181,7 +2192,7 @@ function archiveHTML(c) {
   const cats = [...new Set(pool.map((r) => r.category))].sort((a, b) => pool.filter((r) => r.category === b).length - pool.filter((r) => r.category === a).length);
   const inCat = arCat ? pool.filter((r) => r.category === arCat) : pool;
   const q = arQ.trim().toLowerCase();
-  const ls = inCat.filter((r) => (!arStage || arStageOf(r) === arStage) && (!q || (r.name + ' ' + r.phone + ' ' + r.email).toLowerCase().includes(q)))
+  const ls = inCat.filter((r) => (!arStage || arStageOf(r) === arStage) && hitQ(q, r.name + ' ' + r.phone + ' ' + r.email, r.phone))
     .sort((a, b) => (arTab === 'astra' ? String(b.updatedAt || '').localeCompare(String(a.updatedAt || '')) : 0) || (AR_ORDER[arStageOf(a)] ?? 9) - (AR_ORDER[arStageOf(b)] ?? 9) || String(b.createdTime || '').localeCompare(String(a.createdTime || '')));
   const chipCat = (k, lb, n) => `<button type="button" class="chip plain${arCat === k ? ' on' : ''}" data-arcat="${esc(k)}">${esc(lb)} · ${n}</button>`;
   const chipSt = (k, lb, n) => `<button type="button" class="chip ${k || 'plain'}${arStage === k ? ' on' : ''}" data-arst="${k}">${lb} · ${n}</button>`;
@@ -2205,7 +2216,7 @@ function rebookHTML(c) {
   const inCat = rbCat ? all.filter((r) => r.category === rbCat) : all;
   const q = arQ.trim().toLowerCase();
   const stOf = (r) => r.astraStage || 'todo';
-  const ls = inCat.filter((r) => (!rbStage || stOf(r) === rbStage) && (!q || (r.name + ' ' + r.phone).toLowerCase().includes(q)))
+  const ls = inCat.filter((r) => (!rbStage || stOf(r) === rbStage) && hitQ(q, r.name + ' ' + r.phone, r.phone))
     .sort((a, b) => (a.astraStage ? 1 : 0) - (b.astraStage ? 1 : 0) || String(a.createdTime || '').localeCompare(String(b.createdTime || '')));
   const chipCat = (k, lb, n) => `<button type="button" class="chip plain${rbCat === k ? ' on' : ''}" data-rbcat="${esc(k)}">${esc(lb)} · ${n}</button>`;
   const chipSt = (k, lb, n) => `<button type="button" class="chip ${k && k !== 'todo' ? k : 'plain'}${rbStage === k ? ' on' : ''}" data-rbst="${k}">${lb} · ${n}</button>`;
@@ -2548,7 +2559,7 @@ function filteredLeads() {
     return ls.sort((a, b) => String(a.nextAction || '').localeCompare(String(b.nextAction || '')) || (hhmm(a.apptTime) || '99').localeCompare(hhmm(b.apptTime) || '99') || String(b.createdTime || '').localeCompare(String(a.createdTime || '')));
   }
   if (fs) ls = ls.filter(fsMatch(fs)); else ls = ls.filter((l) => !isGone(l)); // τα χαμένα μόνο αν πατηθεί το φίλτρο τους
-  if (q) ls = ls.filter((l) => (l.name + ' ' + l.phone + ' ' + l.email).toLowerCase().includes(q));
+  if (q) ls = ls.filter((l) => hitQ(q, l.name + ' ' + l.phone + ' ' + l.email, l.phone));
   if (fc && flSub && flSubClinic === fc) ls = ls.filter(subMatch);
   if (isApptFs(fs) || fs === 'rvtoday') ls.sort((a, b) => String(a.nextAction || '').localeCompare(String(b.nextAction || '')) || (hhmm(a.apptTime) || '99').localeCompare(hhmm(b.apptTime) || '99'));
   else { // τα κλεισμένα ραντεβού ταξινομούνται με το ΠΟΤΕ κλείστηκαν (τελευταίο «Στάδιο → Ραντεβού» στο ιστορικό) → το πιο πρόσφατο κλείσιμο πάνω πάνω· τα υπόλοιπα με την ώρα που ήρθε το lead
@@ -2656,7 +2667,7 @@ function renderLeads() {
   const dayV = leadDayNow();
   const fsNow = $('flStatus').value;
   const fc = $('flClinic').value, q = $('flSearch').value.trim().toLowerCase();
-  const funnelBase = workLeads().filter((l) => (!fc || l.clinicId === fc) && (!q || (l.name + ' ' + l.phone + ' ' + l.email).toLowerCase().includes(q)));
+  const funnelBase = workLeads().filter((l) => (!fc || l.clinicId === fc) && hitQ(q, l.name + ' ' + l.phone + ' ' + l.email, l.phone));
   $('leadFunnel').innerHTML = funnelHTML(funnelBase, fsNow);
   renderDupBanner();
   document.querySelectorAll('.viewtoggle button').forEach((b) => b.classList.toggle('on', b.dataset.view === leadView));
@@ -2697,7 +2708,7 @@ $('leadTable').addEventListener('toggle', (e) => {
 function renderLeadClinicBar() {
   const fs = $('flStatus').value, q = $('flSearch').value.trim().toLowerCase(), cur = $('flClinic').value;
   const dv = leadDayNow();
-  const base = workLeads().filter((l) => (dv !== 'all' ? DAY_VIEWS[dv](l) : fs ? fsMatch(fs)(l) : !isGone(l)) && (!q || (l.name + ' ' + l.phone + ' ' + l.email).toLowerCase().includes(q)));
+  const base = workLeads().filter((l) => (dv !== 'all' ? DAY_VIEWS[dv](l) : fs ? fsMatch(fs)(l) : !isGone(l)) && hitQ(q, l.name + ' ' + l.phone + ' ' + l.email, l.phone));
   const chip = (id, name, n, nNew) => `<button type="button" class="btn small${cur === id ? ' primary' : ''}" data-clinic="${id}">${esc(name)} · ${n}${nNew ? ` <b style="color:${cur === id ? 'inherit' : 'var(--crit)'}">(${nNew} νέα)</b>` : ''}</button>`;
   $('leadClinicBar').innerHTML = chip('', 'Όλες', base.length, base.filter((l) => l.status === 'neo').length)
     + S.clinics.filter(teamClinic).map((c) => { const x = base.filter((l) => l.clinicId === c.id); return chip(c.id, c.name, x.length, x.filter((l) => l.status === 'neo').length); }).join('');
