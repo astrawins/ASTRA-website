@@ -1113,3 +1113,6 @@ html[data-glass] details.tmore > summary { background: var(--lg-fill); -webkit-b
   .gtable td:first-child, .gtable th:first-child { padding-left: 12px; }
 }
 .gtable .gc { min-width: 30px; }
+.goalcard.locked { opacity: .62; filter: grayscale(.7); border: 1px dashed var(--hair) !important; box-shadow: none !important; }
+.goalcard.locked .gname { color: var(--soft); }
+.goalcard.locked .glb { color: var(--soft); }

@@ -5123,6 +5123,17 @@ function goal1Now() {
   const t = todayISO(), inMonth = t.slice(0, 7) === GOAL1.month, daysLeft = inMonth ? last - +t.slice(8, 10) + 1 : (t.slice(0, 7) < GOAL1.month ? last : 0);
   return { cl, cg, got, pct: Math.max(0, Math.min(100, (100 * got) / GOAL1.target)), left: Math.max(0, GOAL1.target - got), daysLeft };
 }
+/* Goal 2: 50.000 € τζίρος μέσα σε έναν μήνα — κλειδωμένο μέχρι να βγει το Goal 1. Μετά μετράει τον τρέχοντα μήνα. */
+const GOAL2 = { title: 'GOAL 2', label: '50.000 € τον μήνα', target: 50000 };
+function goal2HTML(g1) {
+  if (g1.got < GOAL1.target) return `<div class="card goalcard locked"><div class="gtop"><div><div class="glb">🔒 ${GOAL2.title} · κλειδωμένο</div><div class="gname">${GOAL2.label}</div></div></div>
+    <div class="goalbar"><i style="width:0;min-width:0"></i></div>
+    <div class="gmeta">Ξεκλειδώνει όταν βγουν τα ${eur(GOAL1.target)} του Goal 1 — μένουν <b>${eur(g1.left)}</b>.</div></div>`;
+  const mk = nowMonth(), got = +((clinicEarnings(mk).fees || 0) + (cgStats((m) => m === mk).income || 0)).toFixed(2);
+  const g = { got, pct: Math.max(0, Math.min(100, (100 * got) / GOAL2.target)), left: Math.max(0, GOAL2.target - got) };
+  return `<div class="card goalcard"><div class="gtop"><div><div class="glb">🔓 ${GOAL2.title}</div><div class="gname">${GOAL2.label}</div></div><div class="gnum"><b>${eur(g.got)}</b><span>${mLabel(mk)} · από ${eur(GOAL2.target)} · ${g.pct.toFixed(1)}%</span></div></div>
+    ${goalBarHTML(g)}<div class="gmeta">${g.left ? `Μένουν <b>${eur(g.left)}</b> αυτόν τον μήνα.` : '<b>Βγήκε! 🎉</b>'}</div></div>`;
+}
 function goalBarHTML(g) { return `<div class="goalbar"><i style="width:${g.pct.toFixed(1)}%"></i></div>`; }
 /* --- πρωινό παράθυρο --- */
 function maybeBrief() {
@@ -5186,10 +5197,10 @@ function renderGoals() {
   const g = goal1Now();
   const goal = `<div class="card goalcard"><div class="gtop"><div><div class="glb">${GOAL1.title}</div><div class="gname">${GOAL1.label}</div></div><div class="gnum"><b>${eur(g.got)}</b><span>από ${eur(GOAL1.target)} · ${g.pct.toFixed(1)}%</span></div></div>
     ${goalBarHTML(g)}
-    <div class="gmeta">Μένουν <b>${eur(g.left)}</b>${g.daysLeft ? ` σε <b>${g.daysLeft}</b> ${g.daysLeft === 1 ? 'μέρα' : 'μέρες'} · χρειάζονται <b>${eur(g.left / g.daysLeft)}</b> τη μέρα` : ''}</div>
+    <div class="gmeta">${g.left ? '' : '<b>Βγήκε! 🎉</b> '}Μένουν <b>${eur(g.left)}</b>${g.daysLeft ? ` σε <b>${g.daysLeft}</b> ${g.daysLeft === 1 ? 'μέρα' : 'μέρες'} · χρειάζονται <b>${eur(g.left / g.daysLeft)}</b> τη μέρα` : ''}</div>
     <div class="gmeta soft">Μετράει τζίρος: αμοιβές από κλινικές ${eur(g.cl)} + έσοδα astra leads ${eur(g.cg)}. Δεν αφαιρούνται έξοδα.</div></div>`;
   if (!whoAmI) {
-    el.innerHTML = goal + `<div class="card gcheck"><h3>Ποιος είσαι;</h3><div class="bwho">${Object.entries(PEOPLE).map(([k, v]) => `<button type="button" class="lcbtn call" data-who="${k}">${v[0]}</button>`).join('')}</div></div>`;
+    el.innerHTML = goal + goal2HTML(g) + `<div class="card gcheck"><h3>Ποιος είσαι;</h3><div class="bwho">${Object.entries(PEOPLE).map(([k, v]) => `<button type="button" class="lcbtn call" data-who="${k}">${v[0]}</button>`).join('')}</div></div>`;
     return;
   }
   const row = dlogRow(goalDay, whoAmI) || {};
@@ -5207,7 +5218,7 @@ function renderGoals() {
   const hist = `<h3 class="sectionhead">Ιστορικό 14 ημερών</h3><div class="card tablewrap"><table class="gtable"><thead><tr><th rowspan="2">Ημέρα</th>${who.map((w) => `<th colspan="3" class="gc">${PEOPLE[w][0]}</th>`).join('')}</tr><tr>${who.map(() => '<th class="gc" title="Document">📄</th><th class="gc" title="Gym">🏋</th><th class="gc" title="Ώρες ύπνου">😴</th>').join('')}</tr></thead><tbody>
     ${days.map((d) => `<tr${d === t ? ' class="gtoday"' : ''}><td style="white-space:nowrap">${dl(d)}${d === t ? ' · σήμερα' : ''}</td>${who.map((w) => cell(d, w)).join('')}</tr>`).join('')}
     <tr class="gsum"><td><b>${mLabel(t.slice(0, 7))}</b> · σύνολο / μ.ό. ύπνου</td>${who.map(sum).join('')}</tr></tbody></table></div>`;
-  el.innerHTML = goal + check + hist;
+  el.innerHTML = goal + goal2HTML(g) + check + hist;
 }
 $('goalsBody').addEventListener('click', async (e) => {
   const w = e.target.closest('[data-who]'); if (w) { setWho(w.dataset.who); renderGoals(); return; }
