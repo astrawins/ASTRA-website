@@ -1516,6 +1516,7 @@ function loadGcalMonth(mk) {
 }
 function invalidateGcal(mk) { delete gcalCache[mk]; }
 
+let calSel = ''; // κινητό: η μέρα που έχει πατηθεί στο πλέγμα (τα συμβάντα της φαίνονται από κάτω)
 function renderCalendar() {
   const now = new Date();
   const first = new Date(now.getFullYear(), now.getMonth() + calOffset, 1);
@@ -1541,11 +1542,17 @@ function renderCalendar() {
     catch (e) { toast(e.message); renderCalendar(); }
   };
   $('gcalFallback').hidden = true;
+  const mob = isMob();
+  if (mob && (!calSel || calSel.slice(0, 7) !== mk)) calSel = today.slice(0, 7) === mk ? today : mk + '-01';
   let cells = '';
   for (let i = 0; i < startDow; i++) cells += '<div class="calday dim"></div>';
   for (let d = 1; d <= daysIn; d++) {
     const key = `${mk}-${String(d).padStart(2, '0')}`;
     const gevs = (gevByDate[key] || []);
+    if (mob) { // κινητό: αριθμός + τελείες· τα συμβάντα της μέρας φαίνονται κάτω από το πλέγμα
+      cells += `<div class="calday${key === today ? ' today' : ''}${key === calSel ? ' sel' : ''}${key < today ? ' past' : ''}" data-date="${key}"><div class="dn">${d}</div><div class="cdots">${'<i></i>'.repeat(Math.min(3, gevs.length))}</div></div>`;
+      continue;
+    }
     cells += `<div class="calday${key === today ? ' today' : ''}" data-date="${key}"><div class="dn">${d}</div>`
       + gevs.slice(0, 5).map((ev) => `<button class="calev gev" data-gev="${esc(ev.id)}" title="${esc(ev.title + (ev.start ? ' · ' + ev.start : ''))}">${ev.start ? `<span class="mono">${ev.start}</span> ` : ''}${esc(ev.title)}</button>`).join('')
       + (gevs.length > 5 ? `<div class="calmore">+${gevs.length - 5} ακόμα</div>` : '')
@@ -1558,9 +1565,18 @@ function renderCalendar() {
     + `<div class="calgrid">${cells}</div>`;
   /* Κινητό: τα κελιά είναι στενά, οπότε κάτω από το πλέγμα μπαίνει λίστα με όλα τα συμβάντα του μήνα. */
   const days = Object.keys(gevByDate).filter((k) => k >= today).sort(); // ό,τι πέρασε φεύγει — μόνο από σήμερα και μετά
-  $('calAgenda').innerHTML = days.length ? days.map((key) => `<div class="taskday${key === today ? ' today' : ''}">${new Date(key + 'T12:00:00').toLocaleDateString('el-GR', { weekday: 'long', day: 'numeric', month: 'long' })}${key === today ? ' · σήμερα' : ''}</div>`
-    + gevByDate[key].map((ev) => `<button class="agrow" data-gev="${esc(ev.id)}"><span class="mono">${ev.start ? ev.start + (ev.end ? '–' + ev.end : '') : 'όλη μέρα'}</span><span>${esc(ev.title)}</span></button>`).join('')).join('')
-    : '<div class="empty">Κανένα επόμενο συμβάν αυτόν τον μήνα.</div>';
+  const dayLbl = (key) => new Date(key + 'T12:00:00').toLocaleDateString('el-GR', { weekday: 'long', day: 'numeric', month: 'long' });
+  const evRow = (ev) => `<button class="agrow" data-gev="${esc(ev.id)}"><span class="mono">${ev.start ? ev.start + (ev.end ? '–' + ev.end : '') : 'όλη μέρα'}</span><span>${esc(ev.title)}</span></button>`;
+  const dayBlock = (key) => `<div class="taskday${key === today ? ' today' : ''}">${dayLbl(key)}${key === today ? ' · σήμερα' : ''}</div>` + gevByDate[key].map(evRow).join('');
+  if (mob) {
+    const selEvs = gevByDate[calSel] || [], rest = days.filter((k) => k !== calSel);
+    $('calAgenda').innerHTML = `<div class="calsel"><div class="taskday${calSel === today ? ' today' : ''}">${dayLbl(calSel)}${calSel === today ? ' · σήμερα' : ''}</div>`
+      + (selEvs.length ? selEvs.map(evRow).join('') : '<div class="calnone">Κανένα συμβάν αυτή τη μέρα.</div>')
+      + (gcalClient() ? `<button type="button" class="lcbtn" data-newev="${calSel}">+ Συμβάν αυτή τη μέρα</button>` : '') + '</div>'
+      + (rest.length ? '<div class="calnext">Επόμενα</div>' + rest.map(dayBlock).join('') : '');
+    return;
+  }
+  $('calAgenda').innerHTML = days.length ? days.map(dayBlock).join('') : '<div class="empty">Κανένα επόμενο συμβάν αυτόν τον μήνα.</div>';
 }
 
 /* ---- event modal (δημιουργία/επεξεργασία στο πραγματικό Google Calendar) ---- */
@@ -1665,11 +1681,12 @@ function openGev(id) {
   const ev = Object.values(gcalCache).filter(Array.isArray).flat().find((x) => x.id === id);
   if (ev) openEventModal(ev);
 }
-$('calAgenda').addEventListener('click', (e) => { const g = e.target.closest('[data-gev]'); if (g) openGev(g.dataset.gev); });
+$('calAgenda').addEventListener('click', (e) => { const g = e.target.closest('[data-gev]'); if (g) { openGev(g.dataset.gev); return; } const n = e.target.closest('[data-newev]'); if (n && gcalClient()) openEventModal(null, n.dataset.newev); });
 $('calGrid').addEventListener('click', (e) => {
   const g = e.target.closest('[data-gev]');
   if (g) { openGev(g.dataset.gev); return; }
   const day = e.target.closest('.calday:not(.dim)');
+  if (day && day.dataset.date && isMob()) { calSel = day.dataset.date; renderCalendar(); return; } // κινητό: πάτημα = επιλογή μέρας
   if (day && day.dataset.date && gcalClient()) openEventModal(null, day.dataset.date);
 });
 
@@ -2580,9 +2597,15 @@ document.querySelector('.viewtoggle').addEventListener('click', (e) => {
 });
 const normPhone = (p) => String(p || '').replace(/\D/g, '').slice(-10);
 function dupGroups() {
-  const map = {};
-  S.leads.forEach((l) => { const ph = normPhone(l.phone); if (ph.length >= 8) (map[ph] = map[ph] || []).push(l); });
-  return Object.values(map).filter((g) => g.length > 1);
+  /* Διπλό = ίδια κλινική ΚΑΙ (ίδιο τηλέφωνο ή ίδιο email + ίδιο όνομα). Ποτέ μεταξύ κλινικών· το όνομα μόνο του δεν αρκεί. */
+  const map = {}, seen = new Set(), out = [];
+  const add = (k, l) => { (map[k] = map[k] || []).push(l); };
+  S.leads.forEach((l) => {
+    const ph = normPhone(l.phone); if (ph.length >= 8) add(l.clinicId + '|p|' + ph, l);
+    const em = String(l.email || '').trim().toLowerCase(), nm = normTxt(l.name).trim(); if (em && nm) add(l.clinicId + '|e|' + em + '|' + nm, l);
+  });
+  Object.values(map).filter((g) => g.length > 1).forEach((g) => { const g2 = g.filter((l) => !seen.has(l.id)); if (g2.length > 1) { g2.forEach((l) => seen.add(l.id)); out.push(g2); } });
+  return out;
 }
 const STATUS_RANK = { neo: 0, lost: 1, epik: 2, think: 2, noshow: 2, cancel: 2, rv: 3, show: 4, won: 9 };
 async function mergeGroup(g) {
@@ -2594,14 +2617,19 @@ async function mergeGroup(g) {
   const notes = sorted.map((l) => l.notes).filter(Boolean).join(' · ');
   if (notes && notes !== primary.notes) patch.notes = notes;
   if (!primary.email) { const e = sorted.find((l) => l.email); if (e) patch.email = e.email; }
+  const otherPh = [...new Set(dups.map((l) => l.phone).filter((ph) => ph && normPhone(ph) !== normPhone(primary.phone)))]; // δεύτερο τηλέφωνο δεν χάνεται
+  if (otherPh.length) patch.notes = [patch.notes || primary.notes, 'Άλλο τηλέφωνο: ' + otherPh.join(', ')].filter(Boolean).join(' · ');
   for (const d of dups) {
+    for (const cl of S.calls.filter((x) => x.leadId === d.id)) {
+      try { await data.update('call_log', cl.id, { leadId: primary.id }); } catch { /* δευτερεύον */ }
+    }
     for (const a of S.act.filter((x) => x.leadId === d.id)) {
       try { await data.update('activity', a.id, { leadId: primary.id }); } catch { /* δευτερεύον */ }
     }
     await trashRemove('leads', d.id);
   }
   if (Object.keys(patch).length) await data.update('leads', primary.id, patch);
-  await logAct(primary.id, 'note', 'Συγχωνεύτηκαν ' + dups.length + ' διπλές εγγραφές (ίδιο τηλέφωνο)');
+  await logAct(primary.id, 'note', 'Συγχωνεύτηκαν ' + dups.length + ' διπλές εγγραφές (ίδια στοιχεία)');
 }
 async function mergeAllDups() {
   const groups = dupGroups();
@@ -2614,7 +2642,7 @@ function renderDupBanner() {
   const el = $('dupBanner');
   el.hidden = !groups.length;
   if (groups.length) {
-    el.innerHTML = `<div class="dupbanner"><span>Βρέθηκαν <b>${groups.length}</b> πιθανά διπλά leads (ίδιο τηλέφωνο): ${groups.slice(0, 3).map((g) => esc(g[0].name)).join(', ')}${groups.length > 3 ? '…' : ''}</span><button class="btn small" id="btnMergeDups">Συγχώνευση όλων</button></div>`;
+    el.innerHTML = `<div class="dupbanner"><span>Βρέθηκαν <b>${groups.length}</b> πιθανά διπλά leads (ίδια κλινική και ίδιο τηλέφωνο ή email): ${groups.slice(0, 3).map((g) => esc(g[0].name)).join(', ')}${groups.length > 3 ? '…' : ''}</span><button class="btn small" id="btnMergeDups">Συγχώνευση όλων</button></div>`;
     $('btnMergeDups').onclick = mergeAllDups;
   }
 }
@@ -2814,7 +2842,7 @@ let leadAnimT = 0;
 function leadAnim() { const el = $('leadTable'); el.dataset.anim = '1'; clearTimeout(leadAnimT); leadAnimT = setTimeout(() => { delete el.dataset.anim; }, 500); }
 const setMtop = () => { const m = document.querySelector('.mtop'); if (m) document.documentElement.style.setProperty('--mtop', (m.offsetHeight || 0) + 'px'); };
 setMtop(); window.addEventListener('resize', setMtop);
-MQ_M.addEventListener('change', () => { setMtop(); if (activeTab === 'leads') renderLeads(); });
+MQ_M.addEventListener('change', () => { setMtop(); if (activeTab === 'leads') renderLeads(); if (activeTab === 'calendar') renderCalendar(); });
 async function onLeadRowChange(e) {
   const t = e.target, tr = t.closest('[data-id]'); if (!tr) return;
   const id = tr.dataset.id, f = t.dataset.f; if (!f) return;
