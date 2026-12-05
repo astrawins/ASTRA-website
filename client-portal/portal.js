@@ -258,7 +258,8 @@ function renderAppts() {
       <div class="acts">
         <input class="amt" inputmode="decimal" placeholder="Πλήρωσε €" title="Ποσό που πλήρωσε ο ασθενής (προαιρετικό)" style="width:92px;padding:6px 8px;border:1px solid var(--hair);border-radius:8px;background:var(--card);font:inherit">
         <button class="btn small primary" data-mark="1">✓ Έγινε</button>
-        <button class="btn small" data-mark="0">Δεν ήρθε</button>
+        <button class="btn small" data-mark="0" data-kind="noshow" title="Δεν εμφανίστηκε στο ραντεβού χωρίς να ειδοποιήσει">No show</button>
+        <button class="btn small" data-mark="0" data-kind="cancel" title="Ειδοποίησε ότι δεν θα έρθει">Ακύρωσε</button>
       </div></div>`;
   body.innerHTML = `
     <h3 class="sectionhead" style="margin-top:0">Κλεισμένα ραντεβού <span class="chip rv">${rv.length}</span></h3>
@@ -271,17 +272,17 @@ function renderAppts() {
 document.getElementById('pBody').addEventListener('click', async (e) => {
   const b = e.target.closest('[data-mark]'); if (!b) return;
   const id = b.closest('[data-id]').dataset.id;
-  const attended = b.dataset.mark === '1';
+  const attended = b.dataset.mark === '1', kind = b.dataset.kind === 'cancel' ? 'cancel' : 'noshow', label = b.textContent;
   const amtEl = b.closest('[data-id]').querySelector('.amt');
   const amount = attended && amtEl ? parseFloat(String(amtEl.value).replace(',', '.')) || 0 : 0;
   b.disabled = true; b.textContent = '…';
   try {
-    await rest('rpc/client_mark_attended', { method: 'POST', body: { p_lead_id: id, p_attended: attended, p_amount: amount > 0 ? amount : null } });
-    callFunction('push-send', { action: 'attended', leadId: id, attended }).catch(() => { /* η ειδοποίηση είναι προαιρετική */ });
-    alertBox(attended ? 'Καταγράφηκε: ήρθε ✓ — η ομάδα της astra ενημερώθηκε.' : 'Καταγράφηκε: δεν ήρθε — η ομάδα της astra θα κάνει follow-up.');
+    await rest('rpc/client_mark_attended', { method: 'POST', body: { p_lead_id: id, p_attended: attended, p_amount: amount > 0 ? amount : null, p_kind: attended ? null : kind } });
+    callFunction('push-send', { action: 'attended', leadId: id, attended, kind }).catch(() => { /* η ειδοποίηση είναι προαιρετική */ });
+    alertBox(attended ? 'Καταγράφηκε: ήρθε ✓ — η ομάδα της astra ενημερώθηκε.' : kind === 'cancel' ? 'Καταγράφηκε: ακύρωσε — η ομάδα της astra θα τον καλέσει για νέο ραντεβού.' : 'Καταγράφηκε: no show — η ομάδα της astra θα κάνει follow-up.');
     await load();
   } catch (err) {
-    alertBox(err.message); b.disabled = false; b.textContent = attended ? '✓ Έγινε' : 'Δεν ήρθε';
+    alertBox(err.message); b.disabled = false; b.textContent = label;
   }
 });
 function alertBox(msg) {
