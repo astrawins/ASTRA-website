@@ -184,7 +184,7 @@
       <div class="pagehead">
         <div><h2>Leads</h2><div class="sub">Σήμερα = τα τηλεφωνήματα της ημέρας (και όσα έμειναν πίσω). Βάλε «επόμενη ενέργεια» σε κάθε lead για να εμφανιστεί τη σωστή μέρα.</div></div>
         <div style="display:flex;gap:8px">
-          <button class="btn" id="btnSyncAll">⟳ Συγχρονισμός όλων</button>
+          <button class="btn" id="btnSyncAll" title="Συγχρονισμός όλων">⟳<span class="dsk"> Συγχρονισμός όλων</span></button>
           <button class="btn primary" id="btnNewLead">+ Νέο lead</button>
         </div>
       </div>
@@ -199,7 +199,7 @@
         </div>
         <div class="factions"><button class="btn primary" id="btnSaveLead">Αποθήκευση</button><button class="btn" id="btnCancelLead">Άκυρο</button></div>
       </div>
-      <div class="filters">
+      <div class="filters" id="leadFilters">
         <select id="flClinic"><option value="">Όλες οι κλινικές</option></select>
         <select id="flStatus"><option value="">Ενεργά (χωρίς χαμένα)</option><option value="neo">Νέο</option><option value="noans">Δεν απάντησε</option><option value="epik">Επικοινωνία</option><option value="rv">Ραντεβού</option><option value="noshow">No show · ξανακαλούμε</option><option value="noshowx">No show · τέλος</option><option value="cancel">Ακύρωση · ξανακαλούμε</option><option value="cancelx">Ακύρωση · τέλος</option><option value="won">Πελάτης</option><option value="lost">Χαμένο</option><option value="rvtoday">📅 Ραντεβού σήμερα</option><option value="confirm">📞 Επιβεβαίωση αύριο</option><option value="rv2">📅 Μεθαύριο</option><option value="rv3">📅 Σε 3 μέρες</option><option value="rvweek">📅 Εβδομάδα</option></select>
         <input id="flSearch" placeholder="Αναζήτηση ονόματος / τηλεφώνου…" style="min-width:220px">
@@ -208,11 +208,11 @@
         </div>
         <button class="btn small" id="btnLeadsCSV" style="margin-left:auto">⤓ Export CSV</button>
       </div>
-      <div id="leadDayBar" class="filters" style="flex-wrap:wrap;gap:6px"></div>
-      <div id="leadClinicBar" class="filters" style="flex-wrap:wrap;gap:6px"></div>
-      <div id="leadSubBar" class="filters" style="flex-wrap:wrap;gap:6px;align-items:center" hidden></div>
+      <div id="leadDayBar" class="segbar" role="tablist" aria-label="Ημέρα"></div>
+      <div id="leadClinicBar" class="filters chipbar"></div>
+      <div id="leadSubBar" class="filters chipbar" hidden></div>
       <div id="dupBanner" hidden></div>
-      <div class="pill-row" id="leadFunnel"></div>
+      <div class="pill-row chipbar" id="leadFunnel"></div>
       <div class="card tablewrap" id="leadTable"></div>
       <div class="kanban" id="leadKanban" hidden></div>
     </section>
@@ -658,6 +658,7 @@
   <div class="modal" role="dialog" aria-modal="true" aria-labelledby="lmName">
     <div class="mhead"><h3 id="lmName"></h3><button class="x" id="lmClose" aria-label="Κλείσιμο">✕</button></div>
     <div class="mmeta" id="lmMeta"></div>
+    <div class="lmquick" id="lmQuick"></div>
     <div class="scriptbox" id="lmScript" hidden></div>
     <div class="scriptbox" id="lmAvail" hidden></div>
     <div class="tmplrow" id="lmTemplates" hidden></div>

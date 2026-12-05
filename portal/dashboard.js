@@ -1232,7 +1232,10 @@ function openLeadModal(id) {
   setNoansBtn(l);
   renderApptStrip(l);
   renderTimeline(l);
+  const qph = intlPhone(l.phone);
+  $('lmQuick').innerHTML = l.phone ? `<a class="lcbtn call" href="tel:${esc(telHref(l.phone))}" data-tel="1">${PHONE_ICON} Κλήση</a><a class="lcbtn" href="sms:+${qph}">SMS</a><a class="lcbtn" href="viber://chat?number=%2B${qph}">Viber</a>` : '';
   $('leadModal').hidden = false;
+  $('leadModal').querySelector('.modal').scrollTop = 0;
 }
 /* Τηλεφωνική επιβεβαίωση ραντεβού (confirmedAt) — κουμπί στο modal, με αναίρεση */
 /* «Δεν απάντησε» στην καρτέλα (μόνο στο στάδιο Επικοινωνία): το τηλεφώνημα πάει αύριο· στην 3η συνεχόμενη φορά → Χαμένο (NOANS_LOST). */
@@ -1249,35 +1252,39 @@ function setNoansBtn(l) {
   $('lm_noans').textContent = n >= 2 ? '☎ Δεν απάντησε (3η φορά) → Χαμένο' : `☎ Δεν απάντησε (${n + 1}η φορά) → αύριο`;
   $('lm_noans').classList.toggle('danger', n >= 2);
 }
+async function leadNoAnswer(id) { // επιστρέφει τον αριθμό της προσπάθειας (3 = έγινε Χαμένο) · 0 = δεν έγινε τίποτα
+  const l = leadById(id); if (!l || !CALL_BTN_STAGES.includes(l.status)) return 0;
+  const tries = noansTries(id) + 1, stg = STATUS[l.status] || 'Επικοινωνία';
+  await logCall(l, { kind: 'call', attempt: tries, channel: 'phone', outcome: 'no_answer' });
+  if (tries >= 3) {
+    await updateLead(id, { status: 'lost', lostReason: NOANS_LOST, nextAction: null, followDue: null }, 'status', `${NOANS_PRE}${stg} · 3η φορά) → Χαμένο · ${NOANS_LOST.toLowerCase()}`);
+    toast('3 φορές δεν απάντησε → Χαμένο (' + NOANS_LOST + ').');
+  } else {
+    await updateLead(id, { nextAction: addDays(1) }, 'status', `${NOANS_PRE}${stg} · ${tries}η φορά) → ξανά αύριο`);
+    toast('Δεν απάντησε (' + tries + 'η φορά) — το τηλεφώνημα πήγε για αύριο.');
+  }
+  return tries;
+}
+/* «Θέλει να το σκεφτεί»: το τηλεφώνημα πάει σε 3 μέρες από σήμερα· το στάδιο δεν αλλάζει. */
+async function leadThink(id) {
+  const l = leadById(id); if (!l || !CALL_BTN_STAGES.includes(l.status)) return false;
+  await updateLead(id, { nextAction: addDays(3) }, 'status', '💭 Θέλει να το σκεφτεί → ξανά σε 3 μέρες');
+  toast('Θέλει να το σκεφτεί — το τηλεφώνημα πήγε σε 3 μέρες.');
+  return true;
+}
+const lmAfterCall = (id) => { const l2 = leadById(id); if (l2 && modalLeadId === id) { $('lm_next').value = l2.nextAction || ''; setNoansBtn(l2); renderTimeline(l2); } };
 $('lm_noans').onclick = async () => {
   if (!modalLeadId) return;
-  const id = modalLeadId, l = leadById(id); if (!l || !CALL_BTN_STAGES.includes(l.status)) return;
-  const tries = noansTries(id) + 1, stg = STATUS[l.status] || 'Επικοινωνία';
+  const id = modalLeadId;
   $('lm_noans').disabled = true;
-  try {
-    await logCall(l, { kind: 'call', attempt: tries, channel: 'phone', outcome: 'no_answer' });
-    if (tries >= 3) {
-      await updateLead(id, { status: 'lost', lostReason: NOANS_LOST, nextAction: null, followDue: null }, 'status', `${NOANS_PRE}${stg} · 3η φορά) → Χαμένο · ${NOANS_LOST.toLowerCase()}`);
-      $('leadModal').hidden = true; modalLeadId = null;
-      toast('3 φορές δεν απάντησε → Χαμένο (' + NOANS_LOST + ').');
-    } else {
-      await updateLead(id, { nextAction: addDays(1) }, 'status', `${NOANS_PRE}${stg} · ${tries}η φορά) → ξανά αύριο`);
-      const l2 = leadById(id); if (l2 && modalLeadId === id) { $('lm_next').value = l2.nextAction || ''; setNoansBtn(l2); renderTimeline(l2); }
-      toast('Δεν απάντησε (' + tries + 'η φορά) — το τηλεφώνημα πήγε για αύριο.');
-    }
-  } catch (err) { toast('Αποτυχία: ' + err.message); }
+  try { const tries = await leadNoAnswer(id); if (tries >= 3) closeLeadModal(); else if (tries) lmAfterCall(id); } catch (err) { toast('Αποτυχία: ' + err.message); }
   $('lm_noans').disabled = false;
 };
-/* «Θέλει να το σκεφτεί» (καρτέλα, στάδιο Επικοινωνία): το τηλεφώνημα πάει σε 3 μέρες από σήμερα· το στάδιο μένει Επικοινωνία. */
 $('lm_think').onclick = async () => {
   if (!modalLeadId) return;
-  const id = modalLeadId, l = leadById(id); if (!l || !CALL_BTN_STAGES.includes(l.status)) return;
+  const id = modalLeadId;
   $('lm_think').disabled = true;
-  try {
-    await updateLead(id, { nextAction: addDays(3) }, 'status', '💭 Θέλει να το σκεφτεί → ξανά σε 3 μέρες');
-    const l2 = leadById(id); if (l2 && modalLeadId === id) { $('lm_next').value = l2.nextAction || ''; setNoansBtn(l2); renderTimeline(l2); }
-    toast('Θέλει να το σκεφτεί — το τηλεφώνημα πήγε σε 3 μέρες.');
-  } catch (err) { toast('Αποτυχία: ' + err.message); }
+  try { if (await leadThink(id)) lmAfterCall(id); } catch (err) { toast('Αποτυχία: ' + err.message); }
   $('lm_think').disabled = false;
 };
 function setConfirmBtn(l) {
@@ -1323,8 +1330,24 @@ $('lmAppt').addEventListener('change', async (e) => { // σημείο ραντε
   const l2 = leadById(id); if (l2 && modalLeadId === id) renderApptStrip(l2);
 });
 $('lmFollow').addEventListener('click', async (e) => { if (await followClick(e)) { const l = leadById(modalLeadId); if (l) { $('lmFollow').innerHTML = followStrip(l); $('lmFollow').hidden = !inFollow(l); renderTimeline(l); } } });
-$('lmClose').onclick = () => { $('leadModal').hidden = true; modalLeadId = null; };
-$('leadModal').addEventListener('click', (e) => { if (e.target === $('leadModal')) { $('leadModal').hidden = true; modalLeadId = null; } });
+function closeLeadModal() { $('leadModal').hidden = true; modalLeadId = null; }
+$('lmClose').onclick = closeLeadModal;
+$('leadModal').addEventListener('click', (e) => { if (e.target === $('leadModal')) closeLeadModal(); });
+/* Κινητό: η καρτέλα είναι bottom sheet — σύρσιμο της κεφαλίδας προς τα κάτω την κλείνει (όπως στις native εφαρμογές). */
+(() => {
+  const m = $('leadModal').querySelector('.modal'), h = m.querySelector('.mhead');
+  let y0 = null, dy = 0, t0 = 0;
+  h.addEventListener('pointerdown', (e) => { if (!isMob() || e.target.closest('button,a')) return; y0 = e.clientY; dy = 0; t0 = e.timeStamp; try { h.setPointerCapture(e.pointerId); } catch { /* ok */ } m.style.transition = 'none'; });
+  h.addEventListener('pointermove', (e) => { if (y0 == null) return; dy = Math.max(0, e.clientY - y0); m.style.transform = `translateY(${dy}px)`; });
+  const end = (e) => {
+    if (y0 == null) return;
+    const v = dy / Math.max(1, e.timeStamp - t0); y0 = null;
+    m.style.transition = 'transform .22s cubic-bezier(.2, .7, .2, 1)';
+    if (dy > 110 || (dy > 30 && v > 0.5)) { m.style.transform = 'translateY(100%)'; setTimeout(() => { closeLeadModal(); m.style.transform = ''; m.style.transition = ''; }, 200); }
+    else { m.style.transform = ''; setTimeout(() => { m.style.transition = ''; }, 230); }
+  };
+  h.addEventListener('pointerup', end); h.addEventListener('pointercancel', end);
+})();
 $('lm_status').addEventListener('change', async () => {
   if (!modalLeadId) return;
   const v = $('lm_status').value;
@@ -2438,8 +2461,9 @@ const isTodayAppt = (l) => (['rv', 'noshow', 'cancel'].includes(l.status) && l.n
 function todayApptTableHTML(ls) {
   const d = new Date().toLocaleDateString('el-GR', { weekday: 'long', day: 'numeric', month: 'long' });
   const pend = ls.filter((l) => l.status === 'rv').length;
-  const head = `<div style="padding:12px 16px;border-bottom:1px solid var(--line)"><b>📅 Ραντεβού σήμερα · ${esc(d)}</b> · ${ls.length} σύνολο${ls.length - pend ? ` · <span style="color:var(--good)">${ls.length - pend} ολοκληρώθηκαν</span>` : ''}${pend ? ` · <b>${pend} σε αναμονή</b>` : ''}</div>`;
+  const head = `<div class="lsec" style="display:block"><b>📅 Ραντεβού σήμερα · ${esc(d)}</b> · ${ls.length} σύνολο${ls.length - pend ? ` · <span style="color:var(--good)">${ls.length - pend} ολοκληρώθηκαν</span>` : ''}${pend ? ` · <b>${pend} σε αναμονή</b>` : ''}</div>`;
   if (!ls.length) return head + '<div class="empty">Κανένα ραντεβού για σήμερα.</div>';
+  if (isMob()) return head + leadCardsHTML(ls, 'appt');
   return head + '<table><thead><tr><th>Ώρα</th><th>Όνομα</th><th>Τηλέφωνο</th><th>Κλινική</th><th>Επιβεβαίωση</th><th>Στάδιο</th><th>Τελευταία σημείωση</th></tr></thead><tbody>' + ls.map((l) => {
     const c = clinicById(l.clinicId), note = lastNote(l);
     return `<tr data-id="${l.id}"${l.status !== 'rv' ? ' style="opacity:.7"' : ''}>
@@ -2458,8 +2482,9 @@ function confirmTableHTML(ls, fs = 'confirm') {
   const week = fs === 'rvweek';
   const d = week ? `εβδομάδας · ${fmt(todayISO(), { day: 'numeric', month: 'short' })} – ${fmt(addDays(7), { day: 'numeric', month: 'short' })}` : fmt(addDays(RV_AHEAD[fs]));
   const conf = ls.filter((l) => l.confirmedAt).length;
-  const head = `<div style="padding:12px 16px;border-bottom:1px solid var(--line)"><b>Ραντεβού ${esc(d)}</b> · ${ls.length} σύνολο · <span style="color:var(--good)">${conf} επιβεβαιωμένα</span>${ls.length - conf ? ` · <b style="color:var(--crit)">${ls.length - conf} προς επιβεβαίωση</b>` : ' ✓'}</div>`;
+  const head = `<div class="lsec" style="display:block"><b>Ραντεβού ${esc(d)}</b> · ${ls.length} σύνολο · <span style="color:var(--good)">${conf} επιβεβαιωμένα</span>${ls.length - conf ? ` · <b style="color:var(--crit)">${ls.length - conf} προς επιβεβαίωση</b>` : ' ✓'}</div>`;
   if (!ls.length) return head + `<div class="empty">Κανένα ραντεβού ${week ? 'αυτή την εβδομάδα' : 'για ' + esc(d)}.</div>`;
+  if (isMob()) return head + leadCardsHTML(ls, 'confirm');
   return head + '<table><thead><tr>' + (week ? '<th>Ημέρα</th>' : '') + '<th>Ώρα</th><th>Όνομα</th><th>Τηλέφωνο</th><th>Κλινική</th><th>Τελευταία σημείωση</th><th>Επιβεβαίωση</th></tr></thead><tbody>' + ls.map((l) => {
     const c = clinicById(l.clinicId), note = lastNote(l);
     return `<tr data-id="${l.id}"${l.confirmedAt ? ' style="opacity:.7"' : ''}>${week ? `<td style="white-space:nowrap">${esc(fmt(l.nextAction, { weekday: 'short', day: 'numeric', month: 'numeric' }))}</td>` : ''}
@@ -2485,21 +2510,24 @@ const leadDayNow = () => ($('flStatus').value || $('flSearch').value.trim() || !
 function renderLeadDayBar() {
   const fc = $('flClinic').value, base = workLeads().filter((l) => !fc || l.clinicId === fc), day = leadDayNow();
   const n = (k) => base.filter(DAY_VIEWS[k]).length - (k === 'today' ? base.filter(DAY_VIEWS.neo).length : 0), late = base.filter((l) => dueLead(l) && l.nextAction < todayISO()).length, nd = n('nodate');
-  const b = (k, label, extra = '') => `<button type="button" class="btn small${day === k ? ' primary' : ''}" data-day="${k}">${label}${extra}</button>`;
-  $('leadDayBar').innerHTML = b('today', 'Σήμερα · ' + n('today'), late ? ` <b style="color:${day === 'today' ? 'inherit' : 'var(--crit)'}">(${late} εκπρόθεσμα)</b>` : '')
-    + b('neo', 'Νέα · ' + n('neo')) + b('next', 'Επόμενες μέρες · ' + n('next')) + b('all', 'Όλα')
-    + (nd ? `<button type="button" class="btn small${day === 'nodate' ? ' primary' : ''}" data-day="nodate" style="${day === 'nodate' ? '' : 'color:var(--crit);border-color:var(--crit)'}" title="Leads που περιμένουν τηλεφώνημα αλλά δεν έχουν ημέρα — βάλε επόμενη ενέργεια">▲ Χωρίς επόμενη ενέργεια · ${nd}</button>` : '');
+  const b = (k, label, cnt, extra = '', cls = '') => `<button type="button" class="seg${day === k ? ' on' : ''}${cls}" data-day="${k}">${label}${cnt === '' ? '' : `<i>${cnt}</i>`}${extra}</button>`;
+  $('leadDayBar').innerHTML = b('today', 'Σήμερα', n('today'), late ? `<i class="late" title="Εκπρόθεσμα τηλεφωνήματα">${late}<span class="dsk"> εκπρόθεσμα</span></i>` : '')
+    + b('neo', 'Νέα', n('neo')) + b('next', '<span class="dsk">Επόμενες μέρες</span><span class="mob">Επόμενα</span>', n('next')) + b('all', 'Όλα', '')
+    + (nd ? `<button type="button" class="seg warn${day === 'nodate' ? ' on' : ''}" data-day="nodate" title="Leads που περιμένουν τηλεφώνημα αλλά δεν έχουν ημέρα — βάλε επόμενη ενέργεια">▲ Χωρίς ημέρα<i>${nd}</i></button>` : '');
+  const on = $('leadDayBar').querySelector('.seg.on'), bar = $('leadDayBar'); // η επιλεγμένη όψη να φαίνεται πάντα (στο κινητό η μπάρα κυλάει οριζόντια)
+  if (on && bar.scrollWidth > bar.clientWidth) bar.scrollLeft = Math.max(0, on.offsetLeft - (bar.clientWidth - on.offsetWidth) / 2);
 }
 $('leadDayBar').addEventListener('click', (e) => {
   const b = e.target.closest('[data-day]'); if (!b) return;
   leadDay = b.dataset.day; $('flStatus').value = ''; $('flSearch').value = '';
   try { localStorage.setItem('astra-leadday', leadDay); } catch { /* storage blocked */ }
+  leadAnim();
   renderLeads();
 });
 /* Λίστα ημέρας: ενότητες με τίτλο (▲ χωρίς ημέρα → εκπρόθεσμα → σήμερα · ή ανά μέρα για τις «Επόμενες μέρες»). */
 function dayListHTML(ls, day) {
   const dl = (d) => new Date(d + 'T12:00:00').toLocaleDateString('el-GR', { weekday: 'long', day: 'numeric', month: 'long' });
-  const sec = (title, xs, cls = 'plain') => (xs.length ? `<div style="padding:12px 14px;font-weight:700;display:flex;gap:10px;align-items:center"><span>${title}</span><span class="chip ${cls}">${xs.length}</span></div><div class="tablewrap">${leadTableHTML(xs)}</div>` : '');
+  const sec = (title, xs, cls = 'plain') => (xs.length ? `<div class="lsec"><span>${title}</span><span class="chip ${cls}">${xs.length}</span></div><div class="tablewrap">${leadTableHTML(xs)}</div>` : '');
   if (day === 'next') return [...new Set(ls.map((l) => l.nextAction))].sort().map((d) => sec(dl(d), ls.filter((l) => l.nextAction === d))).join('');
   const t = todayISO();
   const isNew = (l) => l.status === 'neo';
@@ -2632,10 +2660,12 @@ function renderLeads() {
   $('leadFunnel').innerHTML = funnelHTML(funnelBase, fsNow);
   renderDupBanner();
   document.querySelectorAll('.viewtoggle button').forEach((b) => b.classList.toggle('on', b.dataset.view === leadView));
-  $('leadTable').hidden = leadView !== 'list';
-  $('leadKanban').hidden = leadView !== 'kanban';
+  const lv = isMob() ? 'list' : leadView; // στο κινητό πάντα λίστα (κάρτες)
+  $('leadTable').classList.toggle('ascards', isMob());
+  $('leadTable').hidden = lv !== 'list';
+  $('leadKanban').hidden = lv !== 'kanban';
   if (['today', 'next', 'nodate'].includes(dayV)) { $('leadTable').hidden = false; $('leadKanban').hidden = true; }
-  else if (leadView === 'kanban' && !isApptFs(fsNow) && fsNow !== 'rvtoday') { renderKanban(ls); return; }
+  else if (lv === 'kanban' && !isApptFs(fsNow) && fsNow !== 'rvtoday') { renderKanban(ls); return; }
   const el = $('leadTable');
   if (!S.leads.length) {
     el.innerHTML = '<div class="empty"><div class="big">Κανένα lead ακόμα</div>Μόλις συνδέσεις τα Google Sheets στις κλινικές, τα leads θα εμφανίζονται εδώ με ένα κλικ στο «Συγχρονισμός». Μπορείς και χειροκίνητα με «+ Νέο lead».</div>';
@@ -2654,7 +2684,7 @@ function renderLeads() {
   el.innerHTML = groups.map((g) => {
     const nNew = g.ls.filter((l) => l.status === 'neo').length, nRv = g.ls.filter((l) => l.status === 'rv').length;
     return `<details class="lgrp" data-cid="${g.id}"${closed.includes(g.id) ? '' : ' open'} style="border-bottom:1px solid var(--line, #e6e0d6)">
-      <summary style="cursor:pointer;padding:12px 14px;display:flex;gap:10px;align-items:center;font-weight:700;position:sticky;top:0;background:var(--card, #fff);z-index:1"><span>${esc(g.name)}</span><span class="chip plain">${g.ls.length} leads</span>${nNew ? `<span class="chip neo">${nNew} νέα</span>` : ''}${nRv ? `<span class="chip rv">${nRv} ραντεβού</span>` : ''}</summary>
+      <summary style="cursor:pointer;padding:12px 14px;display:flex;gap:10px;align-items:center;font-weight:700;position:sticky;top:var(--lstick, 0px);background:var(--card, #fff);z-index:1"><span>${esc(g.name)}</span><span class="chip plain">${g.ls.length} leads</span>${nNew ? `<span class="chip neo">${nNew} νέα</span>` : ''}${nRv ? `<span class="chip rv">${nRv} ραντεβού</span>` : ''}</summary>
       <div class="tablewrap">${leadTableHTML(g.ls)}</div></details>`;
   }).join('');
 }
@@ -2672,7 +2702,7 @@ function renderLeadClinicBar() {
   $('leadClinicBar').innerHTML = chip('', 'Όλες', base.length, base.filter((l) => l.status === 'neo').length)
     + S.clinics.filter(teamClinic).map((c) => { const x = base.filter((l) => l.clinicId === c.id); return chip(c.id, c.name, x.length, x.filter((l) => l.status === 'neo').length); }).join('');
 }
-$('leadClinicBar').addEventListener('click', (e) => { const b = e.target.closest('[data-clinic]'); if (!b) return; $('flClinic').value = b.dataset.clinic; flSub = ''; renderLeads(); });
+$('leadClinicBar').addEventListener('click', (e) => { const b = e.target.closest('[data-clinic]'); if (!b) return; $('flClinic').value = b.dataset.clinic; flSub = ''; leadAnim(); renderLeads(); });
 $('leadSubBar').addEventListener('click', (e) => { const b = e.target.closest('[data-sub]'); if (!b) return; flSub = b.dataset.sub; flSubClinic = $('flClinic').value; renderLeads(); });
 const LEAD_THEAD = '<table><thead><tr><th>Ημ/νία</th><th>Όνομα</th><th>Επικοινωνία</th><th>Κλινική</th><th>Καμπάνια</th><th>Στάδιο</th><th>Επόμενη ενέργεια</th><th class="num">Ποσό αγοράς</th></tr></thead><tbody>';
 /* Σημείο & κοινό: για κλινικές με 2 σημεία (π.χ. The Antiagers). Σημείο = απάντηση φόρμας «Πού σε βολεύει;» (→ «Μπορεί να έρθει»),
@@ -2727,9 +2757,55 @@ function leadRowHTML(l) {
     <td class="num">${l.status === 'won' ? `<input class="amt" data-f="amount" value="${l.amount || ''}" placeholder="0" inputmode="decimal">` : (+l.amount ? eur(+l.amount) : '—')}</td>
   </tr>`;
 }
-function leadTableHTML(ls) { return LEAD_THEAD + ls.map(leadRowHTML).join('') + '</tbody></table>'; }
+/* ---- Κινητό (≤ 900px): τα leads ως κάρτες αντί για πίνακα — όνομα, στάδιο, πότε, και τα κουμπιά της κλήσης πάνω στην κάρτα. ---- */
+const MQ_M = window.matchMedia('(max-width: 900px)');
+const isMob = () => MQ_M.matches;
+const PHONE_ICON = '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6 19.79 19.79 0 0 1-3.07-8.67A2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72 12.84 12.84 0 0 0 .7 2.81 2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45 12.84 12.84 0 0 0 2.81.7A2 2 0 0 1 22 16.92z"/></svg>';
+function agoText(iso) { // «πριν 20′», «πριν 3 ώρες», «χθες», «πριν 4 μέρες»
+  const t = Date.parse(iso); if (!t) return '';
+  const m = Math.max(0, Math.round((Date.now() - t) / 60000));
+  if (m < 60) return 'πριν ' + Math.max(1, m) + '′';
+  if (m < 1440) { const h = Math.round(m / 60); return 'πριν ' + h + (h === 1 ? ' ώρα' : ' ώρες'); }
+  const d = Math.round(m / 1440); return d === 1 ? 'χθες' : 'πριν ' + d + ' μέρες';
+}
+function leadWhenHTML(l) {
+  const t = todayISO();
+  if (l.status === 'rv') return apptBadge(l);
+  if (l.status === 'neo') { const a = agoText(l.createdTime); return a ? `<span class="lc-when new">Ήρθε ${a}</span>` : ''; }
+  if (noDate(l)) return '<span class="lc-when late">▲ Χωρίς ημέρα</span>';
+  if (!l.nextAction || !isCallLead(l)) return '';
+  if (l.nextAction < t) { const n = Math.round((new Date(t + 'T12:00:00') - new Date(l.nextAction + 'T12:00:00')) / 864e5); return `<span class="lc-when late">Εκπρόθεσμο · ${n} ${n === 1 ? 'μέρα' : 'μέρες'}</span>`; }
+  if (l.nextAction === t) return '<span class="lc-when">Κλήση σήμερα</span>';
+  return `<span class="lc-when">Κλήση ${new Date(l.nextAction + 'T12:00:00').toLocaleDateString('el-GR', { weekday: 'short', day: 'numeric', month: 'short' })}</span>`;
+}
+function leadCardHTML(l, mode = '') { // mode: '' κανονική · 'confirm' επιβεβαίωση ραντεβού · 'appt' ραντεβού σήμερα
+  const c = clinicById(l.clinicId), k = uiStatus(l);
+  const callStage = CALL_BTN_STAGES.includes(l.status), n = callStage ? noansTries(l.id) : 0;
+  const note = l.notes || l.sheetNotes || '';
+  const late = noDate(l) || (l.nextAction && l.nextAction < todayISO() && (isCallLead(l) || l.status === 'rv'));
+  const acts = [];
+  if (l.phone) acts.push(`<a class="lcbtn call" href="tel:${esc(telHref(l.phone))}" data-tel="1">${PHONE_ICON} Κλήση</a>`);
+  if (mode === 'confirm') acts.push(l.confirmedAt ? '<button type="button" class="lcbtn" data-act="unconfirm">↺ Αναίρεση</button>' : '<button type="button" class="lcbtn ok" data-act="confirm">✓ Επιβεβαιώθηκε</button>');
+  else if (callStage && !mode) acts.push(`<button type="button" class="lcbtn${n >= 2 ? ' danger' : ''}" data-act="noans">Δεν απάντησε${n ? ' · ' + (n + 1) + 'η' : ''}</button>`, '<button type="button" class="lcbtn" data-act="think">Το σκέφτεται</button>');
+  const conf = mode ? (l.confirmedAt ? '<span class="chip show">Επιβεβαιωμένο ✓</span>' : (l.status === 'rv' ? '<span class="chip plain">Ανεπιβεβαίωτο</span>' : '')) : '';
+  return `<article class="lcard${late ? ' late' : ''}${l.status === 'neo' ? ' isnew' : ''}" data-id="${l.id}" data-act="open">
+    <div class="lc-top"><b class="lc-name">${esc(l.name)}</b><span class="chip ${k}">${esc(UI_STATUS[k] || STATUS[l.status] || '')}</span></div>
+    <div class="lc-sub">${esc(c ? c.name : '—')}${l.campaign && !/^\d+$/.test(l.campaign) ? ' · ' + esc(l.campaign) : ''}</div>
+    <div class="lc-meta">${leadWhenHTML(l)}${conf}${petrosChip(l)}${areaChips(l)}</div>
+    ${note ? `<div class="lc-note">${esc(note)}</div>` : ''}
+    <div class="lc-acts">${acts.join('')}${acts.length < 3 ? '<span class="lc-go" aria-hidden="true">›</span>' : ''}</div>
+  </article>`;
+}
+function leadCardsHTML(ls, mode = '') { return '<div class="lcards">' + ls.map((l) => leadCardHTML(l, mode)).join('') + '</div>'; }
+function leadTableHTML(ls) { return isMob() ? leadCardsHTML(ls) : LEAD_THEAD + ls.map(leadRowHTML).join('') + '</tbody></table>'; }
+/* μικρή κίνηση εισόδου στις κάρτες μόνο όταν ο χρήστης αλλάζει όψη */
+let leadAnimT = 0;
+function leadAnim() { const el = $('leadTable'); el.dataset.anim = '1'; clearTimeout(leadAnimT); leadAnimT = setTimeout(() => { delete el.dataset.anim; }, 500); }
+const setMtop = () => { const m = document.querySelector('.mtop'); if (m) document.documentElement.style.setProperty('--mtop', (m.offsetHeight || 0) + 'px'); };
+setMtop(); window.addEventListener('resize', setMtop);
+MQ_M.addEventListener('change', () => { setMtop(); if (activeTab === 'leads') renderLeads(); });
 async function onLeadRowChange(e) {
-  const t = e.target, tr = t.closest('tr'); if (!tr) return;
+  const t = e.target, tr = t.closest('[data-id]'); if (!tr) return;
   const id = tr.dataset.id, f = t.dataset.f; if (!f) return;
   try {
     if (f === 'status') {
@@ -2748,7 +2824,7 @@ $('leadTable').addEventListener('change', onLeadRowChange);
 $('leadTable').addEventListener('click', (e) => {
   const cf = e.target.closest('[data-act=confirm],[data-act=unconfirm]');
   if (cf) {
-    const id = cf.closest('tr').dataset.id, on = cf.dataset.act === 'confirm';
+    const id = cf.closest('[data-id]').dataset.id, on = cf.dataset.act === 'confirm';
     updateLead(id, { confirmedAt: on ? new Date().toISOString() : null }, 'status', on ? 'Το ραντεβού επιβεβαιώθηκε τηλεφωνικά ✓' : 'Αφαιρέθηκε η επιβεβαίωση ραντεβού')
       .then(() => { toast(on ? 'Επιβεβαιώθηκε ✓' : 'Αναιρέθηκε'); renderLeads(); }).catch((err) => toast('Αποτυχία: ' + err.message));
     return;
@@ -2756,12 +2832,20 @@ $('leadTable').addEventListener('click', (e) => {
   const tp = e.target.closest('[data-act=top],[data-act=untop]');
   if (tp) {
     const on = tp.dataset.act === 'top';
-    updateLead(tp.closest('tr').dataset.id, { topAt: on ? new Date().toISOString() : null })
+    updateLead(tp.closest('[data-id]').dataset.id, { topAt: on ? new Date().toISOString() : null })
       .then(() => { toast(on ? 'Πήγε πάνω πάνω ⬆' : 'Γύρισε στη θέση του'); if (on) { const g = $('leadTable'); g.scrollIntoView({ block: 'start', behavior: 'smooth' }); } }).catch((err) => toast('Αποτυχία: ' + err.message));
     return;
   }
+  const ca = e.target.closest('[data-act=noans],[data-act=think]'); // κουμπιά κλήσης πάνω στην κάρτα (κινητό)
+  if (ca) {
+    const id = ca.closest('[data-id]').dataset.id;
+    if (ca.dataset.act === 'noans' && noansTries(id) >= 2) { openLeadModal(id); toast('3η φορά: πάτα το κουμπί μέσα στην καρτέλα για να γίνει Χαμένο.'); return; } // όχι «Χαμένο» με ένα λάθος άγγιγμα
+    ca.disabled = true;
+    (ca.dataset.act === 'noans' ? leadNoAnswer(id) : leadThink(id)).catch((err) => { toast('Αποτυχία: ' + err.message); ca.disabled = false; });
+    return;
+  }
   const b = e.target.closest('[data-act=open]');
-  if (b) openLeadModal(b.closest('tr').dataset.id);
+  if (b) openLeadModal(b.closest('[data-id]').dataset.id);
 });
 $('btnLeadsCSV').onclick = () => {
   const ls = filteredLeads();
