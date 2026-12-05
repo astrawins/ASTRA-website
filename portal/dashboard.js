@@ -75,13 +75,14 @@ async function refresh() {
     S.clinics = all.clinics; S.leads = all.leads; S.camps = all.campaigns; S.finAll = all.finance; S.fin = all.finance.filter((f) => String(f.date || '') >= '2026-10-10'); /* Οικονομικά: μετράμε από την 1η καμπάνια (10/10/2026)· τα παλιότερα μένουν στη βάση και πάνε μόνο στον λογιστή */
     S.rec = all.recurring || []; S.act = all.activity || []; S.tasks = all.tasks || []; S.cr = all.creatives || [];
     S.stats = all.monthly_stats || []; S.trash = all.trash || []; S.acct = all.accountant || []; S.clog = all.client_log || []; S.billing = all.billing || []; S.subs = all.subscriptions || []; S.calls = all.call_log || []; S.blocked = all.blocked_leads || []; S.archive = all.archive_leads || []; S.cgLeads = all.cg_leads || []; S.cgFin = all.cg_finance || [];
+    S.dlog = all.daily_log || [];
     notifyRemoteLeads();
     S.settings = (all.settings && all.settings[0]) || null;
     $('dbBanner').hidden = true;
     applyRoles();
     updateTodayBadge();
     safeRender();
-    if (!booted) { booted = true; onFirstLoad(); }
+    if (!booted) { booted = true; onFirstLoad(); maybeBrief(); }
   } catch (e) {
     if (String(e.message).includes('session')) { location.href = '/login/'; return; }
     $('dbBanner').textContent = 'Πρόβλημα σύνδεσης με τη βάση: ' + e.message;
@@ -227,8 +228,8 @@ function applyRoles() {
 }
 
 /* ============ tabs ============ */
-const TABS = ['leads', 'today', 'tasks', 'calendar', 'overview', 'clinics', 'calls', 'campaigns', 'finance', 'clinicgrowth', 'reports', 'settings'];
-const TAB_LABELS = { today: 'Σήμερα', tasks: 'Tasks', calendar: 'Ημερολόγιο', overview: 'Επισκόπηση', clinics: 'Κλινικές', leads: 'Leads', calls: 'Στατιστικά κλήσεων', campaigns: 'Campaigns', finance: 'Οικονομικά', clinicgrowth: 'astra leads', reports: 'Αναφορές', settings: 'Ρυθμίσεις' };
+const TABS = ['leads', 'today', 'tasks', 'calendar', 'overview', 'clinics', 'calls', 'campaigns', 'finance', 'clinicgrowth', 'goals', 'reports', 'settings'];
+const TAB_LABELS = { today: 'Σήμερα', tasks: 'Tasks', calendar: 'Ημερολόγιο', overview: 'Επισκόπηση', clinics: 'Κλινικές', leads: 'Leads', calls: 'Στατιστικά κλήσεων', campaigns: 'Campaigns', finance: 'Οικονομικά', clinicgrowth: 'astra leads', goals: 'GOALS', reports: 'Αναφορές', settings: 'Ρυθμίσεις' };
 /* Οι καρτέλες Tasks και Campaigns βγήκαν από το μενού (οδηγία 4/12/2026)· παλιά links (#tasks, #campaigns) πάνε αλλού. */
 const GONE_TABS = { today: 'leads', tasks: 'leads', campaigns: 'finance', overview: 'leads' }; // + Σήμερα (4/12/2026): τα meetings της ημέρας έρχονται με email 07:30 // + Επισκόπηση (4/12/2026): τα γραφήματά της πήγαν στα Οικονομικά
 function showTab(t) {
@@ -1506,10 +1507,12 @@ function loadGcalMonth(mk) {
   gcalCache[mk] = 'loading';
   gcal.listEvents({ apiKey: gcalKey(), clientId: gcalClient() }, gcalId(), mk).then((evs) => {
     gcalCache[mk] = evs;
+    if (!$('briefModal').hidden) renderBrief();
     if (activeTab === 'calendar') renderCalendar();
     if (activeTab === 'today') renderToday();
   }).catch((e) => {
     gcalCache[mk] = e.code === 'connect_needed' ? 'connect' : 'error';
+    if (!$('briefModal').hidden) renderBrief();
     if (activeTab === 'calendar') renderCalendar();
     if (activeTab === 'today') renderToday();
   });
@@ -5093,6 +5096,134 @@ $('tab-clinicgrowth').addEventListener('click', async (e) => {
   }
 });
 
+/* ============ GOALS + πρωινό παράθυρο (5/12/2026) ============
+   Η ομάδα έχει κοινό λογαριασμό → κάθε συσκευή δηλώνει μία φορά ποιος τη χρησιμοποιεί (Απόστολος / Πέτρος).
+   daily_log: μία γραμμή ανά μέρα και άτομο — άνοιγμα πρωινού παραθύρου, διάβασμα του document, gym, ώρες ύπνου. */
+const PEOPLE = { apostolos: ['Απόστολος', 'Απόστολε'], petros: ['Πέτρος', 'Πέτρο'] };
+const MORNING_DOC = 'https://docs.google.com/document/d/1VMf7umAJ31oB5eAHr4IebEpY-Z5ZQ-Ocm5bQbh0xk-Q/edit?tab=t.0';
+const GOAL1 = { title: 'GOAL 1', label: '30.000 € · Δεκέμβριος 2026', month: '2026-12', target: 30000 };
+let whoAmI = '';
+try { whoAmI = localStorage.getItem('astra-who') || ''; } catch { /* storage blocked */ }
+if (!PEOPLE[whoAmI]) whoAmI = '';
+function setWho(w) { whoAmI = PEOPLE[w] ? w : ''; try { localStorage.setItem('astra-who', whoAmI); } catch { /* storage blocked */ } }
+const dlogRow = (day, who) => (S.dlog || []).find((r) => r.id === day + '|' + who);
+async function dlogSet(day, who, patch) {
+  const id = day + '|' + who, ex = dlogRow(day, who), body = { ...patch, updatedAt: new Date().toISOString() };
+  if (ex) { Object.assign(ex, body); await data.update('daily_log', id, body); return; }
+  S.dlog = S.dlog || [];
+  const local = { id, day, who, ...body }; S.dlog.unshift(local);
+  try { await data.create('daily_log', { day, who, ...body }, id); }
+  catch { await data.update('daily_log', id, body); } // την έφτιαξε στο μεταξύ άλλη συσκευή
+}
+const hm = (iso) => new Date(iso).toLocaleTimeString('el-GR', { hour: '2-digit', minute: '2-digit', hour12: false });
+function goal1Now() {
+  const cl = clinicEarnings(GOAL1.month).total || 0, cg = cgStats((m) => m === GOAL1.month).income || 0;
+  const got = +(cl + cg).toFixed(2), last = new Date(+GOAL1.month.slice(0, 4), +GOAL1.month.slice(5, 7), 0).getDate();
+  const t = todayISO(), inMonth = t.slice(0, 7) === GOAL1.month, daysLeft = inMonth ? last - +t.slice(8, 10) + 1 : (t.slice(0, 7) < GOAL1.month ? last : 0);
+  return { cl, cg, got, pct: Math.max(0, Math.min(100, (100 * got) / GOAL1.target)), left: Math.max(0, GOAL1.target - got), daysLeft };
+}
+function goalBarHTML(g) { return `<div class="goalbar"><i style="width:${g.pct.toFixed(1)}%"></i></div>`; }
+/* --- πρωινό παράθυρο --- */
+function maybeBrief() {
+  if (isCaller()) return;
+  if (!whoAmI) { renderBrief(); $('briefModal').hidden = false; return; }
+  const row = dlogRow(todayISO(), whoAmI);
+  if (row && row.briefSeenAt) return; // μία φορά την ημέρα ανά άτομο (και σε άλλη συσκευή)
+  renderBrief(); $('briefModal').hidden = false;
+  dlogSet(todayISO(), whoAmI, { briefSeenAt: new Date().toISOString() }).catch(() => { /* δευτερεύον */ });
+}
+function renderBrief() {
+  const el = $('briefBody');
+  if (!whoAmI) {
+    el.innerHTML = `<h3 id="briefTitle" class="bh">Ποιος είσαι;</h3><p class="bsub">Ρωτάω μία φορά σε αυτή τη συσκευή, για να ξέρω ποιος διάβασε το document και ποιος γράφει gym / ύπνο.</p>
+      <div class="bwho">${Object.entries(PEOPLE).map(([k, v]) => `<button type="button" class="lcbtn call" data-who="${k}">${v[0]}</button>`).join('')}</div>`;
+    return;
+  }
+  const t = todayISO(), mk = t.slice(0, 7), row = dlogRow(t, whoAmI) || {};
+  loadGcalMonth(mk);
+  const gc = gcalCache[mk];
+  const evs = Array.isArray(gc) ? gc.filter((ev) => ev.date === t) : null;
+  const meet = evs ? (evs.length ? evs.map((ev) => `<div class="brow"><span class="mono">${ev.start ? ev.start + (ev.end ? '–' + ev.end : '') : 'όλη μέρα'}</span><span>${esc(ev.title)}</span></div>`).join('') : '<div class="bnone">Κανένα meeting σήμερα.</div>')
+    : `<div class="bnone">${gc === 'loading' ? 'Φόρτωση ημερολογίου…' : 'Το ημερολόγιο δεν είναι συνδεδεμένο σε αυτή τη συσκευή — δες την καρτέλα Ημερολόγιο.'}</div>`;
+  const wl = workLeads(), nNew = wl.filter((l) => l.status === 'neo').length, nCall = wl.filter((l) => dueLead(l) || noDate(l)).length, nAppt = wl.filter((l) => isTodayAppt(l) && l.status === 'rv').length, nCg = S.cgLeads.filter((l) => l.status === 'neo').length;
+  const g = goal1Now();
+  el.innerHTML = `<h3 id="briefTitle" class="bh">Καλημέρα, ${PEOPLE[whoAmI][1]}</h3>
+    <p class="bsub">${new Date().toLocaleDateString('el-GR', { weekday: 'long', day: 'numeric', month: 'long' })}</p>
+    <a class="bdoc${row.docReadAt ? ' done' : ''}" id="briefDoc" href="${MORNING_DOC}" target="_blank" rel="noopener"><b>📄 Το document της ημέρας</b><span>${row.docReadAt ? '✓ Το άνοιξες στις ' + hm(row.docReadAt) : 'Διάβασέ το πριν ξεκινήσεις — πάτα για άνοιγμα'}</span></a>
+    <h4 class="bsec">Meetings σήμερα${evs && evs.length ? ` · ${evs.length}` : ''}</h4>${meet}
+    <h4 class="bsec">Η μέρα με μια ματιά</h4>
+    <div class="btiles">
+      <button type="button" data-bgo="leads"><b class="${nNew ? 'hot' : ''}">${nNew}</b><span>νέα leads</span></button>
+      <button type="button" data-bgo="leads"><b>${nCall}</b><span>τηλεφωνήματα</span></button>
+      <button type="button" data-bgo="leads"><b>${nAppt}</b><span>ραντεβού κλινικών</span></button>
+      <button type="button" data-bgo="clinicgrowth"><b class="${nCg ? 'hot' : ''}">${nCg}</b><span>νέα astra leads</span></button>
+    </div>
+    <button type="button" class="bgoal" data-bgo="goals"><span><b>${GOAL1.title}</b> · ${GOAL1.label}</span><span class="mono">${eur(g.got)} · ${g.pct.toFixed(1)}%</span>${goalBarHTML(g)}</button>`;
+}
+async function markDocRead() {
+  if (!whoAmI) return;
+  const t = todayISO(), row = dlogRow(t, whoAmI);
+  if (row && row.docReadAt) return; // η πρώτη φορά της ημέρας μετράει
+  try { await dlogSet(t, whoAmI, { docReadAt: new Date().toISOString() }); } catch (err) { toast('Δεν καταγράφηκε: ' + err.message); }
+  if (!$('briefModal').hidden) renderBrief();
+  if (activeTab === 'goals') renderGoals();
+}
+$('briefClose').onclick = () => { $('briefModal').hidden = true; };
+$('briefModal').addEventListener('click', (e) => {
+  if (e.target === $('briefModal') && whoAmI) { $('briefModal').hidden = true; return; }
+  const w = e.target.closest('[data-who]');
+  if (w) { setWho(w.dataset.who); $('briefModal').hidden = true; maybeBrief(); if (activeTab === 'goals') renderGoals(); return; }
+  if (e.target.closest('#briefDoc')) { markDocRead(); return; } // το link ανοίγει κανονικά σε νέα καρτέλα
+  const go = e.target.closest('[data-bgo]');
+  if (go) { $('briefModal').hidden = true; showTab(go.dataset.bgo); }
+});
+/* --- καρτέλα GOALS --- */
+let goalDay = '';
+function renderGoals() {
+  const el = $('goalsBody'), t = todayISO();
+  if (!goalDay || goalDay > t) goalDay = t;
+  const g = goal1Now();
+  const goal = `<div class="card goalcard"><div class="gtop"><div><div class="glb">${GOAL1.title}</div><div class="gname">${GOAL1.label}</div></div><div class="gnum"><b>${eur(g.got)}</b><span>από ${eur(GOAL1.target)} · ${g.pct.toFixed(1)}%</span></div></div>
+    ${goalBarHTML(g)}
+    <div class="gmeta">Μένουν <b>${eur(g.left)}</b>${g.daysLeft ? ` σε <b>${g.daysLeft}</b> ${g.daysLeft === 1 ? 'μέρα' : 'μέρες'} · χρειάζονται <b>${eur(g.left / g.daysLeft)}</b> τη μέρα` : ''}</div>
+    <div class="gmeta soft">Μετράει: κέρδος από κλινικές ${eur(g.cl)} (όπως στα Οικονομικά) + έσοδα astra leads ${eur(g.cg)}.</div></div>`;
+  if (!whoAmI) {
+    el.innerHTML = goal + `<div class="card gcheck"><h3>Ποιος είσαι;</h3><div class="bwho">${Object.entries(PEOPLE).map(([k, v]) => `<button type="button" class="lcbtn call" data-who="${k}">${v[0]}</button>`).join('')}</div></div>`;
+    return;
+  }
+  const row = dlogRow(goalDay, whoAmI) || {};
+  const dl = (d) => new Date(d + 'T12:00:00').toLocaleDateString('el-GR', { weekday: 'short', day: 'numeric', month: 'short' });
+  const sleepOpts = ['<option value="">—</option>'].concat(Array.from({ length: 17 }, (_, i) => 3 + i * 0.5).map((h) => `<option value="${h}"${+row.sleepHours === h ? ' selected' : ''}>${String(h).replace('.', ',')} ώρες</option>`)).join('');
+  const check = `<div class="card gcheck">
+    <div class="ghead"><h3>Check-in · ${PEOPLE[whoAmI][0]}</h3><button type="button" class="btn small" data-gact="switch">αλλαγή ατόμου</button><input type="date" id="goalDay" value="${goalDay}" max="${t}" aria-label="Ημέρα"></div>
+    <div class="grow"><div><b>📄 Document της ημέρας</b><span>${row.docReadAt ? '✓ Ανοίχτηκε στις ' + hm(row.docReadAt) : (goalDay === t ? 'Δεν το άνοιξες ακόμη σήμερα' : 'Δεν ανοίχτηκε')}</span></div>${goalDay === t ? `<a class="lcbtn${row.docReadAt ? '' : ' call'}" id="goalDoc" href="${MORNING_DOC}" target="_blank" rel="noopener">Άνοιγμα</a>` : ''}</div>
+    <div class="grow"><div><b>🏋 Gym</b><span>${row.gym === true ? 'Έγινε' : row.gym === false ? 'Δεν έγινε' : 'Δεν έχει γραφτεί'}</span></div><span class="gbtns"><button type="button" class="lcbtn${row.gym === true ? ' ok' : ''}" data-gact="gym1">Ναι</button><button type="button" class="lcbtn${row.gym === false ? ' danger' : ''}" data-gact="gym0">Όχι</button></span></div>
+    <div class="grow"><div><b>😴 Ύπνος</b><span>${row.sleepHours ? 'Κοιμήθηκες ' + String(+row.sleepHours).replace('.', ',') + ' ώρες' : 'Πόσες ώρες κοιμήθηκες;'}</span></div><select id="goalSleep" aria-label="Ώρες ύπνου">${sleepOpts}</select></div></div>`;
+  const days = Array.from({ length: 14 }, (_, i) => addDays(-i));
+  const cell = (d, w) => { const r = dlogRow(d, w) || {}; return `<td class="gc">${r.docReadAt ? `<span class="gy" title="${hm(r.docReadAt)}">✓</span>` : '<span class="gn">·</span>'}</td><td class="gc">${r.gym === true ? '<span class="gy">✓</span>' : r.gym === false ? '<span class="gx">✕</span>' : '<span class="gn">·</span>'}</td><td class="gc mono">${r.sleepHours ? String(+r.sleepHours).replace('.', ',') : '<span class="gn">·</span>'}</td>`; };
+  const who = Object.keys(PEOPLE);
+  const sum = (w) => { const rs = (S.dlog || []).filter((r) => r.who === w && String(r.day).slice(0, 7) === t.slice(0, 7)); const sl = rs.filter((r) => +r.sleepHours); return `<td class="gc"><b>${rs.filter((r) => r.docReadAt).length}</b></td><td class="gc"><b>${rs.filter((r) => r.gym === true).length}</b></td><td class="gc mono"><b>${sl.length ? (sl.reduce((s, r) => s + +r.sleepHours, 0) / sl.length).toFixed(1).replace('.', ',') : '—'}</b></td>`; };
+  const hist = `<h3 class="sectionhead">Ιστορικό 14 ημερών</h3><div class="card tablewrap"><table class="gtable"><thead><tr><th rowspan="2">Ημέρα</th>${who.map((w) => `<th colspan="3" class="gc">${PEOPLE[w][0]}</th>`).join('')}</tr><tr>${who.map(() => '<th class="gc" title="Document">📄</th><th class="gc" title="Gym">🏋</th><th class="gc" title="Ώρες ύπνου">😴</th>').join('')}</tr></thead><tbody>
+    ${days.map((d) => `<tr${d === t ? ' class="gtoday"' : ''}><td style="white-space:nowrap">${dl(d)}${d === t ? ' · σήμερα' : ''}</td>${who.map((w) => cell(d, w)).join('')}</tr>`).join('')}
+    <tr class="gsum"><td><b>${mLabel(t.slice(0, 7))}</b> · σύνολο / μ.ό. ύπνου</td>${who.map(sum).join('')}</tr></tbody></table></div>`;
+  el.innerHTML = goal + check + hist;
+}
+$('goalsBody').addEventListener('click', async (e) => {
+  const w = e.target.closest('[data-who]'); if (w) { setWho(w.dataset.who); renderGoals(); return; }
+  if (e.target.closest('#goalDoc')) { markDocRead(); return; }
+  const a = e.target.closest('[data-gact]'); if (!a) return;
+  if (a.dataset.gact === 'switch') { setWho(''); renderGoals(); return; }
+  const cur = (dlogRow(goalDay, whoAmI) || {}).gym, v = a.dataset.gact === 'gym1';
+  try { await dlogSet(goalDay, whoAmI, { gym: cur === v ? null : v }); } catch (err) { toast('Δεν αποθηκεύτηκε: ' + err.message); }
+  renderGoals();
+});
+$('goalsBody').addEventListener('change', async (e) => {
+  if (e.target.id === 'goalDay') { goalDay = e.target.value || todayISO(); renderGoals(); return; }
+  if (e.target.id === 'goalSleep') {
+    try { await dlogSet(goalDay, whoAmI, { sleepHours: e.target.value ? +e.target.value : null }); toast('Ο ύπνος γράφτηκε.'); } catch (err) { toast('Δεν αποθηκεύτηκε: ' + err.message); }
+    renderGoals();
+  }
+});
 function renderAll() {
   updateTodayBadge(); updateCGBadge();
   if (activeTab === 'clinic') { renderClinicView(); return; }
@@ -5106,6 +5237,7 @@ function renderAll() {
   if (activeTab === 'campaigns') { renderCamps(); renderCreatives(); }
   if (activeTab === 'finance') renderFin();
   if (activeTab === 'clinicgrowth') renderCG();
+  if (activeTab === 'goals') renderGoals();
   if (activeTab === 'reports') { renderReport(); renderStatsArchive(); }
   if (activeTab === 'settings') renderSettings();
 }

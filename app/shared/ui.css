@@ -1052,3 +1052,64 @@ html[data-glass] details.tmore > summary { background: var(--lg-fill); -webkit-b
   #cgLeadTable td:nth-child(2) .cgsite a { display: inline-flex; align-items: center; min-height: 32px; }
   #cgLeadTable .cgclient { max-width: none; background: rgba(42, 33, 24, .05); border-radius: 12px; padding: 9px 11px; margin-bottom: 8px; font-size: 12.5px; }
 }
+
+/* ============ Πρωινό παράθυρο + GOALS (5/12/2026) ============ */
+.goalbar { height: 10px; border-radius: 99px; background: rgba(42, 33, 24, .09); overflow: hidden; margin-top: 10px; }
+.goalbar i { display: block; height: 100%; min-width: 6px; border-radius: 99px; background: linear-gradient(90deg, var(--bronze), var(--good)); transition: width .5s var(--ease); }
+.modal.brief { position: relative; width: min(520px, 100%); padding-top: 58px; }
+.brief .bx { position: absolute; top: 14px; left: 14px; width: 36px; height: 36px; border-radius: 50%; border: 0; background: rgba(42, 33, 24, .08); color: var(--ink); font-size: 15px; display: grid; place-items: center; cursor: pointer; transition: transform .12s var(--ease), background .12s var(--ease); }
+.brief .bx:active { transform: scale(.9); background: rgba(42, 33, 24, .16); }
+.brief .bh { font-size: 24px; letter-spacing: -.02em; }
+.brief .bsub { color: var(--soft); font-size: 13.5px; margin: 2px 0 16px; }
+.brief .bsub:first-letter { text-transform: uppercase; }
+.bwho { display: flex; gap: 10px; flex-wrap: wrap; }
+.bwho .lcbtn { min-height: 48px; padding: 0 22px; font-size: 15px; flex: 1; }
+.bdoc { display: flex; flex-direction: column; gap: 2px; padding: 14px 16px; border-radius: 14px; text-decoration: none; background: var(--ink); color: #FDFBF7; transition: transform .12s var(--ease); }
+.bdoc b { font-size: 15.5px; }
+.bdoc span { font-size: 12.5px; opacity: .8; }
+.bdoc.done { background: var(--good-bg); color: var(--good); }
+.bdoc:active { transform: scale(.98); }
+.brief .bsec { font-size: 11px; letter-spacing: .07em; text-transform: uppercase; color: var(--soft); margin: 18px 0 6px; }
+.brow { display: flex; gap: 12px; align-items: baseline; padding: 8px 0; border-bottom: 1px solid var(--hair2); font-size: 14.5px; }
+.brow:last-of-type { border-bottom: 0; }
+.brow .mono { flex: none; min-width: 92px; font-size: 12.5px; color: var(--bronze-deep); }
+.bnone { color: var(--soft); font-size: 13.5px; padding: 4px 0; }
+.btiles { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; }
+.btiles button { border: 1px solid var(--hair2); background: rgba(255, 255, 255, .55); border-radius: 14px; padding: 10px 4px 8px; display: flex; flex-direction: column; align-items: center; gap: 2px; color: var(--ink); font: inherit; cursor: pointer; transition: transform .12s var(--ease); }
+.btiles button:active { transform: scale(.95); }
+.btiles b { font-family: var(--mono); font-size: 22px; line-height: 1.1; }
+.btiles b.hot { color: var(--crit); }
+.btiles span { font-size: 11px; color: var(--soft); text-align: center; line-height: 1.2; }
+.bgoal { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 4px 12px; width: 100%; margin-top: 14px; padding: 12px 14px; border: 1px solid var(--hair2); border-radius: 14px; background: rgba(255, 255, 255, .55); color: var(--ink); font: inherit; font-size: 13.5px; text-align: left; cursor: pointer; }
+.bgoal .goalbar { width: 100%; margin-top: 6px; }
+.goalcard { padding: 20px; margin-bottom: 14px; }
+.goalcard .gtop { display: flex; justify-content: space-between; align-items: flex-end; gap: 14px; flex-wrap: wrap; }
+.goalcard .glb { font-size: 11px; letter-spacing: .1em; font-weight: 700; color: var(--bronze-deep); }
+.goalcard .gname { font-size: 22px; font-weight: 700; letter-spacing: -.02em; }
+.goalcard .gnum { text-align: right; }
+.goalcard .gnum b { display: block; font-family: var(--mono); font-size: 30px; line-height: 1.1; color: var(--good); }
+.goalcard .gnum span { font-size: 12.5px; color: var(--soft); }
+.goalcard .goalbar { height: 14px; margin: 14px 0 10px; }
+.goalcard .gmeta { font-size: 13.5px; }
+.goalcard .gmeta.soft { color: var(--soft); font-size: 12px; margin-top: 4px; }
+.gcheck { padding: 16px 18px; margin-bottom: 6px; }
+.gcheck .ghead { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin-bottom: 6px; }
+.gcheck .ghead h3 { font-size: 16.5px; margin-right: auto; }
+.gcheck .ghead input, .gcheck select { border: 1px solid var(--hair); background: rgba(255, 255, 255, .6); color: var(--ink); border-radius: 10px; padding: 7px 10px; min-height: 40px; font-size: 14px; }
+.grow { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 12px 0; border-top: 1px solid var(--hair2); }
+.grow > div b { display: block; font-size: 15px; }
+.grow > div span { font-size: 12.5px; color: var(--soft); }
+.grow .gbtns { display: flex; gap: 6px; }
+.gtable .gc { text-align: center; }
+.gtable .gy { color: var(--good); font-weight: 700; }
+.gtable .gx { color: var(--crit); }
+.gtable .gn { color: var(--soft); opacity: .5; }
+.gtable tr.gtoday td { background: var(--chip-epik-bg); }
+.gtable tr.gsum td { border-top: 2px solid var(--hair); }
+@media (max-width: 900px) {
+  .modal.brief { padding-top: 56px; }
+  .goalcard .gnum { text-align: left; }
+  .gtable th, .gtable td { padding: 9px 5px; }
+  .gtable td:first-child, .gtable th:first-child { padding-left: 12px; }
+}
+.gtable .gc { min-width: 30px; }
