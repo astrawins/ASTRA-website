@@ -5245,7 +5245,10 @@ function goalBarHTML(g) { return `<div class="goalbar"><i style="width:${g.pct.t
 /* --- πρωινό παράθυρο --- */
 function maybeBrief() {
   if (isCaller()) return;
-  if (!whoAmI) { renderBrief(); $('briefModal').hidden = false; return; }
+  if (!whoAmI) { // άγνωστη συσκευή: αν το έχουν ήδη δει και οι δύο σήμερα, δεν ανοίγει τίποτα (ούτε η ερώτηση «ποιος είσαι»)
+    if (Object.keys(PEOPLE).every((w) => (dlogRow(todayISO(), w) || {}).briefSeenAt)) return;
+    renderBrief(); $('briefModal').hidden = false; return;
+  }
   const row = dlogRow(todayISO(), whoAmI);
   if (row && row.briefSeenAt) return; // μία φορά την ημέρα ανά άτομο (και σε άλλη συσκευή)
   renderBrief(); $('briefModal').hidden = false;
