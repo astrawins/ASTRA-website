@@ -5245,14 +5245,14 @@ function goalBarHTML(g) { return `<div class="goalbar"><i style="width:${g.pct.t
 /* --- πρωινό παράθυρο --- */
 function maybeBrief() {
   if (isCaller()) return;
-  if (!whoAmI) { // άγνωστη συσκευή: αν το έχουν ήδη δει και οι δύο σήμερα, δεν ανοίγει τίποτα (ούτε η ερώτηση «ποιος είσαι»)
-    if (Object.keys(PEOPLE).every((w) => (dlogRow(todayISO(), w) || {}).briefSeenAt)) return;
+  if (!whoAmI) { // άγνωστη συσκευή: αν έχουν ήδη ανοίξει το document και οι δύο σήμερα, δεν ανοίγει τίποτα (ούτε η ερώτηση «ποιος είσαι»)
+    if (Object.keys(PEOPLE).every((w) => (dlogRow(todayISO(), w) || {}).docReadAt)) return;
     renderBrief(); $('briefModal').hidden = false; return;
   }
   const row = dlogRow(todayISO(), whoAmI);
-  if (row && row.briefSeenAt) return; // μία φορά την ημέρα ανά άτομο (και σε άλλη συσκευή)
+  if (row && row.docReadAt) return; // ξαναβγαίνει σε κάθε άνοιγμα μέχρι να πατηθεί το document της ημέρας (οδηγία 5/12/2026)
   renderBrief(); $('briefModal').hidden = false;
-  dlogSet(todayISO(), whoAmI, { briefSeenAt: new Date().toISOString() }).catch(() => { /* δευτερεύον */ });
+  if (!(row && row.briefSeenAt)) dlogSet(todayISO(), whoAmI, { briefSeenAt: new Date().toISOString() }).catch(() => { /* δευτερεύον */ });
 }
 function renderBrief() {
   const el = $('briefBody');
