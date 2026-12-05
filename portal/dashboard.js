@@ -5123,16 +5123,16 @@ function goal1Now() {
   const t = todayISO(), inMonth = t.slice(0, 7) === GOAL1.month, daysLeft = inMonth ? last - +t.slice(8, 10) + 1 : (t.slice(0, 7) < GOAL1.month ? last : 0);
   return { cl, cg, got, pct: Math.max(0, Math.min(100, (100 * got) / GOAL1.target)), left: Math.max(0, GOAL1.target - got), daysLeft };
 }
-/* Goal 2: 50.000 € τζίρος μέσα σε έναν μήνα — κλειδωμένο μέχρι να βγει το Goal 1. Μετά μετράει τον τρέχοντα μήνα. */
-const GOAL2 = { title: 'GOAL 2', label: '50.000 € τον μήνα', target: 50000 };
+/* Goal 2: 50.000 € τζίρος τον Ιανουάριο 2027 — κλειδωμένο μέχρι να βγει το Goal 1. */
+const GOAL2 = { title: 'GOAL 2', label: '50.000 € · Ιανουάριος 2027', month: '2027-01', target: 50000 };
 function goal2HTML(g1) {
   if (g1.got < GOAL1.target) return `<div class="card goalcard locked"><div class="gtop"><div><div class="glb">🔒 ${GOAL2.title} · κλειδωμένο</div><div class="gname">${GOAL2.label}</div></div></div>
     <div class="goalbar"><i style="width:0;min-width:0"></i></div>
     <div class="gmeta">Ξεκλειδώνει όταν βγουν τα ${eur(GOAL1.target)} του Goal 1 — μένουν <b>${eur(g1.left)}</b>.</div></div>`;
-  const mk = nowMonth(), got = +((clinicEarnings(mk).fees || 0) + (cgStats((m) => m === mk).income || 0)).toFixed(2);
+  const mk = GOAL2.month, got = +((clinicEarnings(mk).fees || 0) + (cgStats((m) => m === mk).income || 0)).toFixed(2);
   const g = { got, pct: Math.max(0, Math.min(100, (100 * got) / GOAL2.target)), left: Math.max(0, GOAL2.target - got) };
   return `<div class="card goalcard"><div class="gtop"><div><div class="glb">🔓 ${GOAL2.title}</div><div class="gname">${GOAL2.label}</div></div><div class="gnum"><b>${eur(g.got)}</b><span>${mLabel(mk)} · από ${eur(GOAL2.target)} · ${g.pct.toFixed(1)}%</span></div></div>
-    ${goalBarHTML(g)}<div class="gmeta">${g.left ? `Μένουν <b>${eur(g.left)}</b> αυτόν τον μήνα.` : '<b>Βγήκε! 🎉</b>'}</div></div>`;
+    ${goalBarHTML(g)}<div class="gmeta">${g.left ? `Μένουν <b>${eur(g.left)}</b>.` : '<b>Βγήκε! 🎉</b>'}</div></div>`;
 }
 function goalBarHTML(g) { return `<div class="goalbar"><i style="width:${g.pct.toFixed(1)}%"></i></div>`; }
 /* --- πρωινό παράθυρο --- */
