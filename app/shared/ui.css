@@ -1127,3 +1127,11 @@ html[data-glass] details.tmore > summary { background: var(--lg-fill); -webkit-b
 .dealchip.paid { background: var(--good-bg); border-color: transparent; color: var(--good); }
 .dealchip.late { border-color: var(--crit); color: var(--crit); }
 @media (max-width: 900px) { .dealchip { min-height: 36px; } }
+
+/* astra leads: όσοι έκλεισαν κλήση στο Calendly έχουν μωβ περίγραμμα */
+#cgLeadTable tr.cgbooked { outline: 2px solid var(--chip-rv); outline-offset: -2px; border-radius: 10px; }
+#cgLeadTable tr.cgbooked td { background: var(--chip-rv-bg); }
+@media (max-width: 900px) {
+  #cgLeadTable tr.cgbooked { outline: 0; border: 2px solid var(--chip-rv); }
+  #cgLeadTable tr.cgbooked td { background: none; }
+}
