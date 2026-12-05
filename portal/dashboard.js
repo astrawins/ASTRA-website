@@ -2491,10 +2491,10 @@ function smsDue(l) {
     if (ap && ap.getTime() > now) {
       /* ένα μήνυμα ανά ραντεβού: η πιο κοντινή υπενθύμιση που έφτασε η ώρα της (όχι και οι παλιότερες που πέρασαν)·
          αλλιώς το μήνυμα ραντεβού, αν δεν έχει σταλεί ακόμη τίποτα γι' αυτό το ραντεβού */
-      /* υπενθυμίσεις (3 μέρες / 1 μέρα / 1 ώρα πριν): για ΟΛΑ τα ραντεβού, αρκεί η ώρα αποστολής τους να πέφτει μετά το SMS_FROM */
-      const rd = remindersDue(l).filter((r) => fresh || reminderDue(l, r).getTime() >= SMS_FROM), sentAny = S.calls.some((x) => x.leadId === l.id && x.kind === 'msg' && [4, 6, 7, 8].includes(+x.attempt));
+      /* υπενθυμίσεις (3 μέρες / 1 μέρα / 1 ώρα πριν): και αρχικό μήνυμα ραντεβού: για ΟΛΑ τα επερχόμενα ραντεβού (οδηγία 5/12/2026)· το SMS_FROM ισχύει μόνο για τα follow-up */
+      const rd = remindersDue(l), sentAny = S.calls.some((x) => x.leadId === l.id && x.kind === 'msg' && [4, 6, 7, 8].includes(+x.attempt));
       if (rd.length) { const r = rd[rd.length - 1]; if (!(r.days && l.nextAction === todayISO())) out.push({ w: r.w, label: 'Υπενθύμιση · ' + r.short, appt: true }); } // τη μέρα του ραντεβού δεν στέλνουμε πια το «αύριο…»· περιμένει η «1 ώρα πριν»
-      else if (fresh && !sentAny) out.push({ w: 4, label: 'Μήνυμα ραντεβού', appt: true });
+      else if (!sentAny) out.push({ w: 4, label: 'Μήνυμα ραντεβού', appt: true });
     }
   } else if (l.status === 'neo' || l.status === 'noans') {
     const cur = Math.min(FOLLOW_MAX, +l.followStep || 0);
