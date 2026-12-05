@@ -5117,7 +5117,8 @@ async function dlogSet(day, who, patch) {
 }
 const hm = (iso) => new Date(iso).toLocaleTimeString('el-GR', { hour: '2-digit', minute: '2-digit', hour12: false });
 function goal1Now() {
-  const cl = clinicEarnings(GOAL1.month).total || 0, cg = cgStats((m) => m === GOAL1.month).income || 0;
+  const cl = clinicEarnings(GOAL1.month).fees || 0, // τζίρος: οι αμοιβές μας, χωρίς να αφαιρείται η διαφήμιση που πληρώνουμε
+     cg = cgStats((m) => m === GOAL1.month).income || 0;
   const got = +(cl + cg).toFixed(2), last = new Date(+GOAL1.month.slice(0, 4), +GOAL1.month.slice(5, 7), 0).getDate();
   const t = todayISO(), inMonth = t.slice(0, 7) === GOAL1.month, daysLeft = inMonth ? last - +t.slice(8, 10) + 1 : (t.slice(0, 7) < GOAL1.month ? last : 0);
   return { cl, cg, got, pct: Math.max(0, Math.min(100, (100 * got) / GOAL1.target)), left: Math.max(0, GOAL1.target - got), daysLeft };
@@ -5186,7 +5187,7 @@ function renderGoals() {
   const goal = `<div class="card goalcard"><div class="gtop"><div><div class="glb">${GOAL1.title}</div><div class="gname">${GOAL1.label}</div></div><div class="gnum"><b>${eur(g.got)}</b><span>από ${eur(GOAL1.target)} · ${g.pct.toFixed(1)}%</span></div></div>
     ${goalBarHTML(g)}
     <div class="gmeta">Μένουν <b>${eur(g.left)}</b>${g.daysLeft ? ` σε <b>${g.daysLeft}</b> ${g.daysLeft === 1 ? 'μέρα' : 'μέρες'} · χρειάζονται <b>${eur(g.left / g.daysLeft)}</b> τη μέρα` : ''}</div>
-    <div class="gmeta soft">Μετράει: κέρδος από κλινικές ${eur(g.cl)} (όπως στα Οικονομικά) + έσοδα astra leads ${eur(g.cg)}.</div></div>`;
+    <div class="gmeta soft">Μετράει τζίρος: αμοιβές από κλινικές ${eur(g.cl)} + έσοδα astra leads ${eur(g.cg)}. Δεν αφαιρούνται έξοδα.</div></div>`;
   if (!whoAmI) {
     el.innerHTML = goal + `<div class="card gcheck"><h3>Ποιος είσαι;</h3><div class="bwho">${Object.entries(PEOPLE).map(([k, v]) => `<button type="button" class="lcbtn call" data-who="${k}">${v[0]}</button>`).join('')}</div></div>`;
     return;
