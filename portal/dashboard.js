@@ -741,6 +741,7 @@ function apptText(l, w = 4) {
   return fillName(fillClinic(fillSender(tpl, c), c), l)
     .replaceAll('{πότε}', r ? r.pote(l) : '').replaceAll('{την ημέρα}', apptDayText(l, 'την ')).replaceAll('{ημέρα}', apptDayText(l)).replaceAll('{ώρα}', hhmm(l.apptTime) || '—')
     .replaceAll('{διεύθυνση}', addr || (c && c.name) || '').replaceAll('{χάρτης}', map).replaceAll('{τηλέφωνα}', phones)
+    .replace(/στις (0?1|13)([:.]\d\d)/g, 'στη $1$2') // «στη μία»: 13:00 / 01:00 → «στη», όλες οι άλλες ώρες «στις»
     .replace(/\n{2,}/g, '\n').trim();
 }
 /* Μία γραμμή κουμπιών SMS/Viber/Αντιγραφή για μήνυμα w */
