@@ -960,3 +960,84 @@ html[data-glass] details.tmore > summary { background: var(--lg-fill); -webkit-b
   #calAgenda .agrow:active { background: rgba(42, 33, 24, .07); }
   #calAgenda .agrow .mono { font-size: 12.5px; min-width: 92px; }
 }
+
+/* ============ ΚΙΝΗΤΟ: όλες οι καρτέλες (5/12/2026) ============ */
+@media (max-width: 900px) {
+  /* κεφαλίδα σελίδας: τίτλος + κουμπιά, χωρίς το επεξηγηματικό κείμενο */
+  main .pagehead { gap: 10px; margin-bottom: 14px; align-items: center; }
+  main .pagehead .sub { display: none; }
+  main .pagehead .btn { min-height: 40px; }
+  main .pagehead > div:last-child:not(:first-child) { max-width: 100%; overflow-x: auto; scrollbar-width: none; }
+  main .pagehead > div:last-child:not(:first-child)::-webkit-scrollbar { display: none; }
+  main .pagehead > div:last-child:not(:first-child) > .btn { flex: none; white-space: nowrap; }
+
+  /* μεγέθη για δάχτυλο */
+  main .filters select, main .filters input { min-height: 40px; }
+  main .btn.small { min-height: 34px; display: inline-flex; align-items: center; justify-content: center; }
+  main .segbar { margin-bottom: 12px; }
+  main .segbar .seg { padding: 9px 12px; }
+
+  /* σειρές chips: μία γραμμή που κυλάει στο πλάι, αντί για 5–6 γραμμές */
+  main .pill-row { flex-wrap: nowrap; overflow-x: auto; overscroll-behavior-x: contain; scrollbar-width: none; padding-bottom: 2px; }
+  main .pill-row::-webkit-scrollbar { display: none; }
+  main .pill-row > * { flex: none; }
+  main .pill-row button.chip { min-height: 34px; padding: 0 13px; font-size: 13px; border-radius: 999px; }
+
+  /* πίνακες: πιο σφιχτοί· όταν δεν χωράνε κυλούν μέσα στο πλαίσιό τους */
+  main table { font-size: 13px; }
+  main th { padding: 9px 10px 8px; }
+  main td { padding: 10px; }
+  main .tiles { gap: 10px; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  main .tile { padding: 13px 14px 12px; min-width: 0; border-radius: 16px; }
+  main .tile .v { font-size: 23px; overflow-wrap: anywhere; }
+  main .card { border-radius: 16px; }
+
+  /* Κλινικές: κάρτα με καθαρά κουμπιά */
+  .cliniccard { padding: 16px; border-radius: 18px !important; }
+  .cliniccard h3 { font-size: 18px; }
+  .cliniccard .stats { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .cliniccard .foot { gap: 6px; }
+  .cliniccard .foot .btn { min-height: 40px; padding-inline: 14px; border-radius: 12px; }
+  .cliniccard .foot .btn.primary { flex: 1 0 auto; }
+  .cliniccard .foot [data-act=csv], .cliniccard .foot [data-act=del] { display: none; }
+  .cliniccard:active:not(:has(.btn:active)) { transform: scale(.99); }
+
+  /* Οικονομικά: ο πίνακας κλινικών χωράει ολόκληρος */
+  #finSimpleTable table { table-layout: auto; }
+  #finSimpleTable td:first-child { overflow-wrap: anywhere; }
+  #finSimpleTable td .chip { white-space: normal; display: inline-block; font-size: 11px; margin-top: 3px; }
+  #finSimpleTable td.num, #finSimpleTable th.num { white-space: nowrap; padding-left: 4px; }
+  #finSimpleTotal .tile .v { font-size: 34px; }
+  #finSimpleTotal { grid-template-columns: 1fr; }
+
+  /* Αναφορές */
+  .report { padding: 18px 16px; border-radius: 16px; }
+  .report .rhead .rt b { font-size: 15px; }
+  .report .tiles { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+
+  /* astra leads: κάθε lead μια κάρτα (ίδια πεδία με τον πίνακα) */
+  #cgLeadTable { background: none !important; box-shadow: none !important; border: 0 !important; overflow: visible; -webkit-backdrop-filter: none !important; backdrop-filter: none !important; }
+  #cgLeadTable table, #cgLeadTable tbody { display: block; }
+  #cgLeadTable thead { display: none; }
+  #cgLeadTable tr {
+    position: relative; display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-bottom: 10px; padding: 14px;
+    background: rgba(253, 251, 247, .9); border: 1px solid rgba(255, 255, 255, .85); border-radius: 18px;
+    box-shadow: 0 1px 2px rgba(107, 69, 38, .06), 0 10px 26px -16px rgba(107, 69, 38, .4);
+  }
+  #cgLeadTable td { display: block; padding: 0; border: 0; min-width: 0; }
+  #cgLeadTable td:nth-child(2) { order: 1; width: 100%; padding-right: 44px; font-size: 16.5px; overflow-wrap: anywhere; }
+  #cgLeadTable td:nth-child(2) .tmeta { font-size: 12.5px; }
+  #cgLeadTable td:nth-child(1) { order: 2; width: 100%; font-size: 12px; color: var(--soft); margin-top: -6px; }
+  #cgLeadTable td:nth-child(3) { order: 3; width: 100%; white-space: normal !important; }
+  #cgLeadTable td:nth-child(3) .tellink { display: inline-flex; align-items: center; min-height: 40px; padding: 0 14px; border-radius: 12px; background: var(--ink); color: #FDFBF7; font-family: var(--sans); font-size: 14px; }
+  #cgLeadTable td:nth-child(3) .tmeta { overflow-wrap: anywhere; margin-top: 4px; }
+  #cgLeadTable td:nth-child(4) { order: 4; white-space: normal !important; }
+  #cgLeadTable td:nth-child(5) { order: 5; flex: 1 1 140px; }
+  #cgLeadTable td:nth-child(6) { order: 6; flex: 0 0 96px; }
+  #cgLeadTable td:nth-child(7) { order: 7; flex: 1 1 100%; }
+  #cgLeadTable td:nth-child(8) { position: absolute; top: 10px; right: 10px; }
+  #cgLeadTable td select, #cgLeadTable td input { width: 100%; min-height: 40px; border-radius: 12px; padding: 0 10px; text-align: left; }
+  #cgLeadTable td input.note::placeholder { color: var(--soft); }
+  #cgLeadTable td .btn.small { min-height: 40px; border-radius: 12px; }
+  #cgLeadTable td:nth-child(8) .btn { min-height: 32px; width: 32px; padding: 0; border-radius: 50%; }
+}
