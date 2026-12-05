@@ -131,6 +131,15 @@
         <h3 id="clinicFormTitle">Νέα κλινική</h3>
         <div class="fgrid">
           <div class="f"><label for="cf_name">Όνομα κλινικής *</label><input id="cf_name" placeholder="π.χ. Ιατρείο Μυρίλλας"></div>
+          <div class="f dealbox" style="grid-column:1/-1">
+            <b>Συμφωνία (πακέτο τριμήνου)</b>
+            <div class="fgrid">
+              <div class="f"><label for="cf_dealAmount">Αξία συμφωνίας (€, καθαρό)</label><input id="cf_dealAmount" inputmode="decimal" placeholder="3000 — κενό αν δεν είναι πακέτο"></div>
+              <div class="f"><label for="cf_dealDate">Ημέρα που έκλεισε</label><input id="cf_dealDate" type="date"></div>
+              <div class="f"><label for="cf_dealPlan">Πώς πληρώνει; *</label><select id="cf_dealPlan"><option value="">— διάλεξε —</option><option value="upfront">Πλήρωσε όλο το ποσό μπροστά</option><option value="monthly">3 δόσεις — μία κάθε μήνα</option></select></div>
+            </div>
+            <span class="fhint">Ολόκληρη η αξία μετράει στο Goal τη μέρα που έκλεισε. Οι εισπράξεις παρακολουθούνται στα Οικονομικά → Συμφωνίες.</span>
+          </div>
           <div class="f"><label for="cf_doctor">Ιατρός / Υπεύθυνος</label><input id="cf_doctor"></div>
           <div class="f"><label for="cf_spec">Ειδικότητα</label><input id="cf_spec" placeholder="π.χ. Γυναικολόγος"></div>
           <div class="f"><label for="cf_status">Κατάσταση</label><select id="cf_status"><option value="prospect">Υποψήφιος</option><option value="active" selected>Ενεργός</option><option value="paused">Σε παύση</option><option value="ended">Ολοκληρώθηκε</option></select></div>
@@ -287,6 +296,7 @@
       <div class="tiles section" id="finSimpleTotal"></div>
       <div class="section" id="finTodayBox" hidden></div>
       <div class="card tablewrap section" id="finSimpleTable"></div>
+      <div id="finDeals"></div>
 
       <h3 class="sectionhead">Ρεκόρ <span class="chip plain">από την αρχή · κέρδος Astra, καθαρά</span></h3>
       <div class="section" id="finRecords"></div>

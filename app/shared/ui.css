@@ -1116,3 +1116,14 @@ html[data-glass] details.tmore > summary { background: var(--lg-fill); -webkit-b
 .goalcard.locked { opacity: .62; filter: grayscale(.7); border: 1px dashed var(--hair) !important; box-shadow: none !important; }
 .goalcard.locked .gname { color: var(--soft); }
 .goalcard.locked .glb { color: var(--soft); }
+
+/* ---------- συμφωνίες (πακέτο τριμήνου) ---------- */
+.dealbox { background: var(--warn-bg); border-radius: 12px; padding: 12px 14px; }
+.dealbox > b { display: block; font-size: 13px; margin-bottom: 8px; }
+.dealbox .fhint { display: block; margin-top: 8px; }
+.dealrow { display: flex; gap: 6px; flex-wrap: wrap; align-items: center; }
+.dealchip { border: 1px solid var(--hair); background: rgba(255, 255, 255, .6); color: var(--ink); border-radius: 999px; padding: 5px 12px; font: inherit; font-size: 12.5px; font-weight: 600; white-space: nowrap; cursor: pointer; transition: transform .12s var(--ease); }
+.dealchip:active { transform: scale(.95); }
+.dealchip.paid { background: var(--good-bg); border-color: transparent; color: var(--good); }
+.dealchip.late { border-color: var(--crit); color: var(--crit); }
+@media (max-width: 900px) { .dealchip { min-height: 36px; } }

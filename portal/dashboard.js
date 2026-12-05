@@ -1800,6 +1800,7 @@ let editClinicId = null;
 $('btnNewClinic').onclick = () => {
   editClinicId = null; $('clinicFormTitle').textContent = 'Νέα κλινική';
   ['cf_name', 'cf_doctor', 'cf_spec', 'cf_phone', 'cf_address', 'cf_mapUrl', 'cf_followSender', 'cf_email', 'cf_portalEmail', 'cf_fee', 'cf_apptFee', 'cf_sharePct', 'cf_dailyBudget', 'cf_monthlyBudget', 'cf_goalLeads', 'cf_goalSales', 'cf_contractStart', 'cf_contractEnd', 'cf_nextTouch', 'cf_tags', 'cf_contacts', 'cf_sheet', 'cf_metaAd', 'cf_metaSince', 'cf_metaFilter', 'cf_spendShare', 'cf_gcalId', 'cf_script', 'cf_templates', 'cf_notes'].forEach((i) => { $(i).value = ''; });
+  $('cf_dealAmount').value = '3000'; $('cf_dealDate').value = todayISO(); $('cf_dealPlan').value = ''; // νέος πελάτης = νέο offer· ρωτάμε πώς πληρώνει
   $('clinicForm').hidden = false; $('cf_name').focus();
 };
 $('btnCancelClinic').onclick = () => { $('clinicForm').hidden = true; };
@@ -1807,7 +1808,16 @@ $('btnSaveClinic').onclick = async () => {
   const name = $('cf_name').value.trim();
   if (!name) { toast('Γράψε όνομα κλινικής.'); return; }
   const sheetUrl = $('cf_sheet').value.trim();
+  const dealAmount = parseNum($('cf_dealAmount').value) || null, dealPlan = dealAmount ? $('cf_dealPlan').value : null;
+  if (dealAmount && !dealPlan) { toast('Πώς πληρώνει; Διάλεξε «όλο μπροστά» ή «3 δόσεις».'); $('cf_dealPlan').focus(); return; }
+  const dealDate = dealAmount ? ($('cf_dealDate').value || todayISO()) : null;
+  const prevC = editClinicId ? clinicById(editClinicId) : null;
+  let dealPaid = prevC && Array.isArray(prevC.dealPaid) ? prevC.dealPaid : [];
+  if (!dealAmount) dealPaid = [];
+  else if (dealPlan === 'upfront' && (!prevC || prevC.dealPlan !== 'upfront') && !dealPaid.length) dealPaid = [{ n: 1, paidAt: dealDate }]; // «πλήρωσε μπροστά» = εισπράχθηκε
+  else if (dealPlan === 'upfront') dealPaid = dealPaid.filter((x) => +x.n === 1);
   const d = {
+    dealAmount, dealDate, dealPlan, dealPaid,
     name, doctor: $('cf_doctor').value.trim(), specialty: $('cf_spec').value.trim(),
     phone: $('cf_phone').value.trim(), email: $('cf_email').value.trim(), portalEmail: $('cf_portalEmail').value.trim(), fee: parseNum($('cf_fee').value),
     billingModel: $('cf_billingModel').value, apptFee: parseNum($('cf_apptFee').value) || null, sharePct: parseNum($('cf_sharePct').value) || 50, feeFixed: $('cf_feeFixed').checked,
@@ -1913,6 +1923,7 @@ function openClinicEdit(id) {
   showTab('clinics');
   editClinicId = id; $('clinicFormTitle').textContent = 'Επεξεργασία κλινικής';
   $('cf_name').value = c.name || ''; $('cf_doctor').value = c.doctor || ''; $('cf_spec').value = c.specialty || '';
+  $('cf_dealAmount').value = c.dealAmount || ''; $('cf_dealDate').value = c.dealDate || ''; $('cf_dealPlan').value = c.dealPlan || '';
   $('cf_phone').value = c.phone || ''; $('cf_email').value = c.email || ''; $('cf_portalEmail').value = c.portalEmail || ''; $('cf_fee').value = c.fee || '';
   $('cf_billingModel').value = c.billingModel || 'appointment'; $('cf_apptFee').value = c.apptFee || ''; $('cf_sharePct').value = c.sharePct ?? 50; $('cf_feeFixed').checked = !!c.feeFixed;
   $('cf_dailyBudget').value = c.dailyBudget || ''; $('cf_monthlyBudget').value = c.monthlyBudget || '';
@@ -3561,6 +3572,50 @@ function dayRecap(day) {
   };
 }
 /* Ρεκόρ (πάντα από την αρχή): καλύτερες μέρες / μήνες / κλινικές σε κέρδος Astra + μερικοί χρήσιμοι μέσοι όροι. */
+/* ---- Συμφωνίες (νέο offer: πακέτο τριμήνου) ----
+   Η αξία της συμφωνίας μετράει ολόκληρη τη μέρα που κλείνει (Goals)· τα χρήματα έρχονται μπροστά ή σε μηνιαίες δόσεις. */
+const hasDeal = (c) => +c.dealAmount > 0 && !!c.dealDate;
+function dealInst(c) { // οι δόσεις μιας συμφωνίας: [{ n, amount, due, paidAt }]
+  const n = c.dealPlan === 'monthly' ? (+c.dealMonths || 3) : 1, amt = +(+c.dealAmount / n).toFixed(2), paid = Array.isArray(c.dealPaid) ? c.dealPaid : [];
+  return Array.from({ length: n }, (_, i) => {
+    const d = new Date(String(c.dealDate).slice(0, 10) + 'T12:00:00'); d.setMonth(d.getMonth() + i);
+    const p = paid.find((x) => +x.n === i + 1);
+    return { n: i + 1, amount: i === n - 1 ? +(+c.dealAmount - amt * (n - 1)).toFixed(2) : amt, due: d.toISOString().slice(0, 10), paidAt: p ? p.paidAt : null };
+  });
+}
+const dealsClosedIn = (mk) => S.clinics.filter((c) => hasDeal(c) && String(c.dealDate).slice(0, 7) === mk);
+const dealsValue = (mk) => +dealsClosedIn(mk).reduce((s, c) => s + +c.dealAmount, 0).toFixed(2);
+function renderDeals() {
+  const el = $('finDeals'); if (!el) return;
+  const cs = S.clinics.filter(hasDeal).sort((a, b) => String(b.dealDate).localeCompare(String(a.dealDate)));
+  if (!cs.length) { el.innerHTML = '<h3 class="sectionhead">Συμφωνίες <span class="chip plain">πακέτο τριμήνου</span></h3><div class="card"><div class="empty" style="padding:18px">Καμία συμφωνία ακόμη. Όταν φτιάχνεις καρτέλα νέου πελάτη (Κλινικές → + Νέα κλινική) γράφεις την αξία και αν πλήρωσε μπροστά ή σε δόσεις — και εμφανίζεται εδώ.</div></div>'; return; }
+  const t = todayISO(), mk = t.slice(0, 7), all = cs.flatMap((c) => dealInst(c).map((i) => ({ ...i, c })));
+  const sum = (xs) => +xs.reduce((s, i) => s + i.amount, 0).toFixed(2);
+  const paid = all.filter((i) => i.paidAt), open = all.filter((i) => !i.paidAt), late = open.filter((i) => i.due < t), thisM = open.filter((i) => i.due.slice(0, 7) === mk);
+  const dm = (d) => new Date(d + 'T12:00:00').toLocaleDateString('el-GR', { day: 'numeric', month: 'short' });
+  el.innerHTML = `<h3 class="sectionhead">Συμφωνίες <span class="chip plain">πακέτο τριμήνου · η αξία μετράει τη μέρα που κλείνει</span></h3>
+    <div class="tiles section">
+      <div class="tile"><div class="lb">Κλείσαμε · ${mLabel(mk)}</div><div class="v pos">${eur(dealsValue(mk))}</div><div class="d">${dealsClosedIn(mk).length} συμφωνίες αυτόν τον μήνα</div></div>
+      <div class="tile"><div class="lb">Έχουν μπει στο ταμείο</div><div class="v">${eur(sum(paid))}</div><div class="d">από ${eur(sum(all))} συνολικά</div></div>
+      <div class="tile"><div class="lb">Περιμένουμε</div><div class="v">${eur(sum(open))}</div><div class="d">${open.length} δόσεις · ${eur(sum(thisM))} λήγουν αυτόν τον μήνα</div></div>
+      <div class="tile"><div class="lb">Καθυστερημένες</div><div class="v ${late.length ? 'neg' : ''}">${eur(sum(late))}</div><div class="d">${late.length ? late.length + ' δόσεις πέρασαν την ημερομηνία' : 'καμία'}</div></div>
+    </div>
+    <div class="card tablewrap section"><table><thead><tr><th>Πελάτης</th><th>Έκλεισε</th><th class="num">Αξία</th><th>Πληρωμή · πάτα τη δόση όταν πληρωθεί</th><th class="num">Υπόλοιπο</th></tr></thead><tbody>
+    ${cs.map((c) => { const ins = dealInst(c), rest = sum(ins.filter((i) => !i.paidAt));
+      return `<tr data-id="${c.id}"><td><b>${esc(c.name)}</b></td><td style="white-space:nowrap">${dm(String(c.dealDate).slice(0, 10))}</td><td class="num">${eur(+c.dealAmount)}</td>
+        <td><span class="dealrow"><span class="chip plain">${c.dealPlan === 'monthly' ? ins.length + ' δόσεις' : 'όλο μπροστά'}</span>${ins.map((i) => `<button type="button" class="dealchip${i.paidAt ? ' paid' : i.due < t ? ' late' : ''}" data-inst="${i.n}" title="${i.paidAt ? 'Πληρώθηκε ' + dm(String(i.paidAt).slice(0, 10)) + ' — πάτα για αναίρεση' : 'Λήγει ' + dm(i.due) + ' — πάτα όταν πληρωθεί'}">${i.paidAt ? '✓ ' : ''}${eur(i.amount)} · ${dm(i.due)}</button>`).join('')}</span></td>
+        <td class="num"><b class="${rest ? '' : 'pos'}">${rest ? eur(rest) : 'εξοφλήθηκε'}</b></td></tr>`; }).join('')}
+    </tbody></table></div>`;
+}
+$('finDeals').addEventListener('click', async (e) => {
+  const b = e.target.closest('[data-inst]'); if (!b) return;
+  const c = clinicById(b.closest('[data-id]').dataset.id); if (!c) return;
+  const n = +b.dataset.inst, cur = Array.isArray(c.dealPaid) ? c.dealPaid : [], was = cur.some((x) => +x.n === n);
+  const next = was ? cur.filter((x) => +x.n !== n) : [...cur, { n, paidAt: todayISO() }];
+  b.disabled = true;
+  try { await data.update('clinics', c.id, { dealPaid: next }); c.dealPaid = next; toast(was ? 'Αναιρέθηκε η πληρωμή της δόσης.' : 'Η δόση σημειώθηκε ως πληρωμένη.'); } catch (err) { toast('Δεν αποθηκεύτηκε: ' + err.message); }
+  renderDeals();
+});
 function renderFinRecords() {
   const el = $('finRecords'); if (!el) return;
   const days = {}; // ημέρα → { v: κέρδος από ραντεβού που έγιναν, n }
@@ -3601,6 +3656,7 @@ function renderFinRecords() {
 }
 function renderFinSimple(mk, onlyDay) {
   renderFinRecords();
+  renderDeals();
   const e = clinicEarnings(mk, onlyDay), per = onlyDay ? 'σήμερα' : mk ? mLabel(mk) : 'από την αρχή';
   const box = $('finTodayBox'); box.hidden = !onlyDay;
   if (onlyDay) {
@@ -5117,8 +5173,8 @@ async function dlogSet(day, who, patch) {
 }
 const hm = (iso) => new Date(iso).toLocaleTimeString('el-GR', { hour: '2-digit', minute: '2-digit', hour12: false });
 function goal1Now() {
-  const cl = clinicEarnings(GOAL1.month).fees || 0, // τζίρος: οι αμοιβές μας, χωρίς να αφαιρείται η διαφήμιση που πληρώνουμε
-     cg = cgStats((m) => m === GOAL1.month).income || 0;
+  const cl = clinicEarnings(GOAL1.month).fees || 0, // αμοιβές ανά ραντεβού (παλιό μοντέλο), χωρίς να αφαιρείται διαφήμιση
+    cg = dealsValue(GOAL1.month); // κλεισμένες συμφωνίες του μήνα — ολόκληρη η αξία, όπως κι αν πληρωθεί
   const got = +(cl + cg).toFixed(2), last = new Date(+GOAL1.month.slice(0, 4), +GOAL1.month.slice(5, 7), 0).getDate();
   const t = todayISO(), inMonth = t.slice(0, 7) === GOAL1.month, daysLeft = inMonth ? last - +t.slice(8, 10) + 1 : (t.slice(0, 7) < GOAL1.month ? last : 0);
   return { cl, cg, got, pct: Math.max(0, Math.min(100, (100 * got) / GOAL1.target)), left: Math.max(0, GOAL1.target - got), daysLeft };
@@ -5129,7 +5185,7 @@ function goal2HTML(g1) {
   if (g1.got < GOAL1.target) return `<div class="card goalcard locked"><div class="gtop"><div><div class="glb">🔒 ${GOAL2.title} · κλειδωμένο</div><div class="gname">${GOAL2.label}</div></div></div>
     <div class="goalbar"><i style="width:0;min-width:0"></i></div>
     <div class="gmeta">Ξεκλειδώνει όταν βγουν τα ${eur(GOAL1.target)} του Goal 1 — μένουν <b>${eur(g1.left)}</b>.</div></div>`;
-  const mk = GOAL2.month, got = +((clinicEarnings(mk).fees || 0) + (cgStats((m) => m === mk).income || 0)).toFixed(2);
+  const mk = GOAL2.month, got = +((clinicEarnings(mk).fees || 0) + dealsValue(mk)).toFixed(2);
   const g = { got, pct: Math.max(0, Math.min(100, (100 * got) / GOAL2.target)), left: Math.max(0, GOAL2.target - got) };
   return `<div class="card goalcard"><div class="gtop"><div><div class="glb">🔓 ${GOAL2.title}</div><div class="gname">${GOAL2.label}</div></div><div class="gnum"><b>${eur(g.got)}</b><span>${mLabel(mk)} · από ${eur(GOAL2.target)} · ${g.pct.toFixed(1)}%</span></div></div>
     ${goalBarHTML(g)}<div class="gmeta">${g.left ? `Μένουν <b>${eur(g.left)}</b>.` : '<b>Βγήκε! 🎉</b>'}</div></div>`;
@@ -5198,7 +5254,7 @@ function renderGoals() {
   const goal = `<div class="card goalcard"><div class="gtop"><div><div class="glb">${GOAL1.title}</div><div class="gname">${GOAL1.label}</div></div><div class="gnum"><b>${eur(g.got)}</b><span>από ${eur(GOAL1.target)} · ${g.pct.toFixed(1)}%</span></div></div>
     ${goalBarHTML(g)}
     <div class="gmeta">${g.left ? '' : '<b>Βγήκε! 🎉</b> '}Μένουν <b>${eur(g.left)}</b>${g.daysLeft ? ` σε <b>${g.daysLeft}</b> ${g.daysLeft === 1 ? 'μέρα' : 'μέρες'} · χρειάζονται <b>${eur(g.left / g.daysLeft)}</b> τη μέρα` : ''}</div>
-    <div class="gmeta soft">Μετράει τζίρος: αμοιβές από κλινικές ${eur(g.cl)} + έσοδα astra leads ${eur(g.cg)}. Δεν αφαιρούνται έξοδα.</div></div>`;
+    <div class="gmeta soft">Μετράει: ${dealsClosedIn(GOAL1.month).length} κλεισμένες συμφωνίες ${eur(g.cg)} (ολόκληρη η αξία, όπως κι αν πληρωθεί) + αμοιβές ανά ραντεβού ${eur(g.cl)}.</div></div>`;
   if (!whoAmI) {
     el.innerHTML = goal + goal2HTML(g) + `<div class="card gcheck"><h3>Ποιος είσαι;</h3><div class="bwho">${Object.entries(PEOPLE).map(([k, v]) => `<button type="button" class="lcbtn call" data-who="${k}">${v[0]}</button>`).join('')}</div></div>`;
     return;
