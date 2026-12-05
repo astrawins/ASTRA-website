@@ -2471,14 +2471,53 @@ function petrosChip(l) {
   return `<span class="chip noans" title="Κλήθηκε ${n} φορές χωρίς απάντηση${p2 ? ' — και από το 2ο τηλέφωνο' : ''}">☎ ${n} χωρίς απάντηση${p2 ? ' · 2ο τηλ. ✓' : ''}</span>`;
 }
 /* Funnel: κάθε chip είναι φίλτρο — κλικ δείχνει μόνο αυτό το στάδιο, ξανά κλικ το καθαρίζει. Από την Επισκόπηση πάει στα Leads. */
+/* Ποιο SMS χρωστάμε ΤΩΡΑ σε κάθε lead (προβολή «✉ SMS» στα Leads):
+   ραντεβού που δεν πήρε ακόμη το μήνυμα ραντεβού · υπενθυμίσεις που έφτασε η ώρα τους (3 μέρες / 1 μέρα / 1 ώρα πριν) ·
+   follow-up: γνωριμίας (νέο lead), μετά τις 4 αναπάντητες κλήσεις, τελικό (5 μέρες μετά). */
+function smsDue(l) {
+  if (!l.phone) return [];
+  const out = [], now = Date.now();
+  if (l.status === 'rv' && l.nextAction) {
+    const ap = apptAt(l);
+    if (ap && ap.getTime() > now) {
+      /* ένα μήνυμα ανά ραντεβού: η πιο κοντινή υπενθύμιση που έφτασε η ώρα της (όχι και οι παλιότερες που πέρασαν)·
+         αλλιώς το μήνυμα ραντεβού, αν δεν έχει σταλεί ακόμη τίποτα γι' αυτό το ραντεβού */
+      const rd = remindersDue(l), sentAny = S.calls.some((x) => x.leadId === l.id && x.kind === 'msg' && [4, 6, 7, 8].includes(+x.attempt));
+      if (rd.length) { const r = rd[rd.length - 1]; if (!(r.days && l.nextAction === todayISO())) out.push({ w: r.w, label: 'Υπενθύμιση · ' + r.short, appt: true }); } // τη μέρα του ραντεβού δεν στέλνουμε πια το «αύριο…»· περιμένει η «1 ώρα πριν»
+      else if (!sentAny) out.push({ w: 4, label: 'Μήνυμα ραντεβού', appt: true });
+    }
+  } else if (l.status === 'neo' || l.status === 'noans') {
+    const cur = Math.min(FOLLOW_MAX, +l.followStep || 0);
+    if (cur === 0 && l.status === 'neo') out.push({ w: 1, label: 'Μήνυμα γνωριμίας' });
+    if (cur === 5) out.push({ w: 2, label: 'Μήνυμα μετά τις αναπάντητες κλήσεις' });
+    if (cur === 6 && (!l.followDue || new Date(l.followDue).getTime() <= now)) out.push({ w: 5, label: 'Τελικό μήνυμα' });
+  }
+  return out;
+}
+function smsListHTML(ls) {
+  const rank = (l) => Math.min(...smsDue(l).map((i) => (i.w >= 6 ? 0 : i.w === 4 ? 1 : 2)));
+  const xs = [...ls].sort((a, b) => rank(a) - rank(b) || String(a.nextAction || '9').localeCompare(String(b.nextAction || '9')));
+  const head = `<div class="lsec" style="display:block"><b>✉ SMS προς αποστολή</b> · ${xs.length} ${xs.length === 1 ? 'άτομο' : 'άτομα'}<div class="tmeta" style="font-weight:400;margin-top:2px">Πάτα «SMS» και το κείμενο ανοίγει έτοιμο στο κινητό. Μόλις σταλεί, φεύγει από τη λίστα.</div></div>`;
+  if (!xs.length) return head + '<div class="empty"><div class="big">Κανένα SMS σε εκκρεμότητα ✓</div>Όλα τα μηνύματα ραντεβού και οι υπενθυμίσεις έχουν σταλεί.</div>';
+  return head + '<div class="smslist">' + xs.map((l) => { const c = clinicById(l.clinicId);
+    return `<div class="smscard" data-id="${l.id}"><div class="sc-head"><b data-act="open">${esc(l.name)}</b><span class="sc-sub">${esc(c ? c.name : '—')}</span>${apptBadge(l)}<span class="chip ${uiStatus(l)}">${esc(UI_STATUS[uiStatus(l)] || '')}</span></div>
+      ${smsDue(l).map((i) => (i.appt ? apptBtns(l, i.w, '✉ ' + i.label) : `<div class="followstrip"><span class="ftitle">✉ ${i.label}</span>${msgBtns(l, i.w)}</div>`)).join('')}</div>`; }).join('') + '</div>';
+}
 function funnelHTML(leads, active = '') {
   const order = Object.keys(UI_STATUS);
   const chip = (k, cls, label, n, title) => `<button type="button" class="chip ${cls}${active === k ? ' on' : ''}" data-fs="${k}" title="${title || (active === k ? 'Κλικ για όλα τα στάδια' : 'Κλικ: μόνο αυτά')}">${label} · ${n}</button>`;
-  return order.map((k) => chip(k, k, UI_STATUS[k], leads.filter((l) => uiStatus(l) === k).length)).join('')
-    + chip('rvtoday', 'rv', '📅 Ραντεβού σήμερα', `${leads.filter((l) => isTodayAppt(l) && l.status === 'rv').length}/${leads.filter(isTodayAppt).length}`, 'Τα ραντεβού της ημέρας ανά ώρα — εκκρεμή / σύνολο. Όταν τελειώσει το ραντεβού άλλαξε το στάδιο (Πελάτης / Χαμένο)')
-    + chip('confirm', 'rv', '📞 Επιβεβαίωση αύριο', `${leads.filter(isTomorrowAppt).filter((l) => !l.confirmedAt).length}/${leads.filter(isTomorrowAppt).length}`, 'Όλα τα ραντεβού της επόμενης μέρας — ανεπιβεβαίωτα / σύνολο. Κάλεσε και πάτα «✓ Επιβεβαιώθηκε»')
-    + [['rv2', '📅 Μεθαύριο', 'Τα ραντεβού μεθαύριο'], ['rv3', '📅 Σε 3 μέρες', 'Τα ραντεβού σε 3 μέρες'], ['rvweek', '📅 Εβδομάδα', 'Όλα τα ραντεβού από σήμερα έως +7 μέρες, ανά μέρα και ώρα']].map(([k, label, t]) => { const x = leads.filter(apptMatch(k)); return chip(k, 'rv', label, `${x.filter((l) => !l.confirmedAt).length}/${x.length}`, t + ' — ανεπιβεβαίωτα / σύνολο'); }).join('')
-    + `<button type="button" class="chip plain${active ? '' : ' on'}" data-fs="" title="Όλα εκτός από τα χαμένα — τα χαμένα φαίνονται με το δικό τους κουμπί">Ενεργά ${leads.filter((l) => !isGone(l)).length}</button>`;
+  const nSms = leads.filter((l) => smsDue(l).length).length;
+  /* 1η σειρά: SMS + ραντεβού (σήμερα / αύριο / μεθαύριο…) — ό,τι θέλει ενέργεια με ημερομηνία· 2η σειρά: τα στάδια */
+  const em = (x) => `<span class="dsk">${x} </span>`; // στο κινητό χωρίς εικονίδιο, για να χωράνε Σήμερα / Αύριο / Μεθαύριο στην οθόνη
+  return '<span class="fgrp"><span class="fglb">Ραντεβού</span>'
+    + chip('rvtoday', 'rv', em('📅') + 'Σήμερα', `${leads.filter((l) => isTodayAppt(l) && l.status === 'rv').length}/${leads.filter(isTodayAppt).length}`, 'Τα ραντεβού της ημέρας ανά ώρα — εκκρεμή / σύνολο. Όταν τελειώσει το ραντεβού άλλαξε το στάδιο (Πελάτης / Χαμένο)')
+    + chip('confirm', 'rv', em('📞') + 'Αύριο', `${leads.filter(isTomorrowAppt).filter((l) => !l.confirmedAt).length}/${leads.filter(isTomorrowAppt).length}`, 'Όλα τα ραντεβού της επόμενης μέρας — ανεπιβεβαίωτα / σύνολο. Κάλεσε και πάτα «✓ Επιβεβαιώθηκε»')
+    + [['rv2', em('📅') + 'Μεθαύριο', 'Τα ραντεβού μεθαύριο'], ['rv3', em('📅') + 'Σε 3 μέρες', 'Τα ραντεβού σε 3 μέρες'], ['rvweek', em('📅') + 'Εβδομάδα', 'Όλα τα ραντεβού από σήμερα έως +7 μέρες, ανά μέρα και ώρα']].map(([k, label, t]) => { const x = leads.filter(apptMatch(k)); return chip(k, 'rv', label, `${x.filter((l) => !l.confirmedAt).length}/${x.length}`, t + ' — ανεπιβεβαίωτα / σύνολο'); }).join('')
+    + '</span><span class="fgrp">'
+    + chip('sms', nSms ? 'lost' : 'plain', '✉ SMS', nSms, 'Σε ποιον πρέπει να σταλεί SMS τώρα, και ποιο')
+    + order.map((k) => chip(k, k, UI_STATUS[k], leads.filter((l) => uiStatus(l) === k).length)).join('')
+    + `<button type="button" class="chip plain${active ? '' : ' on'}" data-fs="" title="Όλα εκτός από τα χαμένα — τα χαμένα φαίνονται με το δικό τους κουμπί">Ενεργά ${leads.filter((l) => !isGone(l)).length}</button>`
+    + '</span>';
 }
 /* Κλικ σε chip του funnel (Leads ή Επισκόπηση) → φίλτρο σταδίου στα Leads */
 function funnelClick(e) {
@@ -2497,7 +2536,7 @@ const RV_AHEAD = { confirm: 1, rv2: 2, rv3: 3 };
 const isWeekAppt = (l) => l.status === 'rv' && l.nextAction >= todayISO() && l.nextAction <= addDays(7);
 const isApptFs = (fs) => fs === 'rvweek' || fs in RV_AHEAD;
 const apptMatch = (fs) => fs === 'rvweek' ? isWeekAppt : (l) => l.status === 'rv' && l.nextAction === addDays(RV_AHEAD[fs]);
-const fsMatch = (fs) => fs === 'rvtoday' ? isTodayAppt : isApptFs(fs) ? apptMatch(fs) : (l) => uiStatus(l) === fs;
+const fsMatch = (fs) => fs === 'sms' ? (l) => smsDue(l).length > 0 : fs === 'rvtoday' ? isTodayAppt : isApptFs(fs) ? apptMatch(fs) : (l) => uiStatus(l) === fs;
 /* «Ραντεβού σήμερα»: τα ραντεβού της ημέρας ανά ώρα (+ όσοι ήρθαν σήμερα, για να μένουν ορατοί). Το στάδιο αλλάζει με το ίδιο select της λίστας → statusPatch (attendedAt/χρέωση). */
 const isTodayAppt = (l) => (['rv', 'noshow', 'cancel'].includes(l.status) && l.nextAction === todayISO()) || l.attendedAt === todayISO();
 function todayApptTableHTML(ls) {
@@ -2718,12 +2757,13 @@ function renderLeads() {
   $('leadTable').hidden = lv !== 'list';
   $('leadKanban').hidden = lv !== 'kanban';
   if (['today', 'next', 'nodate'].includes(dayV)) { $('leadTable').hidden = false; $('leadKanban').hidden = true; }
-  else if (lv === 'kanban' && !isApptFs(fsNow) && fsNow !== 'rvtoday') { renderKanban(ls); return; }
+  else if (lv === 'kanban' && !isApptFs(fsNow) && fsNow !== 'rvtoday' && fsNow !== 'sms') { renderKanban(ls); return; }
   const el = $('leadTable');
   if (!S.leads.length) {
     el.innerHTML = '<div class="empty"><div class="big">Κανένα lead ακόμα</div>Μόλις συνδέσεις τα Google Sheets στις κλινικές, τα leads θα εμφανίζονται εδώ με ένα κλικ στο «Συγχρονισμός». Μπορείς και χειροκίνητα με «+ Νέο lead».</div>';
     return;
   }
+  if (fsNow === 'sms') { el.hidden = false; $('leadKanban').hidden = true; el.innerHTML = smsListHTML(ls); return; }
   if (fsNow === 'rvtoday') { el.hidden = false; $('leadKanban').hidden = true; el.innerHTML = todayApptTableHTML(ls); return; }
   if (isApptFs(fsNow)) { el.hidden = false; $('leadKanban').hidden = true; el.innerHTML = confirmTableHTML(ls, fsNow); return; }
   if (!ls.length) { el.innerHTML = dayV === 'today' ? '<div class="empty"><div class="big">Τίποτα για σήμερα ✓</div>Κανένα νέο lead και όλα τα τηλεφωνήματα της ημέρας έγιναν. Δες τις «Επόμενες μέρες».</div>' : dayV === 'neo' ? '<div class="empty">Κανένα νέο lead.</div>' : '<div class="empty">Κανένα αποτέλεσμα με αυτά τα φίλτρα.</div>'; return; }
@@ -2875,6 +2915,9 @@ async function onLeadRowChange(e) {
 }
 $('leadTable').addEventListener('change', onLeadRowChange);
 $('leadTable').addEventListener('click', (e) => {
+  /* προβολή «✉ SMS»: τα κουμπιά αποστολής καταγράφουν το μήνυμα όπως και μέσα στην καρτέλα */
+  if (e.target.closest('[data-asent],[data-acopy]')) { const row = e.target.closest('[data-id]'); const l = row && leadById(row.dataset.id); if (l) apptClick(e, l); return; }
+  if (e.target.closest('[data-fsent],[data-fcopy]')) { followClick(e).then(() => setTimeout(renderLeads, 500)); return; }
   const cf = e.target.closest('[data-act=confirm],[data-act=unconfirm]');
   if (cf) {
     const id = cf.closest('[data-id]').dataset.id, on = cf.dataset.act === 'confirm';

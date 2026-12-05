@@ -1135,3 +1135,30 @@ html[data-glass] details.tmore > summary { background: var(--lg-fill); -webkit-b
   #cgLeadTable tr.cgbooked { outline: 0; border: 2px solid var(--chip-rv); }
   #cgLeadTable tr.cgbooked td { background: none; }
 }
+
+/* ---------- Leads: σειρά «SMS + ραντεβού» πάνω από τα στάδια, προβολή SMS ---------- */
+.fgrp { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; width: 100%; }
+.fglb { font-size: 11px; font-weight: 700; letter-spacing: .07em; text-transform: uppercase; color: var(--soft); margin: 0 2px 0 6px; }
+.smslist { display: flex; flex-direction: column; gap: 10px; padding: 4px 12px 14px; }
+.smscard { background: rgba(255, 255, 255, .55); border: 1px solid var(--hair2); border-radius: 14px; padding: 12px 14px; }
+.smscard .sc-head { display: flex; flex-wrap: wrap; gap: 6px 10px; align-items: center; }
+.smscard .sc-head b { font-size: 15.5px; cursor: pointer; }
+.smscard .sc-sub { font-size: 12.5px; color: var(--soft); }
+.smscard .sc-head .apptb { margin-top: 0 !important; }
+.smscard .followstrip { margin-top: 10px; }
+.smscard .followstrip .ftitle { opacity: 1; font-weight: 700; color: var(--bronze-deep); flex: 1 1 100%; }
+@media (max-width: 900px) {
+  main .pill-row:has(> .fgrp) { display: block; overflow: visible; }
+  .fgrp { flex-wrap: nowrap; overflow-x: auto; overscroll-behavior-x: contain; scrollbar-width: none; gap: 6px; padding: 2px 0; margin-bottom: 8px; width: auto; }
+  .fgrp::-webkit-scrollbar { display: none; }
+  .fgrp > * { flex: none; }
+  .fgrp .fglb { display: none; }
+  .fgrp .dsk { display: none; }
+  .fgrp button.chip.rv { padding: 0 11px; }
+  #tab-leads #leadFunnel.chipbar { display: block; overflow: visible; margin: 0 0 4px; padding: 0; }
+  #leadFunnel .fgrp { margin: 0 -16px 8px; padding: 2px 16px; }
+  .fgrp button.chip { min-height: 34px; padding: 0 13px; font-size: 13px; border-radius: 999px; }
+  .smslist { padding: 0; }
+  .smscard { background: rgba(253, 251, 247, .9); border-radius: 18px; padding: 14px; box-shadow: 0 1px 2px rgba(107, 69, 38, .06), 0 10px 26px -16px rgba(107, 69, 38, .4); }
+  .smscard .followstrip .btn { min-height: 40px; padding-inline: 16px; border-radius: 12px; }
+}
