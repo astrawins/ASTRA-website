@@ -2474,9 +2474,17 @@ function petrosChip(l) {
 /* Ποιο SMS χρωστάμε ΤΩΡΑ σε κάθε lead (προβολή «✉ SMS» στα Leads):
    ραντεβού που δεν πήρε ακόμη το μήνυμα ραντεβού · υπενθυμίσεις που έφτασε η ώρα τους (3 μέρες / 1 μέρα / 1 ώρα πριν) ·
    follow-up: γνωριμίας (νέο lead), μετά τις 4 αναπάντητες κλήσεις, τελικό (5 μέρες μετά). */
+/* Μόνο για ό,τι έρχεται από εδώ και πέρα (οδηγία 5/12/2026: «όχι τα παλιά»): ραντεβού που κλείστηκαν και leads που ήρθαν μετά το SMS_FROM. */
+const SMS_FROM = Date.parse('2026-12-05T08:07:00Z');
+function bookedAt(l) { // πότε μπήκε τελευταία στο στάδιο «Ραντεβού» (από το ιστορικό)
+  let t = 0; const pre = 'Στάδιο → ' + STATUS.rv;
+  for (const x of S.act) if (x.leadId === l.id && x.type === 'status' && String(x.body || '').startsWith(pre)) { const v = Date.parse(x.at); if (v > t) t = v; }
+  return t;
+}
 function smsDue(l) {
   if (!l.phone) return [];
   const out = [], now = Date.now();
+  if (l.status === 'rv' ? bookedAt(l) < SMS_FROM : !(Date.parse(l.createdTime) >= SMS_FROM)) return [];
   if (l.status === 'rv' && l.nextAction) {
     const ap = apptAt(l);
     if (ap && ap.getTime() > now) {
