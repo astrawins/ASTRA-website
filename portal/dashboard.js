@@ -709,7 +709,7 @@ const greetWord = () => (new Date().getHours() < 12 ? 'Καλημέρα' : 'Κα
 const fillName = (txt, l) => txt.replaceAll('{χαιρετισμός}', greetWord()).replaceAll('{όνομα}', greetName(l)).replace(/ +([,!.])/g, '$1').replace(/  +/g, ' ');
 /* ===== Κλινικές με δύο σημεία: η διεύθυνση γράφεται «Α & Β» στην καρτέλα της κλινικής. Στο SMS μπαίνει ΜΟΝΟ το σημείο του lead:
    αυτό που διάλεξε η ομάδα (leads.appt_place) ή, αν δεν διάλεξε, αυτό που έγραψε ο ίδιος στη φόρμα («Μπορεί να έρθει: peristeri»). */
-const clinicPlaces = (c) => String((c && c.address) || '').split(/\s+&\s+|\n+|\s*;\s*/).map((x) => x.trim()).filter(Boolean);
+const clinicPlaces = (c) => String((c && c.address) || '').split(/\s+&\s+(?![^(]*\))|\n+|\s*;\s*/).map((x) => x.trim()).filter(Boolean);
 function leadPlace(l, c = clinicById(l.clinicId)) {
   const ps = clinicPlaces(c);
   if (ps.length < 2) return ps[0] || '';
@@ -2484,15 +2484,17 @@ function bookedAt(l) { // πότε μπήκε τελευταία στο στάδ
 function smsDue(l) {
   if (!l.phone) return [];
   const out = [], now = Date.now();
-  if (l.status === 'rv' ? bookedAt(l) < SMS_FROM : !(Date.parse(l.createdTime) >= SMS_FROM)) return [];
+  const fresh = l.status === 'rv' ? bookedAt(l) >= SMS_FROM : Date.parse(l.createdTime) >= SMS_FROM;
+  if (!fresh && l.status !== 'rv') return [];
   if (l.status === 'rv' && l.nextAction) {
     const ap = apptAt(l);
     if (ap && ap.getTime() > now) {
       /* ένα μήνυμα ανά ραντεβού: η πιο κοντινή υπενθύμιση που έφτασε η ώρα της (όχι και οι παλιότερες που πέρασαν)·
          αλλιώς το μήνυμα ραντεβού, αν δεν έχει σταλεί ακόμη τίποτα γι' αυτό το ραντεβού */
-      const rd = remindersDue(l), sentAny = S.calls.some((x) => x.leadId === l.id && x.kind === 'msg' && [4, 6, 7, 8].includes(+x.attempt));
+      /* υπενθυμίσεις (3 μέρες / 1 μέρα / 1 ώρα πριν): για ΟΛΑ τα ραντεβού, αρκεί η ώρα αποστολής τους να πέφτει μετά το SMS_FROM */
+      const rd = remindersDue(l).filter((r) => fresh || reminderDue(l, r).getTime() >= SMS_FROM), sentAny = S.calls.some((x) => x.leadId === l.id && x.kind === 'msg' && [4, 6, 7, 8].includes(+x.attempt));
       if (rd.length) { const r = rd[rd.length - 1]; if (!(r.days && l.nextAction === todayISO())) out.push({ w: r.w, label: 'Υπενθύμιση · ' + r.short, appt: true }); } // τη μέρα του ραντεβού δεν στέλνουμε πια το «αύριο…»· περιμένει η «1 ώρα πριν»
-      else if (!sentAny) out.push({ w: 4, label: 'Μήνυμα ραντεβού', appt: true });
+      else if (fresh && !sentAny) out.push({ w: 4, label: 'Μήνυμα ραντεβού', appt: true });
     }
   } else if (l.status === 'neo' || l.status === 'noans') {
     const cur = Math.min(FOLLOW_MAX, +l.followStep || 0);
