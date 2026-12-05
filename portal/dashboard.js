@@ -4728,6 +4728,13 @@ const csMedian = (xs) => { if (!xs.length) return null; const s = [...xs].sort((
 const csTable = (head, rows, empty = 'Δεν υπάρχουν ακόμη δεδομένα.') => (rows.length
   ? `<table><thead><tr>${head.map((h, i) => `<th${i ? ' class="num"' : ''}>${h}</th>`).join('')}</tr></thead><tbody>${rows.map((r) => `<tr>${r.map((c, i) => `<td${i ? ' class="num"' : ''}>${c}</td>`).join('')}</tr>`).join('')}</tbody></table>`
   : `<div class="empty" style="padding:14px">${empty}</div>`);
+/* astra leads: ιστοσελίδα κάτω από το όνομα. Επαληθευμένο link (website) αν υπάρχει· αλλιώς αναζήτηση με ό,τι έγραψε ο πελάτης. */
+function cgSiteHTML(l) {
+  if (l.website && /^https?:\/\//i.test(l.website)) return `<div class="cgsite"><a href="${esc(l.website)}" target="_blank" rel="noopener">${esc(l.website.replace(/^https?:\/\/(www\.)?/i, '').replace(/\/$/, ''))} ↗</a></div>`;
+  const w = ((String(l.clientNotes || '').match(/(?:Ιστοσελίδα|Σημείωση|έγραψε): ([^·]+)/) || [])[1] || '').trim();
+  if (!w || w === '—') return '';
+  return `<div class="cgsite"><a href="https://www.google.com/search?q=${encodeURIComponent(w)}" target="_blank" rel="noopener" title="Δεν βρέθηκε επαληθευμένη ιστοσελίδα — άνοιγμα αναζήτησης">🔎 ${esc(w)}</a></div>`;
+}
 function renderCallStats() {
   const selC = $('csClinic'); const cur = selC.value;
   selC.innerHTML = '<option value="">Όλες οι κλινικές</option>' + S.clinics.filter(teamClinic).map((c) => `<option value="${c.id}"${c.id === cur ? ' selected' : ''}>${esc(c.name)}</option>`).join('');
@@ -4968,14 +4975,14 @@ function renderCG() {
   /* leads */
   $('cgLeadsN').textContent = n;
   const when = (d) => new Date(d).toLocaleString('el-GR', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
-  $('cgLeadTable').innerHTML = n ? `<table><thead><tr><th>Ήρθε</th><th>Όνομα</th><th>Επικοινωνία</th><th>Meeting</th><th>Στάδιο</th><th class="num">Αξία πώλησης €</th><th>Σημειώσεις</th><th></th></tr></thead><tbody>${st.leads.map((l) => `<tr data-cg="${esc(l.id)}">
+  $('cgLeadTable').innerHTML = n ? `<table><thead><tr><th>Ήρθε</th><th>Όνομα</th><th>Επικοινωνία</th><th>Meeting</th><th>Στάδιο</th><th class="num">Αξία πώλησης €</th><th>Σημειώσεις πελάτη · δικές μας</th><th></th></tr></thead><tbody>${st.leads.map((l) => `<tr data-cg="${esc(l.id)}">
       <td style="white-space:nowrap">${when(l.createdAt)}</td>
-      <td><b>${esc(l.name || '—')}</b>${l.source ? `<div class="tmeta">${esc(l.source)}</div>` : ''}</td>
+      <td><b>${esc(l.name || '—')}</b>${cgSiteHTML(l)}${l.source ? `<div class="tmeta">${esc(l.source)}</div>` : ''}</td>
       <td style="white-space:nowrap">${l.phone ? `${telLink(l.phone)} <button class="copybtn" data-copy="${esc(l.phone)}" title="Αντιγραφή τηλεφώνου" aria-label="Αντιγραφή τηλεφώνου">${COPY_ICON}</button>` : ''}${l.email ? `<div class="tmeta"><a href="mailto:${esc(l.email)}">${esc(l.email)}</a> <button class="copybtn" data-copy="${esc(l.email)}" title="Αντιγραφή email" aria-label="Αντιγραφή email">${COPY_ICON}</button></div>` : ''}</td>
       <td style="white-space:nowrap">${l.meetingAt ? `<button class="btn small" data-cgmeet title="Αλλαγή ή ακύρωση meeting">📅 ${cgMeetLabel(l.meetingAt)}</button>${l.meetingLink ? `<div class="tmeta"><a href="${esc(l.meetingLink)}" target="_blank" rel="noopener">Meet ↗</a> <button class="copybtn" data-copy="${esc(l.meetingLink)}" title="Αντιγραφή συνδέσμου Meet" aria-label="Αντιγραφή συνδέσμου Meet">${COPY_ICON}</button></div>` : ''}` : '<button class="btn small" data-cgmeet title="Κλείσε meeting στο ημερολόγιο">📅 Κλείσε meeting</button>'}</td>
       <td><select data-cgst aria-label="Στάδιο">${CG_ST.map(([k, label]) => `<option value="${k}"${k === l.status ? ' selected' : ''}>${label}</option>`).join('')}</select></td>
       <td class="num"><input class="amt" data-cgamt inputmode="decimal" aria-label="Αξία πώλησης" value="${+l.amount ? String(+l.amount).replace('.', ',') : ''}" placeholder="Αξία €"></td>
-      <td><input class="note" data-cgnote aria-label="Σημειώσεις" placeholder="Σημείωση…" value="${esc(l.notes || '')}"></td>
+      <td>${l.clientNotes ? `<div class="cgclient" title="Σημειώσεις πελάτη: ό,τι έγραψε ο ίδιος στη φόρμα και από πού ήρθε. Δεν αλλάζουν."><span>Πελάτης</span>${esc(l.clientNotes)}</div>` : ''}<input class="note" data-cgnote aria-label="Δικές μας σημειώσεις" placeholder="Δικές μας σημειώσεις…" value="${esc(l.notes || '')}"></td>
       <td><button class="btn small" data-cgdel title="Διαγραφή lead">✕</button></td></tr>`).join('')}</tbody></table>`
     : `<div class="empty" style="padding:18px">Δεν έχει έρθει ακόμη lead${period === 'all' ? '' : ' αυτόν τον μήνα'}. Όποιος συμπληρώσει τη φόρμα στη landing astramarketing.gr/landingpage/ εμφανίζεται εδώ αμέσως και έρχεται ειδοποίηση· όταν κλείσει κλήση, το στάδιο γίνεται «Κλήση παρουσίασης».</div>`;
   /* οικονομικά */

@@ -1041,3 +1041,14 @@ html[data-glass] details.tmore > summary { background: var(--lg-fill); -webkit-b
   #cgLeadTable td .btn.small { min-height: 40px; border-radius: 12px; }
   #cgLeadTable td:nth-child(8) .btn { min-height: 32px; width: 32px; padding: 0; border-radius: 50%; }
 }
+
+/* astra leads: link ιστοσελίδας κάτω από το όνομα + σημειώσεις πελάτη (μόνο ανάγνωση) */
+.cgsite { font-size: 12.5px; margin-top: 2px; }
+.cgsite a { color: var(--bronze-deep); font-weight: 600; text-decoration: underline; text-underline-offset: 2px; overflow-wrap: anywhere; }
+.cgclient { font-size: 12px; color: var(--soft); max-width: 320px; margin-bottom: 5px; line-height: 1.4; user-select: text; -webkit-user-select: text; }
+.cgclient span { display: block; font-size: 10px; font-weight: 700; letter-spacing: .07em; text-transform: uppercase; color: var(--bronze-deep); }
+@media (max-width: 900px) {
+  #cgLeadTable td:nth-child(2) .cgsite { font-size: 14px; margin-top: 4px; }
+  #cgLeadTable td:nth-child(2) .cgsite a { display: inline-flex; align-items: center; min-height: 32px; }
+  #cgLeadTable .cgclient { max-width: none; background: rgba(42, 33, 24, .05); border-radius: 12px; padding: 9px 11px; margin-bottom: 8px; font-size: 12.5px; }
+}
