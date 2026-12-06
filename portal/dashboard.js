@@ -467,7 +467,8 @@ let knownLeadIds = null;
 let suppressNotif = false; // όταν το import γίνεται από αυτή τη συσκευή, ειδοποιεί το notifyNewLeads, όχι το diff
 function notifyRemoteLeads() {
   const ids = new Set(S.leads.map((l) => l.id));
-  if (knownLeadIds && !suppressNotif && notifOn()) {
+  /* Με server (supabase) το «Νέο lead» έρχεται ήδη ως push από το lead-intake· η ειδοποίηση της ανοιχτής σελίδας ήταν δεύτερη για το ίδιο lead (οδηγία 6/12/2026). */
+  if (knownLeadIds && !suppressNotif && notifOn() && CONFIG.backend !== 'supabase') {
     const fresh = S.leads.filter((l) => !knownLeadIds.has(l.id) && teamLead(l));
     if (fresh.length && fresh.length <= 5) {
       fresh.forEach((l) => { const c = clinicById(l.clinicId); browserNotify('Νέο lead: ' + l.name, (c ? c.name : '') + (l.campaign ? ' · ' + l.campaign : '')); });
