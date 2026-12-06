@@ -47,7 +47,8 @@ export function startEmail({ clinicName }) {
         <p style="margin:0;font-size:14px;line-height:1.5;"><b>4.</b> Έναν ήσυχο χώρο και καλή σύνδεση στο internet για 15–20 λεπτά.</p>
       </div>
       <p style="font-size:14px;line-height:1.6;color:#5A4936;margin:0 0 22px;">Μετά το call ετοιμάζουμε τη σελίδα και τις διαφημίσεις σας και σας τις στέλνουμε για έγκριση. Η συνεργασία ξεκινά επίσημα την ημέρα που θα τρέξει η πρώτη καμπάνια· από τότε μετράει το τρίμηνο.</p>
-      <p style="font-size:12.5px;line-height:1.6;color:#5A4936;margin:0;">Για οτιδήποτε, απαντήστε σε αυτό το email.<br><b style="color:#2A2118;">Η ομάδα της Astra Marketing</b> · astramarketing.gr</p>
+      <p style="font-size:14px;line-height:1.6;color:#2A2118;margin:0 0 22px;">Χαιρόμαστε πολύ που ξεκινάμε μαζί. Ανυπομονούμε να δούμε τα πρώτα ραντεβού να μπαίνουν στο ημερολόγιό σας.</p>
+      <p style="font-size:12.5px;line-height:1.6;color:#5A4936;margin:0;">Για οτιδήποτε χρειαστείτε μέχρι τότε, απαντήστε σε αυτό το email.<br>Με εκτίμηση,<br><b style="color:#2A2118;">Η ομάδα της Astra Marketing</b> · astramarketing.gr</p>
     </div>
   </div></body></html>`;
   return { subject, html };
