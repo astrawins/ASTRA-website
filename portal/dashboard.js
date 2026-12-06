@@ -5198,12 +5198,14 @@ function renderCG() {
   const period = sel.value; const inMonth = (m) => period === 'all' || m === period;
   const st = cgStats(inMonth); const n = st.leads.length;
   /* tiles */
-  const talked = st.leads.filter((l) => cgReached(l, ['talk', 'call', 'offer', 'onb', 'won'])).length;
+  /* «Έκλεισαν κλήση» (όχι «Μιλήσαμε»): οι περισσότεροι κλείνουν μόνοι τους στο Calendly, δεν τους έχουμε μιλήσει ακόμη (οδηγία 6/12/2026) */
+  const booked = st.leads.filter((l) => !!l.meetingAt || cgReached(l, ['call', 'offer', 'onb', 'won'])).length;
+  const talkedDone = st.leads.filter((l) => cgReached(l, ['talk', 'offer', 'onb', 'won'])).length;
   const wonOfThese = st.leads.filter(cgIsWon).length;
   const tile = (lb, v, d, neg = false) => `<div class="tile"><div class="lb">${lb}</div><div class="v"${neg ? ' style="color:var(--crit)"' : ''}>${v}</div><div class="d">${d}</div></div>`;
   $('cgTiles').innerHTML = [
-    tile('Leads', n, `${st.leads.filter((l) => l.status === 'neo').length} περιμένουν κλήση`),
-    tile('Μιλήσαμε', talked, n ? `${csPct(talked, n)} των leads` : '—'),
+    tile('Leads', n, `${st.leads.filter((l) => l.status === 'neo').length} δεν έχουν κλείσει κλήση`),
+    tile('Έκλεισαν κλήση', booked, n ? `${csPct(booked, n)} των leads` + (talkedDone ? ` · με ${talkedDone} μιλήσαμε` : '') : '—'),
     tile('Πελάτες', st.won.length, n ? `${csPct(wonOfThese, n)} των leads έκλεισαν` : '—'),
     tile('Έσοδα', eur(st.income), st.won.length ? `${eur(+(st.sales / st.won.length).toFixed(2))} ανά πώληση` : 'καθαρά, χωρίς ΦΠΑ'),
     tile('Έξοδα', eur(st.exp), st.ads ? `${eur(st.ads)} διαφήμιση` : 'διαφήμιση, εργαλεία κ.ά.'),
