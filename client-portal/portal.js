@@ -658,7 +658,7 @@ async function renderAvailInto(el) {
     };
     return;
   }
-  if (!AV.cals) { try { AV.cals = (await callFunction('clinic-cal', { action: 'calendars' })).calendars || []; } catch { AV.cals = []; } }
+  if (!AV.cals) { try { const r = await callFunction('clinic-cal', { action: 'calendars' }); AV.cals = r.calendars || []; if (r.tz) st.tz = r.tz; } catch { AV.cals = []; } }
   const busy = new Set(st.busyCalendars || ['primary']); const h = st.hours || {};
   el.innerHTML = `<h3>Διαθεσιμότητα για ραντεβού</h3>
     <div class="desc">Συνδεδεμένο${st.email ? ' (' + esc(st.email) + ')' : ''} ✓ — βλέπουμε μόνο πιασμένες ώρες· τα ραντεβού που κλείνουμε μπαίνουν στο ημερολόγιό σας «Ραντεβού Astra».</div>
@@ -667,6 +667,11 @@ async function renderAvailInto(el) {
     <div class="avsec"><b>Ώρες που δέχεστε ραντεβού</b>
       ${AV_DAYS.map(([d, n]) => { const v = h[d]; return `<div class="avday"><label class="avrow"><input type="checkbox" data-avon="${d}"${v ? ' checked' : ''}> ${n}</label>
         <input type="time" data-avfrom="${d}" value="${v ? v[0] : '10:00'}" step="900"><span>–</span><input type="time" data-avto="${d}" value="${v ? v[1] : '20:00'}" step="900"></div>`; }).join('')}</div>
+    <div class="avsec"><b>Ζώνη ώρας</b>
+      <select id="avTz">${(() => { let zs = []; try { zs = Intl.supportedValuesOf('timeZone'); } catch { zs = ['Europe/Athens', 'Europe/London', 'Europe/Berlin', 'Europe/Paris', 'Europe/Madrid', 'Europe/Rome', 'Europe/Nicosia', 'Asia/Dubai', 'America/New_York', 'America/Chicago', 'America/Los_Angeles', 'Australia/Sydney']; }
+        const cur = st.tz || 'Europe/Athens'; if (!zs.includes(cur)) zs = [cur, ...zs];
+        return zs.map((z) => `<option value="${esc(z)}"${z === cur ? ' selected' : ''}>${esc(z.replace(/_/g, ' '))}</option>`).join(''); })()}</select>
+      <div class="fhint" id="avTzNow"></div></div>
     <div class="avsec"><b>Διάρκεια ραντεβού</b>
       <select id="avSlot">${[15, 20, 30, 45, 60, 90, 120].map((m) => `<option value="${m}"${+st.slotMinutes === m ? ' selected' : ''}>${m} λεπτά</option>`).join('')}</select></div>
     <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:14px"><button class="btn small primary" id="avSave">Αποθήκευση</button><button class="btn small" id="avOff">Αποσύνδεση</button></div>
@@ -680,12 +685,14 @@ async function renderAvailInto(el) {
         + (r.days.length ? r.days.map((x) => `<div class="avprev"><span>${day(x.date)}</span><span>${x.times.join(' · ')}</span></div>`).join('') : '<div class="fhint">Καμία ελεύθερη ώρα τις επόμενες 7 μέρες.</div>');
     } catch (e) { box.innerHTML = `<b>Τι βλέπει η astra</b><div class="fhint">Δεν διαβάζεται η διαθεσιμότητα (${esc(e.message)}).</div>`; }
   };
+  const tzNow = () => { const z = el.querySelector('#avTz').value; try { el.querySelector('#avTzNow').textContent = 'Η ώρα εκεί τώρα: ' + new Date().toLocaleTimeString('el-GR', { timeZone: z, hour: '2-digit', minute: '2-digit' }) + ' — οι ώρες και τα ραντεβού υπολογίζονται σε αυτή τη ζώνη.'; } catch { /* ok */ } };
+  tzNow(); el.querySelector('#avTz').onchange = tzNow;
   prev();
   el.querySelector('#avSave').onclick = async (e) => {
     const b = e.currentTarget; b.disabled = true;
     const hours = {}; AV_DAYS.forEach(([d]) => { hours[d] = el.querySelector(`[data-avon="${d}"]`).checked ? [el.querySelector(`[data-avfrom="${d}"]`).value, el.querySelector(`[data-avto="${d}"]`).value] : null; });
     const cals = [...el.querySelectorAll('[data-avcal]:checked')].map((x) => x.dataset.avcal);
-    try { await callFunction('clinic-cal', { action: 'settings', hours, slotMinutes: +el.querySelector('#avSlot').value, busyCalendars: cals.length ? cals : ['primary'] }); AV.st = null; alertBox('Αποθηκεύτηκε ✓'); renderAvailInto(el); }
+    try { await callFunction('clinic-cal', { action: 'settings', hours, tz: el.querySelector('#avTz').value, slotMinutes: +el.querySelector('#avSlot').value, busyCalendars: cals.length ? cals : ['primary'] }); AV.st = null; alertBox('Αποθηκεύτηκε ✓'); renderAvailInto(el); }
     catch (err) { alertBox(err.message); b.disabled = false; }
   };
   el.querySelector('#avOff').onclick = async (e) => {

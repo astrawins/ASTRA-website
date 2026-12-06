@@ -1495,7 +1495,8 @@ async function renderSlots(c) {
     if (modalLeadId !== id) return;
     const day = (d) => new Date(d + 'T12:00').toLocaleDateString('el-GR', { weekday: 'short', day: 'numeric', month: 'short' });
     const row = (x) => `<div class="avd"><span>${day(x.date)}</span><div>${x.times.map((t) => `<button class="btn small" data-avail="${x.date}|${t}">${t}</button>`).join('')}</div></div>`;
-    box.innerHTML = head + (r.days.length
+    const tzNote = r.tz && r.tz !== 'Europe/Athens' ? ` <span class="chip plain" title="Οι ώρες είναι στην ώρα της κλινικής και έτσι γράφονται στο ημερολόγιό της">ώρα κλινικής · ${esc(r.tz.replace(/_/g, ' '))}</span>` : '';
+    box.innerHTML = head + tzNote + (r.days.length
       ? `<div style="margin-top:6px">${r.days.slice(0, 4).map(row).join('')}${r.days.length > 4 ? `<details class="avmore"><summary>Επόμενες μέρες (${r.days.length - 4})</summary>${r.days.slice(4).map(row).join('')}</details>` : ''}</div><span class="fhint">Πάτα μια ώρα: μπαίνει ως ραντεβού (${r.slotMinutes}′) και γράφεται στο ημερολόγιο της κλινικής.</span>`
       : '<span class="fhint">Καμία ελεύθερη ώρα τις επόμενες 14 μέρες.</span>');
   } catch (e) { if (modalLeadId === id) box.innerHTML = head + `<span class="fhint">Δεν διαβάζεται η διαθεσιμότητα (${esc(e.message)}).</span>`; }
