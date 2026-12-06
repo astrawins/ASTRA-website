@@ -1500,13 +1500,14 @@ async function renderSlots(c) {
   } catch (e) { if (modalLeadId === id) box.innerHTML = head + `<span class="fhint">Δεν διαβάζεται η διαθεσιμότητα (${esc(e.message)}).</span>`; }
 }
 /* Ό,τι ραντεβού αλλάξει σε κλινική με συνδεδεμένο ημερολόγιο → γράφεται/μετακινείται/σβήνεται στο «Ραντεβού Astra» της (ο server το ξανακάνει κάθε 5′). */
+const noteTag = (v) => { const t = String(v ?? '').trim(); if (!t) return ''; let h = 5381; for (let i = 0; i < t.length; i++) h = ((h * 33) ^ t.charCodeAt(i)) >>> 0; return '|' + h.toString(36); }; // ίδιο με τη function clinic-cal
 let calSyncAt = 0;
 function calSyncMaybe() {
   if (CONFIG.backend !== 'supabase' || Date.now() - calSyncAt < 15000) return;
   const today = todayISO(); const ids = new Set();
   for (const l of S.leads) {
     const c = clinicById(l.clinicId); if (!c || !c.calConnected) continue;
-    const want = l.status === 'rv' && l.nextAction && l.nextAction >= today && l.apptTime ? l.nextAction + '|' + hhmm(l.apptTime) : null;
+    const want = l.status === 'rv' && l.nextAction && l.nextAction >= today && l.apptTime ? l.nextAction + '|' + hhmm(l.apptTime) + noteTag(l.notes) : null;
     if ((want && want !== l.apptEventKey) || (l.apptEventId && ['cancel', 'lost', 'neo', 'noans', 'epik', 'think'].includes(l.status))) ids.add(c.id);
   }
   if (!ids.size) return;
