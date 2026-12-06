@@ -626,6 +626,10 @@ function todayItems() {
   const seen = new Set([...due, ...fresh, ...upcoming, ...stale, ...confirm].map((l) => l.id));
   const inProgress = open.filter((l) => !seen.has(l.id))
     .sort((a, b) => String(a.nextAction || '9999').localeCompare(String(b.nextAction || '9999')) || lastTouch(b) - lastTouch(a));
+  if (new Date().getDay() === 0) { // Κυριακή: μόνο νέα leads για κλήση· τα υπόλοιπα πάνε στο «Σε εξέλιξη» και τη Δευτέρα βγαίνουν εκπρόθεσμα
+    const rest = [...due.filter((l) => l.status !== 'neo'), ...stale, ...confirm].filter((l) => !inProgress.includes(l));
+    return { due: due.filter((l) => l.status === 'neo'), fresh, upcoming, stale: [], confirm: [], inProgress: [...rest, ...inProgress].filter((l, i, a) => a.indexOf(l) === i), remind };
+  }
   return { due, fresh, upcoming, stale, confirm, inProgress, remind };
 }
 /* ===== Follow-up ακολουθία (όρισε ο χρήστης 27/10/2026 — 0 απαντήσεις σε 4η/5η κλήση, άρα κόπηκαν):
@@ -2597,11 +2601,13 @@ try { leadDay = localStorage.getItem('astra-leadday') || 'today'; } catch { /* s
 const isCallLead = (l) => !['rv', 'show', 'won', 'lost', 'neo'].includes(l.status); // θέλει τηλεφώνημα: Δεν απάντησε / Επικοινωνία / No show / Ακύρωση
 const noDate = (l) => isCallLead(l) && !l.nextAction;
 const dueLead = (l) => !!l.nextAction && ((isCallLead(l) && l.nextAction <= todayISO()) || (l.status === 'rv' && l.nextAction < todayISO())); // + ραντεβού που πέρασε χωρίς αποτέλεσμα
-const DAY_VIEWS = { today: (l) => l.status === 'neo' || dueLead(l) || noDate(l), neo: (l) => l.status === 'neo', next: (l) => isCallLead(l) && !!l.nextAction && l.nextAction > todayISO(), nodate: noDate };
+/* Κυριακή (οδηγία 6/12/2026): καλούμε ΜΟΝΟ τα νέα leads. Ό,τι άλλο ήταν για Κυριακή ή έμεινε από πριν εμφανίζεται τη Δευτέρα ως εκπρόθεσμο. */
+const isSunday = () => new Date().getDay() === 0;
+const DAY_VIEWS = { today: (l) => l.status === 'neo' || (!isSunday() && (dueLead(l) || noDate(l))), neo: (l) => l.status === 'neo', next: (l) => isCallLead(l) && !!l.nextAction && l.nextAction > todayISO(), nodate: noDate };
 const leadDayNow = () => ($('flStatus').value || $('flSearch').value.trim() || !DAY_VIEWS[leadDay] ? 'all' : leadDay);
 function renderLeadDayBar() {
   const fc = $('flClinic').value, base = workLeads().filter((l) => !fc || l.clinicId === fc), day = leadDayNow();
-  const n = (k) => base.filter(DAY_VIEWS[k]).length - (k === 'today' ? base.filter(DAY_VIEWS.neo).length : 0), late = base.filter((l) => dueLead(l) && l.nextAction < todayISO()).length, nd = n('nodate');
+  const n = (k) => base.filter(DAY_VIEWS[k]).length - (k === 'today' ? base.filter(DAY_VIEWS.neo).length : 0), late = isSunday() ? 0 : base.filter((l) => dueLead(l) && l.nextAction < todayISO()).length, nd = n('nodate');
   const b = (k, label, cnt, extra = '', cls = '') => `<button type="button" class="seg${day === k ? ' on' : ''}${cls}" data-day="${k}">${label}${cnt === '' ? '' : `<i>${cnt}</i>`}${extra}</button>`;
   $('leadDayBar').innerHTML = b('today', 'Σήμερα', n('today'), late ? `<i class="late" title="Εκπρόθεσμα τηλεφωνήματα">${late}<span class="dsk"> εκπρόθεσμα</span></i>` : '')
     + b('neo', 'Νέα', n('neo')) + b('next', '<span class="dsk">Επόμενες μέρες</span><span class="mob">Επόμενα</span>', n('next')) + b('all', 'Όλα', '')
@@ -2623,7 +2629,8 @@ function dayListHTML(ls, day) {
   if (day === 'next') return [...new Set(ls.map((l) => l.nextAction))].sort().map((d) => sec(dl(d), ls.filter((l) => l.nextAction === d))).join('');
   const t = todayISO();
   const isNew = (l) => l.status === 'neo';
-  return sec('Νέα leads', ls.filter(isNew).sort((a, b) => String(b.createdTime || '').localeCompare(String(a.createdTime || ''))), 'neo')
+  return (isSunday() ? '<div class="lsec" style="display:block"><span class="tmeta" style="font-weight:400">Κυριακή: μόνο τα νέα leads. Τα υπόλοιπα τηλεφωνήματα θα εμφανιστούν αύριο ως εκπρόθεσμα.</span></div>' : '')
+    + sec('Νέα leads', ls.filter(isNew).sort((a, b) => String(b.createdTime || '').localeCompare(String(a.createdTime || ''))), 'neo')
     + sec('<span style="color:var(--crit)">▲</span> Χωρίς επόμενη ενέργεια — βάλε ημέρα', ls.filter(noDate), 'lost')
     + sec('Εκπρόθεσμα', ls.filter((l) => !isNew(l) && l.nextAction && l.nextAction < t), 'lost')
     + sec('Για σήμερα', ls.filter((l) => !isNew(l) && l.nextAction === t));
