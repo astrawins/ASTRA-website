@@ -40,7 +40,7 @@
     if (!text || !GR.test(text) || text.indexOf(WJ) >= 0) return text;
     var l = (EDGE_L.exec(text) || [''])[0], rest = text.slice(l.length), r = (EDGE_R.exec(rest) || [''])[0], core = r ? rest.slice(0, rest.length - r.length) : rest;
     var norm = core.replace(/\s+/g, ' ');
-    var q = function (x) { return x.replace(/([A-Za-z'"”)])\s?;(?=\s|$)/g, '$1?'); }; // ελληνικό ερωτηματικό «;» → «?»
+    var q = function (x) { return x.replace(/([A-Za-z'"”)])\s?;(\s*)$/, '$1?$2'); }; // ελληνικό ερωτηματικό «;» → «?»
     if (Object.prototype.hasOwnProperty.call(exact, norm)) return q(l + exact[norm] + r);
     var out = text.replace(rx, function (m) { return exact[m]; });
     return out === text ? text : q(out);
