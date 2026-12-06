@@ -27,11 +27,10 @@ export async function sendEmail(clientId, { to, subject, html }) {
   return j.id;
 }
 
-/* Email έναρξης (οδηγία 6/12/2026): φεύγει μόλις ο πελάτης υπογράψει και πληρώσει, ΠΡΙΝ από το onboarding call. Λέει τι θα γίνει στο call
-   (προσφορά, πρόσβαση στις διαφημίσεις, κωδικοί portal ζωντανά, σύνδεση ημερολογίου) και τα τρία πράγματα που πρέπει να έχει έτοιμα. */
+/* Email έναρξης (οδηγία 6/12/2026): φεύγει μόλις ο πελάτης υπογράψει και πληρώσει, ΠΡΙΝ από το onboarding call. Λέει μόνο τι πρέπει
+   να έχει έτοιμο (AnyDesk, Google, Facebook, ήσυχος χώρος) — όχι τι θα γίνει στο call. Υπογραφή: η ομάδα, όχι όνομα. */
 export function startEmail({ clinicName }) {
   const subject = 'Astra Marketing — Ξεκινάμε: το onboarding call';
-  const li = (t) => `<p style="font-size:14px;line-height:1.6;color:#2A2118;margin:0 0 8px;">${t}</p>`;
   const html = `<!DOCTYPE html><html lang="el"><body style="margin:0;padding:0;background:#EDDBC4;font-family:Arial,Helvetica,sans-serif;">
   <div style="max-width:560px;margin:0 auto;padding:32px 16px;">
     <div style="background:#221A12;border-radius:14px 14px 0 0;padding:22px 28px;">
@@ -40,11 +39,6 @@ export function startEmail({ clinicName }) {
     <div style="background:#FDFBF7;border-radius:0 0 14px 14px;padding:30px 28px;color:#2A2118;">
       <p style="font-size:17px;font-weight:bold;margin:0 0 6px;">Ξεκινάμε${clinicName ? ' — ' + clinicName : ''}</p>
       <p style="font-size:14px;line-height:1.6;color:#5A4936;margin:0 0 22px;">Λάβαμε το υπογεγραμμένο συμφωνητικό και την πληρωμή σας. Σας ευχαριστούμε για την εμπιστοσύνη. Το επόμενο βήμα είναι το onboarding call που κανονίσαμε, 15–20 λεπτά.</p>
-      <p style="margin:0 0 8px;font-size:12px;letter-spacing:1px;color:#8F5B1C;font-weight:bold;">ΤΙ ΘΑ ΚΑΝΟΥΜΕ ΣΤΟ CALL</p>
-      ${li('Διαμορφώνουμε μαζί την προσφορά που θα προωθήσουμε.')}
-      ${li('Προσθέτουμε τον λογαριασμό μας στις διαφημίσεις σας.')}
-      ${li('Σας στέλνουμε εκείνη τη στιγμή τους κωδικούς για το Client Portal και μπαίνετε μαζί μας.')}
-      <p style="font-size:14px;line-height:1.6;color:#2A2118;margin:0 0 22px;">Συνδέετε το ημερολόγιό σας, ώστε να κλείνουμε ραντεβού μόνο σε ώρες που είστε ελεύθεροι.</p>
       <div style="background:#F4E9D4;border-radius:10px;padding:18px 20px;margin:0 0 22px;">
         <p style="margin:0 0 10px;font-size:12px;letter-spacing:1px;color:#8F5B1C;font-weight:bold;">ΤΙ ΝΑ ΕΧΕΤΕ ΕΤΟΙΜΟ</p>
         <p style="margin:0 0 6px;font-size:14px;line-height:1.5;"><b>1.</b> Το AnyDesk εγκατεστημένο στον υπολογιστή σας (anydesk.com).</p>
@@ -53,7 +47,7 @@ export function startEmail({ clinicName }) {
         <p style="margin:0;font-size:14px;line-height:1.5;"><b>4.</b> Έναν ήσυχο χώρο και καλή σύνδεση στο internet για 15–20 λεπτά.</p>
       </div>
       <p style="font-size:14px;line-height:1.6;color:#5A4936;margin:0 0 22px;">Μετά το call ετοιμάζουμε τη σελίδα και τις διαφημίσεις σας και σας τις στέλνουμε για έγκριση. Η συνεργασία ξεκινά επίσημα την ημέρα που θα τρέξει η πρώτη καμπάνια· από τότε μετράει το τρίμηνο.</p>
-      <p style="font-size:12.5px;line-height:1.6;color:#5A4936;margin:0;">Για οτιδήποτε, απαντήστε σε αυτό το email.<br><b style="color:#2A2118;">Απόστολος Πολλάλης</b> · Astra Marketing · astramarketing.gr</p>
+      <p style="font-size:12.5px;line-height:1.6;color:#5A4936;margin:0;">Για οτιδήποτε, απαντήστε σε αυτό το email.<br><b style="color:#2A2118;">Η ομάδα της Astra Marketing</b> · astramarketing.gr</p>
     </div>
   </div></body></html>`;
   return { subject, html };
