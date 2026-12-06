@@ -7,7 +7,7 @@ import { sheetIdFrom, gidFrom, fetchSheetCSV, parseCSV, mapLeads } from '/app/sh
 import { spreadsheetIdFrom, writeToSheet, readSheetValues } from '/app/shared/gsheets.js';
 import { uploadJsonToDrive, uploadReceipt, trashReceipt, downloadDriveFile, RECEIPTS_FOLDER } from '/app/shared/gdrive.js';
 import { buildXlsx, makeZip, downloadBlob } from '/app/shared/xlsx.js';
-import { sendEmail, welcomeEmail, billingEmail, reportEmail, startEmail } from '/app/shared/gmail.js';
+import { sendEmail, welcomeEmail, billingEmail, reportEmail, startEmail, videoEmail } from '/app/shared/gmail.js';
 import { metaInsights } from '/app/shared/integrations.js';
 import * as gcal from '/app/shared/gcal.js';
 import {
@@ -1785,6 +1785,7 @@ const OB_STEPS_PKG = [
   ['meta', 'Πρόσβαση στο ad account (προστέθηκε ο λογαριασμός μας)'],
   ['portal', 'Email με κωδικούς portal στάλθηκε'],
   ['cal', 'Ο πελάτης σύνδεσε το Google Calendar'],
+  ['videoMail', 'Οδηγίες βίντεο στάλθηκαν (με τον φάκελο Drive της κλινικής)'],
   ['landing', 'Landing page έτοιμη και δοκιμασμένη'],
   ['campaign', 'Πρώτη καμπάνια live'],
 ];
@@ -1943,6 +1944,29 @@ $('btnSaveClinic').onclick = async () => {
   }
   if (d.portalEmail && saved && CONFIG.backend === 'supabase') createPortalAccount(d.portalEmail, saved.id, d.name);
 };
+/* Οδηγίες βίντεο: ο σύνδεσμος Drive της κλινικής αποθηκεύεται στο onboarding.videoDrive· το email φεύγει με το πρότυπο videoEmail. */
+const VIDEO_SAMPLES = []; // [{ label: 'Όνομα κλινικής · θεραπεία', url: 'https://…' }] — βίντεο σημερινών πελατών ως δείγματα
+document.addEventListener('change', async (e) => {
+  const i = e.target.closest('[data-vdrive]'); if (!i) return;
+  const c = clinicById(i.dataset.vdrive); if (!c) return;
+  const v = i.value.trim();
+  if (v && !/^https:\/\/(drive|docs)\.google\.com\//.test(v)) { toast('Ο σύνδεσμος πρέπει να είναι φάκελος Google Drive (https://drive.google.com/…).'); return; }
+  try { await data.update('clinics', c.id, { onboarding: { ...(c.onboarding || {}), videoDrive: v } }); toast('Ο σύνδεσμος Drive αποθηκεύτηκε ✓'); await refresh(); } catch (err) { toast('Δεν αποθηκεύτηκε: ' + err.message); }
+});
+document.addEventListener('click', async (e) => {
+  const b = e.target.closest('[data-vmail]'); if (!b) return;
+  const c = clinicById(b.dataset.vmail); if (!c) return;
+  const to = c.email || c.portalEmail, drive = (c.onboarding || {}).videoDrive;
+  if (!drive) { toast('Κόλλησε πρώτα τον σύνδεσμο του φακέλου Drive της κλινικής.'); return; }
+  if (!to) { toast('Βάλε πρώτα το email της κλινικής στην καρτέλα της.'); return; }
+  if (b.dataset.sure !== '1') { b.dataset.sure = '1'; b.textContent = 'Σίγουρα; Θα σταλεί στο ' + to; setTimeout(() => { b.dataset.sure = ''; b.textContent = '✉ Οδηγίες βίντεο'; }, 3500); return; }
+  b.disabled = true;
+  try {
+    await sendEmail(gcalClient(), { to, ...videoEmail({ clinicName: c.name, driveUrl: drive, samples: VIDEO_SAMPLES }) });
+    await data.update('clinics', c.id, { onboarding: { ...(c.onboarding || {}), videoMail: true } });
+    toast('Οι οδηγίες βίντεο στάλθηκαν στο ' + to + ' ✓'); await refresh();
+  } catch (err) { toast('Δεν στάλθηκε: ' + err.message); b.disabled = false; b.dataset.sure = ''; b.textContent = '✉ Οδηγίες βίντεο'; }
+});
 /* Email έναρξης: μετά την υπογραφή και την πληρωμή, πριν από το onboarding call (πρότυπο startEmail). */
 document.addEventListener('click', async (e) => {
   const b = e.target.closest('[data-startmail]'); if (!b) return;
@@ -2225,6 +2249,9 @@ function renderClinicView() {
       <div class="pill-row">${ls.length ? funnelHTML(ls) : ''}</div>
       ${(() => { const xs = upsOf((u) => u.clinicId === c.id); return xs.length ? `<p><span class="chip won" title="Επιπλέον αγορές ασθενών που φέραμε, μετά το πρώτο ραντεβού">Upsells · ${xs.length} · ${eur(upsSum(xs))}</span> <span class="tmeta">αυτόν τον μήνα ${eur(upsSum(xs.filter((u) => String(u.saleDate).slice(0, 7) === nowMonth())))}</span></p>` : ''; })()}
       ${c.billingModel === 'package' && CONFIG.backend === 'supabase' ? `<p><button class="btn small" data-startmail="${c.id}" title="Μετά την υπογραφή και την πληρωμή: τι θα γίνει στο onboarding call και τι να έχουν έτοιμο (AnyDesk, Google, Facebook)">Email έναρξης${(c.onboarding || {}).startMail ? ' ✓ στάλθηκε' : ''}</button> <span class="tmeta">προς ${esc(c.email || c.portalEmail || '— βάλε email στην καρτέλα')}</span></p>` : ''}
+      ${c.billingModel === 'package' && CONFIG.backend === 'supabase' ? `<div class="scriptbox" style="margin-bottom:10px"><b>Βίντεο για τις διαφημίσεις</b>
+        <div class="tmplrow" style="margin-top:6px"><input data-vdrive="${c.id}" placeholder="Σύνδεσμος φακέλου Google Drive της κλινικής" value="${esc((c.onboarding || {}).videoDrive || '')}" style="flex:1;min-width:200px"><button class="btn small" data-vmail="${c.id}" title="Στέλνει τις οδηγίες για τα βίντεο (μέσα στο email και σε PDF) μαζί με τον φάκελο Drive όπου τα ανεβάζουν">✉ Οδηγίες βίντεο${(c.onboarding || {}).videoMail ? ' ✓ στάλθηκαν' : ''}</button></div>
+        <span class="fhint">Φτιάξε έναν φάκελο στο Drive για την κλινική, δώσ’ του «Όποιος έχει τον σύνδεσμο μπορεί να επεξεργαστεί» και κόλλησε εδώ τον σύνδεσμο.</span></div>` : ''}
       ${c.portalEmail && CONFIG.backend === 'supabase' ? `<p><span class="tmeta">Portal: ${esc(c.portalEmail)}</span> <button class="btn small" data-pwreset="${c.id}" title="Ο πελάτης ξέχασε τον κωδικό: βγαίνει καινούριος και του στέλνεται με email">Νέος κωδικός portal</button></p>` : ''}
       ${c.dealAmount != null || c.calConnected ? `<p><span class="chip ${c.calConnected ? 'show' : 'lost'}">${c.calConnected ? '✓ Ημερολόγιο συνδεδεμένο — βλέπουμε τις ελεύθερες ώρες' : 'Ημερολόγιο: δεν έχει συνδεθεί ακόμη από το portal'}</span></p>` : ''}
       ${c.gcalId ? `<p><a class="btn small" href="${gcalEmbedUrl(c.gcalId)}" target="_blank" rel="noopener">📅 Διαθεσιμότητα γιατρού (Google Calendar)</a></p>` : ''}

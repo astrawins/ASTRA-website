@@ -53,6 +53,52 @@ export function startEmail({ clinicName }) {
   return { subject, html };
 }
 
+/* Οδηγίες βίντεο (οδηγία 6/12/2026): τι βίντεο χρειαζόμαστε από την κλινική για τις διαφημίσεις, μέσα στο email και σε PDF,
+   μαζί με τον προσωπικό της φάκελο Google Drive όπου τα ανεβάζει. samples: [{ label, url }] — βίντεο σημερινών πελατών ως δείγματα. */
+export const VIDEO_PDF_URL = 'https://astramarketing.gr/assets/astra-odigies-video.pdf';
+export function videoEmail({ clinicName, driveUrl, samples = [] }) {
+  const subject = 'Astra Marketing — Τα βίντεο που χρειαζόμαστε από εσάς';
+  const h = (t) => `<p style="margin:0 0 8px;font-size:12px;letter-spacing:1px;color:#8F5B1C;font-weight:bold;">${t}</p>`;
+  const li = (n, b, t) => `<p style="font-size:14px;line-height:1.55;color:#2A2118;margin:0 0 7px;"><b>${n}. ${b}</b> ${t}</p>`;
+  const esc = (v) => String(v || '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+  const html = `<!DOCTYPE html><html lang="el"><body style="margin:0;padding:0;background:#EDDBC4;font-family:Arial,Helvetica,sans-serif;">
+  <div style="max-width:560px;margin:0 auto;padding:32px 16px;">
+    <div style="background:#221A12;border-radius:14px 14px 0 0;padding:22px 28px;">
+      <span style="color:#FDFBF7;font-size:22px;font-weight:bold;letter-spacing:-0.5px;">astra</span>
+    </div>
+    <div style="background:#FDFBF7;border-radius:0 0 14px 14px;padding:30px 28px;color:#2A2118;">
+      <p style="font-size:17px;font-weight:bold;margin:0 0 6px;">Τα βίντεο που χρειαζόμαστε${clinicName ? ' — ' + esc(clinicName) : ''}</p>
+      <p style="font-size:14px;line-height:1.6;color:#5A4936;margin:0 0 22px;">Οι διαφημίσεις που φέρνουν ραντεβού δεν είναι οι «επαγγελματικές». Είναι απλά βίντεο από κινητό, που δείχνουν τον χώρο σας και τη θεραπεία όπως είναι. Χρειάζονται περίπου 20 λεπτά.</p>
+      ${h('ΠΩΣ ΤΡΑΒΑΜΕ')}
+      ${li(1, 'Κινητό όρθιο.', 'Κάθετα, όχι πλάγια.')}
+      ${li(2, 'Καθαρός φακός.', 'Σκουπίστε τον πριν ξεκινήσετε.')}
+      ${li(3, 'Πολύ φως.', 'Από παράθυρο ή με όλα τα φώτα ανοιχτά, όχι με το παράθυρο πίσω από αυτό που τραβάτε.')}
+      ${li(4, 'Σταθερά και αργά.', 'Χωρίς ζουμ. Κάθε πλάνο 10–15 δευτερόλεπτα.')}
+      ${li(5, 'Χωρίς τίποτα πάνω.', 'Όχι μουσική, φίλτρα, κείμενα ή λογότυπα· τα προσθέτουμε εμείς.')}
+      <p style="font-size:14px;line-height:1.55;color:#2A2118;margin:0 0 22px;"><b>6. Ησυχία.</b> Όπου μιλάτε, κλείστε μουσική και μηχανήματα που κάνουν θόρυβο.</p>
+      ${h('ΤΙ ΤΡΑΒΑΜΕ')}
+      ${li(1, 'Η θεραπεία σε εξέλιξη.', 'Η κεφαλή του laser πάνω σε πόδι ή χέρι, ένα κοντινό και ένα πιο μακρινό πλάνο.')}
+      ${li(2, 'Το μηχάνημα.', 'Ένα αργό πλάνο γύρω του και ένα κοντινό στην οθόνη του.')}
+      ${li(3, 'Ο χώρος.', 'Είσοδος, υποδοχή, καμπίνα θεραπείας, σαν να μπαίνει πελάτης.')}
+      ${li(4, 'Εσείς.', '15–20 δευτερόλεπτα στην κάμερα: ποιοι είστε και τι κάνετε στον χώρο σας.')}
+      <p style="font-size:14px;line-height:1.55;color:#2A2118;margin:0 0 22px;"><b>5. Ένας πελάτης σας.</b> Δυο λόγια για την εμπειρία του, αν υπάρχει κάποιος πρόθυμος. Δεν είναι απαραίτητο.</p>
+      ${h('ΤΙ ΝΑ ΠΡΟΣΕΞΕΤΕ')}
+      <p style="font-size:14px;line-height:1.55;color:#5A4936;margin:0 0 22px;">Όποιος φαίνεται ή ακούγεται πρέπει να έχει συμφωνήσει. Να μη φαίνονται στοιχεία άλλων πελατών (οθόνες, ραντεβού, χαρτιά). Όχι «πριν και μετά».</p>
+      ${samples.length ? h('ΔΕΙΓΜΑΤΑ') + `<p style="font-size:14px;line-height:1.7;margin:0 0 22px;">${samples.map((x) => `<a href="${esc(x.url)}" style="color:#6B4526;">▶ ${esc(x.label)}</a>`).join('<br>')}</p>` : ''}
+      <div style="background:#F4E9D4;border-radius:10px;padding:18px 20px;margin:0 0 22px;">
+        <p style="margin:0 0 10px;font-size:12px;letter-spacing:1px;color:#8F5B1C;font-weight:bold;">ΠΩΣ ΜΑΣ ΤΑ ΣΤΕΛΝΕΤΕ</p>
+        <p style="margin:0 0 14px;font-size:14px;line-height:1.55;">Ανεβάστε τα αρχικά αρχεία από τη συλλογή του κινητού στον φάκελό σας στο Google Drive. Μην τα στείλετε μέσω Viber, Messenger ή WhatsApp: τα συμπιέζουν και χαλάει η εικόνα.</p>
+        <table cellpadding="0" cellspacing="0"><tr><td style="background:#6B4526;border-radius:99px;">
+          <a href="${esc(driveUrl)}" style="display:inline-block;padding:12px 28px;color:#FDFBF7;font-size:14px;font-weight:bold;text-decoration:none;">Ανεβάστε τα βίντεο εδώ</a>
+        </td></tr></table>
+      </div>
+      <p style="font-size:13px;line-height:1.6;color:#5A4936;margin:0 0 22px;">Τις ίδιες οδηγίες θα τις βρείτε και σε μία σελίδα για εκτύπωση: <a href="${VIDEO_PDF_URL}" style="color:#6B4526;">Οδηγίες βίντεο (PDF)</a>.</p>
+      <p style="font-size:12.5px;line-height:1.6;color:#5A4936;margin:0;">Για οτιδήποτε, απαντήστε σε αυτό το email.<br>Με εκτίμηση,<br><b style="color:#2A2118;">Η ομάδα της Astra Marketing</b> · astramarketing.gr</p>
+    </div>
+  </div></body></html>`;
+  return { subject, html };
+}
+
 /* Το πρότυπο καλωσορίσματος πελάτη στο Client Portal — Astra branding. */
 export function welcomeEmail({ clinicName, email, password, portalUrl, reset = false }) {
   const subject = reset ? 'Astra Marketing — Ο νέος σας κωδικός' : 'Astra Marketing — Πρόσβαση στον χώρο σας';
