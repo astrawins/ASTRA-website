@@ -1204,7 +1204,22 @@ html[data-glass] details.tmore > summary { background: var(--lg-fill); -webkit-b
 
 /* ===== Client portal: κουμπί βοήθειας + upsells ===== */
 .pheadacts { display: flex; gap: 8px; align-items: center; }
-.upform { display: grid; grid-template-columns: 1.3fr 110px 1.6fr auto; gap: 8px; padding-bottom: 12px; }
-.upform select, .upform input { font-size: 16px; min-width: 0; padding: 7px 9px; border: 1px solid var(--hair); border-radius: 8px; background: var(--card); font-family: inherit; }
-@media (max-width: 640px) { .upform { grid-template-columns: 1fr 1fr; } .upform #upNote, .upform #upAdd { grid-column: 1 / -1; } }
+.upcard { padding: 0; overflow: hidden; }
+.uphead { display: grid; grid-template-columns: auto 1fr; gap: 20px; align-items: center; padding: 20px 22px; }
+.uptotal { font-size: 30px; font-weight: 700; letter-spacing: -.02em; line-height: 1.05; color: var(--good, #3d8b5f); font-variant-numeric: tabular-nums; }
+.upsub { font-size: 12.5px; color: var(--soft); margin-top: 4px; max-width: 220px; }
+.uphint { margin: 0; font-size: 13px; color: var(--soft); max-width: 46ch; justify-self: end; text-wrap: pretty; }
+.upform { display: grid; grid-template-columns: 1.3fr 120px 1.7fr auto; gap: 10px; align-items: end; padding: 16px 22px; background: rgba(0,0,0,.035); border-block: 1px solid var(--hair); }
+.upform .f { margin: 0; }
+.upform select, .upform input { width: 100%; font-size: 16px; min-width: 0; }
+.upform .btn { height: 42px; white-space: nowrap; }
+.uprow { display: grid; grid-template-columns: 1fr auto auto; gap: 16px; align-items: center; padding: 13px 22px; border-bottom: 1px solid var(--hair); }
+.uprow:last-child { border-bottom: 0; }
+.upwho { display: grid; gap: 1px; min-width: 0; }
+.upwho span { font-size: 12.5px; color: var(--soft); overflow-wrap: anywhere; }
+.update { font-size: 12.5px; color: var(--soft); white-space: nowrap; }
+.upamt { font-variant-numeric: tabular-nums; color: var(--good, #3d8b5f); white-space: nowrap; min-width: 84px; text-align: right; }
+.upfoot, .upempty { padding: 12px 22px; font-size: 12.5px; color: var(--soft); border-top: 1px solid var(--hair); }
+.upempty { border-top: 0; }
+@media (max-width: 640px) { .uphead { grid-template-columns: 1fr; gap: 10px; } .uphint { justify-self: start; } .upform { grid-template-columns: 1fr 1fr; } .upform .f:nth-child(3), .upform .btn { grid-column: 1 / -1; } .uprow { grid-template-columns: 1fr auto; } .update { grid-column: 1; grid-row: 2; } .upamt { grid-row: 1 / span 2; grid-column: 2; } }
 #avTz { width: 100%; max-width: 320px; font-size: 16px; }
