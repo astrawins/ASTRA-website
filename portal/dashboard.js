@@ -1847,7 +1847,7 @@ let editClinicId = null;
 $('btnNewClinic').onclick = () => {
   editClinicId = null; $('clinicFormTitle').textContent = 'Νέα κλινική';
   ['cf_name', 'cf_doctor', 'cf_spec', 'cf_phone', 'cf_address', 'cf_mapUrl', 'cf_followSender', 'cf_email', 'cf_portalEmail', 'cf_fee', 'cf_apptFee', 'cf_sharePct', 'cf_dailyBudget', 'cf_monthlyBudget', 'cf_goalLeads', 'cf_goalSales', 'cf_contractStart', 'cf_contractEnd', 'cf_nextTouch', 'cf_tags', 'cf_contacts', 'cf_sheet', 'cf_metaAd', 'cf_metaSince', 'cf_metaFilter', 'cf_spendShare', 'cf_gcalId', 'cf_script', 'cf_templates', 'cf_notes'].forEach((i) => { $(i).value = ''; });
-  $('cf_dealAmount').value = '3000'; $('cf_dealDate').value = todayISO(); $('cf_dealPlan').value = ''; // νέος πελάτης = νέο offer· ρωτάμε πώς πληρώνει
+  $('cf_dealAmount').value = '3000'; $('cf_dealDate').value = todayISO(); $('cf_dealPlan').value = ''; $('cf_billingModel').value = 'package'; // νέος πελάτης = νέο offer· ρωτάμε πώς πληρώνει
   $('clinicForm').hidden = false; $('cf_name').focus();
 };
 $('btnCancelClinic').onclick = () => { $('clinicForm').hidden = true; };
@@ -2155,11 +2155,7 @@ function renderClinicView() {
       </div>
       ${(c.goalLeads || c.goalSales) ? `<div class="card" style="padding:14px 16px;margin-bottom:20px">${goalBar('Leads μήνα', sNow.leads, c.goalLeads)}${goalBar('Πωλήσεις μήνα', sNow.sales, c.goalSales)}</div>` : ''}
       <div class="pill-row">${ls.length ? funnelHTML(ls) : ''}</div>
-      ${c.dealAmount != null ? (() => { const ob = c.clientOnboarding || {}; const st = [['Στοιχεία', !!ob.step1At], ['Πληρωμή', !!c.dealPlan], ['Meta', !!ob.metaDone], ['Ημερολόγιο', !!c.calConnected]];
-        const row = (lb, v) => (v ? `<div><span class="tmeta">${lb}:</span> ${esc(v)}</div>` : '');
-        return `<div class="scriptbox" style="margin-bottom:12px"><b>Onboarding πελάτη · ${st.filter((x) => x[1]).length}/4</b>
-          <div style="display:flex;gap:6px;flex-wrap:wrap;margin:6px 0">${st.map(([lb, ok]) => `<span class="chip ${ok ? 'show' : 'plain'}">${ok ? '✓ ' : ''}${lb}</span>`).join('')}</div>
-          <div style="font-size:12.5px;line-height:1.6">${row('Υπεύθυνος', ob.contact)}${row('Επωνυμία', ob.billingName)}${row('ΑΦΜ', ob.vat)}${row('ΔΟΥ', ob.taxOffice)}${row('Έδρα', ob.billingAddress)}${row('Email τιμολογίων', ob.invoiceEmail)}${row('Facebook', ob.fbPage)}${row('Instagram', ob.instagram)}${row('Ad account', ob.adAccount)}${ob.fbPage && !ob.metaDone ? '<div style="color:var(--crit)">Περιμένει αίτημα συνεργάτη από εμάς στο Meta Business.</div>' : ''}</div></div>`; })() : ''}
+      ${c.dealAmount != null || c.calConnected ? `<p><span class="chip ${c.calConnected ? 'show' : 'lost'}">${c.calConnected ? '✓ Ημερολόγιο συνδεδεμένο — βλέπουμε τις ελεύθερες ώρες' : 'Ημερολόγιο: δεν έχει συνδεθεί ακόμη από το portal'}</span></p>` : ''}
       ${c.gcalId ? `<p><a class="btn small" href="${gcalEmbedUrl(c.gcalId)}" target="_blank" rel="noopener">📅 Διαθεσιμότητα γιατρού (Google Calendar)</a></p>` : ''}
       ${c.script ? `<div class="scriptbox" style="max-width:640px"><b>Σενάριο κλήσης</b>${esc(c.script)}</div>` : ''}`;
   }
@@ -3598,7 +3594,7 @@ function leadFeeOpt(l, c = clinicById(l.clinicId)) {
 /* Αμοιβή Astra = 50 % της καθαρής αξίας (ποσό ÷ 1,24 ΦΠΑ) αυτού που πλήρωσε ο πελάτης (leads.amount)·
    αν δεν έχει καταχωρηθεί ποσό ακόμη, πέφτει στο πακέτο (fee_options) ή στη σταθερή αμοιβή της κλινικής. */
 const feeFromAmount = (amt) => +((+amt || 0) / 1.24 / 2).toFixed(2);
-const leadFee = (l, c = clinicById(l.clinicId)) => { if (c && c.billingModel === 'leads') return 0; if ((+l.amount || 0) > 0 && !(c && c.feeFixed)) return feeFromAmount(l.amount); if (c && c.feeNoAmountZero && !c.feeFixed) return 0; /* Jorge: χωρίς ποσό = ήρθε αλλά δεν ολοκλήρωσε → χωρίς αμοιβή */ const o = leadFeeOpt(l, c); return o ? +o.fee : clinicFee(c); }; // feeFixed (Karma, FACEMED): σταθερή αμοιβή, το ποσό αγοράς δεν την αλλάζει
+const leadFee = (l, c = clinicById(l.clinicId)) => { if (c && (c.billingModel === 'leads' || c.billingModel === 'package')) return 0; /* πακέτο: σταθερή συμφωνία, καμία χρέωση ανά ραντεβού */ if ((+l.amount || 0) > 0 && !(c && c.feeFixed)) return feeFromAmount(l.amount); if (c && c.feeNoAmountZero && !c.feeFixed) return 0; /* Jorge: χωρίς ποσό = ήρθε αλλά δεν ολοκλήρωσε → χωρίς αμοιβή */ const o = leadFeeOpt(l, c); return o ? +o.fee : clinicFee(c); }; // feeFixed (Karma, FACEMED): σταθερή αμοιβή, το ποσό αγοράς δεν την αλλάζει
 const sumFees = (c, ls) => +ls.reduce((s, l) => s + leadFee(l, c), 0).toFixed(2);
 /* «3 × 56,45€ + 1 × 44,35€» για περιγραφές χρέωσης */
 function feeBreakdown(c, ls) {
@@ -3867,7 +3863,7 @@ function weekSales(clinicId, startIso) {
   return S.leads.filter((l) => l.clinicId === clinicId && l.status === 'won' && (+l.amount || 0) > 0 && String(l.saleDate || l.createdTime).slice(0, 10) >= r.start && String(l.saleDate || l.createdTime).slice(0, 10) <= r.end)
     .sort((a, b) => String(a.saleDate || a.createdTime).localeCompare(String(b.saleDate || b.createdTime)));
 }
-const weekItems = (c, w) => (c.billingModel === 'leads' ? [] : isShare(c) ? weekSales(c.id, w) : weekLeads(c.id, w)); // «μόνο leads» = χωρίς χρέωση astra
+const weekItems = (c, w) => (c.billingModel === 'leads' || c.billingModel === 'package' ? [] : isShare(c) ? weekSales(c.id, w) : weekLeads(c.id, w)); // «μόνο leads» = χωρίς χρέωση astra
 const shareNet = (c, ls) => +(ls.reduce((s, l) => s + (+l.amount || 0) / 1.24, 0) * ((+c.sharePct || 50) / 100)).toFixed(2);
 const weekNet = (c, ls) => (isShare(c) ? shareNet(c, ls) : sumFees(c, ls));
 const SEPA_CHIP = { active: ['Εντολή ενεργή', 'won'], pending: ['Αναμονή υπογραφής', 'epik'], '': ['Χωρίς εντολή', 'plain'] };

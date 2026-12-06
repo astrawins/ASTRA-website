@@ -82,6 +82,8 @@ const P_STAGE = {
 };
 let pTab = 'stats';
 let LEADS_ONLY = false, leadsOnlyInit = false;
+/* Χωρίς αμοιβή ανά ραντεβού: «μόνο leads» και «πακέτο» (σταθερή συμφωνία, π.χ. τρίμηνο 3.000 €) — το ορίζει η ομάδα στην καρτέλα της κλινικής. */
+const noFee = () => !!D.clinic && ['leads', 'package'].includes(D.clinic.billingModel);
 let D = { stats: [], camps: [], leads: [] };
 document.getElementById('pTabs').addEventListener('click', (e) => {
   const b = e.target.closest('[data-ptab]'); if (!b) return;
@@ -118,7 +120,8 @@ async function load() {
   document.getElementById('archiveTab').hidden = !D.archive.length;
   document.getElementById('rebooksTab').hidden = !D.rebooks.length;
   const open = D.bills.filter((b) => (b.payStatus || 'pending') !== 'paid').length;
-  document.getElementById('billsTab').hidden = !clinic;
+  document.getElementById('billsTab').hidden = !clinic || clinic.billingModel === 'package';
+  if (clinic && clinic.billingModel === 'package' && pTab === 'bills') pTab = 'stats';
   /* Κλινική «μόνο leads» (billing_model = 'leads'): η γραμματεία διαχειρίζεται η ίδια τα leads — Στατιστικά Meta χωρίς αμοιβή/οφειλές astra. */
   LEADS_ONLY = !!(clinic && clinic.billingModel === 'leads');
   if (LEADS_ONLY) {
@@ -173,9 +176,9 @@ function profitBlock(list, title) {
     <div class="card section">
       ${row('Έσοδα από νέους ασθενείς (χωρίς ΦΠΑ)', eur(rev))}
       ${row('− Διαφημιστική δαπάνη', '− ' + eur(spend))}
-      ${LEADS_ONLY ? '' : row('− Αμοιβή astra', '− ' + eur(fee))}
+      ${noFee() ? '' : row('− Αμοιβή astra', '− ' + eur(fee))}
       ${row('= Καθαρό κέρδος σας', eur(profit), 'color:' + profitColor(profit) + ';font-size:16px')}
-      ${cost > 0 ? row(LEADS_ONLY ? 'Για κάθε 1 € διαφήμισης' : 'Για κάθε 1 € που επενδύσατε (δαπάνη + αμοιβή)', 'πήρατε πίσω ' + (1 + profit / cost).toFixed(2) + ' €') : ''}
+      ${cost > 0 ? row(noFee() ? 'Για κάθε 1 € διαφήμισης' : 'Για κάθε 1 € που επενδύσατε (δαπάνη + αμοιβή)', 'πήρατε πίσω ' + (1 + profit / cost).toFixed(2) + ' €') : ''}
     </div>`;
 }
 function render() {
@@ -212,11 +215,11 @@ function render() {
       ${tile('Κόστος ανά ενδιαφερόμενο', c.cpl ? eur(c.cpl) : '—', 'Cost per Lead')}
       ${tile('Κόστος ανά ραντεβού', c.rv && c.spend ? eur(c.spend / c.rv) : '—', 'Cost per Booking')}
       ${tile('Απόδοση (ROAS)', c.spend > 0 ? (+c.roas).toFixed(2) + '×' : '—', 'έσοδα ÷ δαπάνη')}
-      ${tile('Καθαρό κέρδος σας · ' + mLabel(mk), `<span style="color:${profitColor(profitOf(c))}">${eur(profitOf(c))}</span>`, LEADS_ONLY
+      ${tile('Καθαρό κέρδος σας · ' + mLabel(mk), `<span style="color:${profitColor(profitOf(c))}">${eur(profitOf(c))}</span>`, noFee()
         ? (c.revenue ? 'έσοδα (χωρίς ΦΠΑ) − διαφημιστική δαπάνη' : 'γράψτε το ποσό στο «Ήρθε ✓» για να υπολογιστεί')
         : (c.revenue ? 'μετά τη δαπάνη και την αμοιβή astra' : 'δεν έχουν καταγραφεί έσοδα ακόμη · έσοδα − δαπάνη − αμοιβή astra'))}
       ${LEADS_ONLY ? tile('Προβολές · Clicks', num(c.impressions || 0) + ' · ' + num(c.clicks || 0), c.impressions ? 'CTR ' + (100 * (c.clicks || 0) / c.impressions).toFixed(2) + '%' + (c.clicks && c.spend ? ' · ' + eur(c.spend / c.clicks) + '/click' : '') : '') : ''}
-      ${(() => { const e = currentWeekEstimate(); const open = D.bills.filter((b) => (b.payStatus || 'pending') !== 'paid').reduce((s, b) => s + (+b.gross || 0), 0); return D.clinic && !LEADS_ONLY ? tile('Οφειλή προς astra', eur(open + (e ? e.gross : 0)), (open ? eur(open) + ' ανοιχτό' : 'τίποτα ανοιχτό') + (e ? ' · ' + eur(e.gross) + ' τρέχουσα εβδ.' : '')) : ''; })()}
+      ${(() => { const e = currentWeekEstimate(); const open = D.bills.filter((b) => (b.payStatus || 'pending') !== 'paid').reduce((s, b) => s + (+b.gross || 0), 0); return D.clinic && !noFee() ? tile('Οφειλή προς astra', eur(open + (e ? e.gross : 0)), (open ? eur(open) + ' ανοιχτό' : 'τίποτα ανοιχτό') + (e ? ' · ' + eur(e.gross) + ' τρέχουσα εβδ.' : '')) : ''; })()}
     </div>`;
 
   const funnelHtml = `<h3 class="sectionhead">Η πορεία του μήνα</h3><div class="card section">${funnel(c)}</div>`
@@ -264,7 +267,7 @@ function renderAppts() {
       </div></div>`;
   body.innerHTML = `
     <h3 class="sectionhead" style="margin-top:0">Κλεισμένα ραντεβού <span class="chip rv">${rv.length}</span></h3>
-    <p style="color:var(--soft);font-size:13px;margin:-4px 0 12px">Επιβεβαιώστε ποιοι προσήλθαν — η αμοιβή της astra χρεώνεται μόνο για τα ραντεβού που έγιναν, και η ομάδα μας κάνει follow-up σε όσους δεν ήρθαν. Αν γράψετε και το ποσό που πλήρωσε ο ασθενής, υπολογίζεται το καθαρό σας κέρδος.</p>
+    <p style="color:var(--soft);font-size:13px;margin:-4px 0 12px">Επιβεβαιώστε ποιοι προσήλθαν — ${noFee() ? '' : 'η αμοιβή της astra χρεώνεται μόνο για τα ραντεβού που έγιναν, και '}η ομάδα μας κάνει follow-up σε όσους δεν ήρθαν. Αν γράψετε και το ποσό που πλήρωσε ο ασθενής, υπολογίζεται το καθαρό σας κέρδος.</p>
     <div class="card section">${rv.length ? rv.map(row).join('') : '<div class="empty">Κανένα εκκρεμές ραντεβού.</div>'}</div>
     ${weeks.length ? `<h3 class="sectionhead">Ραντεβού ανά εβδομάδα</h3>
     <p style="color:var(--soft);font-size:13px;margin:-4px 0 12px">Πατήστε μια εβδομάδα για να δείτε ποιοι ήρθαν, ποιοι δεν ήρθαν και πώς βγαίνει η αμοιβή της astra για κάθε ραντεβού.</p>
@@ -453,7 +456,7 @@ function leadFee(c, l) {
   return +o.fee;
 }
 function currentWeekEstimate() {
-  const c = D.clinic; if (!c || c.billingModel === 'leads') return null; // «μόνο leads»: καμία αμοιβή astra
+  const c = D.clinic; if (!c || noFee()) return null; // «μόνο leads»: καμία αμοιβή astra
   const w = thisWeek(); const share = (c.billingModel || 'appointment') === 'share';
   const inWeek = (d) => d && String(d).slice(0, 10) >= w.start && String(d).slice(0, 10) <= w.end;
   const items = share
@@ -492,7 +495,7 @@ function weeksData() {
   }).filter((w) => w.bill || w.came.length || w.free.length || w.missed.length).sort((a, b) => b.start.localeCompare(a.start));
 }
 function weekBlock(w, open) {
-  const c = D.clinic; const b = w.bill; const cur = w.start === thisWeek().start;
+  const c = noFee() ? null : D.clinic; const b = w.bill; const cur = w.start === thisWeek().start; // πακέτο / μόνο leads: χωρίς στήλες αμοιβής
   const share = isShareModel(); const pct = share ? (+c.sharePct || 50) : 50;
   const net = b ? +b.total : +w.came.reduce((s, l) => s + astraFee(l), 0).toFixed(2);
   const vat = b ? +b.vat : +(net * 0.24).toFixed(2); const gross = b ? +b.gross : +(net + vat).toFixed(2);
@@ -541,80 +544,23 @@ function renderBills() {
     + (weeks.length ? weeks.map((w, i) => weekBlock(w, i === 0)).join('') : '<div class="card empty">Καμία εκκαθάριση ακόμα — η πρώτη κλείνει την επόμενη Δευτέρα.</div>')
     + `<p style="color:var(--soft);font-size:12.5px;margin-top:22px">Η πληρωμή γίνεται αυτόματα με την πάγια εντολή SEPA, ή με τραπεζική κατάθεση αν δεν έχει ενεργοποιηθεί. Για οτιδήποτε: info@astramarketing.gr</p>`;
 }
-/* ---- Tab «Ξεκίνημα»: onboarding νέου πελάτη (πακέτο τριμήνου) — 4 βήματα που κάνει μόνος του. Εμφανίζεται όταν η κλινική έχει συμφωνία (deal). ---- */
-const startSteps = () => {
-  const c = D.clinic || {}, ob = c.clientOnboarding || {};
-  return [!!ob.step1At, !!c.dealPlan, !!ob.metaDone, !!(c.calConnected || (AV.st && AV.st.connected))];
-};
+/* ---- Tab «Ξεκίνημα»: το μόνο που κάνει ο νέος πελάτης μόνος του είναι η σύνδεση του ημερολογίου (οδηγία 6/12/2026 — στοιχεία, πληρωμή και
+   Meta γίνονται στο onboarding call). Εμφανίζεται σε κλινικές με συμφωνία, μέχρι να συνδεθεί το ημερολόγιο. ---- */
 let startInit = false;
 function startTabSetup() {
   const c = D.clinic, tab = document.getElementById('startTab'); if (!tab) return;
-  const on = !!(c && c.dealAmount != null);
-  tab.hidden = !on; if (!on) return;
-  const left = startSteps().filter((x) => !x).length;
-  const bd = document.getElementById('startBadge'); bd.textContent = left; bd.style.display = left ? '' : 'none';
-  if (!startInit) { startInit = true; if (left && pTab === 'stats') { pTab = 'start'; document.querySelectorAll('#pTabs button').forEach((x) => x.classList.toggle('on', x.dataset.ptab === pTab)); } }
-}
-async function obSave(p, btn) {
-  if (btn) btn.disabled = true;
-  try { await rest('rpc/client_onboarding_save', { method: 'POST', body: { p } }); await load(); }
-  catch (e) { alertBox(e.message); if (btn) btn.disabled = false; }
+  const on = !!(c && c.dealAmount != null && !c.calConnected);
+  tab.hidden = !on;
+  if (!on) { if (pTab === 'start') pTab = 'stats'; }
+  else if (!startInit) { startInit = true; if (pTab === 'stats') pTab = 'start'; }
+  document.querySelectorAll('#pTabs button').forEach((x) => x.classList.toggle('on', x.dataset.ptab === pTab));
 }
 function renderStart() {
-  const body = document.getElementById('pBody'); const c = D.clinic || {}, ob = c.clientOnboarding || {}; const done = startSteps();
-  const n = done.filter(Boolean).length;
-  const head = (i, title) => `<div class="obhead"><span class="obnum${done[i] ? ' ok' : ''}">${done[i] ? '✓' : i + 1}</span><h3>${title}</h3></div>`;
-  const f = (id, label, val, ph = '', type = 'text') => `<div class="f"><label for="${id}">${label}</label><input id="${id}" type="${type}" value="${esc(val || '')}" placeholder="${esc(ph)}"></div>`;
-  const amount = +c.dealAmount || 3000, third = Math.round(amount / 3);
-  body.innerHTML = `
-    <div class="obwrap">
-      <div class="obintro"><div class="big">${n === 4 ? 'Όλα έτοιμα ✓' : 'Καλώς ήρθατε'}</div>
-        ${n === 4 ? 'Έχουμε ό,τι χρειαζόμαστε. Ξεκινάμε τις καμπάνιες και θα βλέπετε εδώ τα αποτελέσματα.' : 'Τέσσερα σύντομα βήματα για να ξεκινήσουμε. Χρειάζονται περίπου 5 λεπτά.'}
-        <div class="obbar"><i style="width:${n * 25}%"></i></div><div class="fhint">${n} από 4 ολοκληρώθηκαν</div></div>
-
-      <div class="card setcard obstep${done[0] ? ' done' : ''}">${head(0, 'Στοιχεία κλινικής')}
-        <div class="desc">Τη διεύθυνση και το τηλέφωνο τα στέλνουμε στους ενδιαφερόμενους μαζί με το ραντεβού τους. Τα στοιχεία τιμολόγησης μπαίνουν στο τιμολόγιό σας.</div>
-        <div class="obgrid">
-          ${f('ob_address', 'Διεύθυνση κλινικής', c.address, 'Οδός και αριθμός, περιοχή, Τ.Κ.')}
-          ${f('ob_phone', 'Τηλέφωνο κλινικής', c.phone, '', 'tel')}
-          ${f('ob_contact', 'Υπεύθυνος επικοινωνίας', ob.contact, 'Ονοματεπώνυμο')}
-          ${f('ob_billingName', 'Επωνυμία τιμολόγησης', ob.billingName)}
-          ${f('ob_vat', 'ΑΦΜ', ob.vat)}
-          ${f('ob_taxOffice', 'ΔΟΥ', ob.taxOffice)}
-          ${f('ob_billingAddress', 'Διεύθυνση έδρας', ob.billingAddress)}
-          ${f('ob_invoiceEmail', 'Email για τιμολόγια', ob.invoiceEmail, '', 'email')}
-        </div>
-        <button class="btn small primary" id="obSave1">${done[0] ? 'Ενημέρωση' : 'Αποθήκευση'}</button></div>
-
-      <div class="card setcard obstep${done[1] ? ' done' : ''}">${head(1, 'Τρόπος πληρωμής')}
-        ${c.dealPlan
-          ? `<div class="desc">Έχει οριστεί: <b>${c.dealPlan === 'upfront' ? `${eur(amount)} + ΦΠΑ εφάπαξ` : `3 δόσεις των ${eur(third)} + ΦΠΑ, μία κάθε μήνα`}</b>. Το τιμολόγιο σάς έρχεται με email.</div>`
-          : `<div class="desc">Συνεργασία τριών μηνών, ${eur(amount)} + ΦΠΑ συνολικά. Διαλέξτε πώς προτιμάτε να πληρώσετε· το τιμολόγιο σάς έρχεται με email.</div>
-        <div class="obpay"><button class="btn" data-obplan="upfront"><b>${eur(amount)} + ΦΠΑ</b><span>εφάπαξ</span></button><button class="btn" data-obplan="monthly"><b>3 × ${eur(third)} + ΦΠΑ</b><span>μία δόση κάθε μήνα</span></button></div>`}</div>
-
-      <div class="card setcard obstep${done[2] ? ' done' : ''}">${head(2, 'Πρόσβαση στη διαφήμιση')}
-        <div class="desc">Οι διαφημίσεις τρέχουν από τη δική σας σελίδα. Γράψτε μας ποια είναι και θα σας στείλουμε αίτημα συνεργάτη από το Meta Business — εσείς πατάτε μόνο «Αποδοχή».</div>
-        <div class="obgrid">
-          ${f('ob_fbPage', 'Σελίδα Facebook', ob.fbPage, 'facebook.com/…')}
-          ${f('ob_instagram', 'Instagram', ob.instagram, '@…')}
-          ${f('ob_adAccount', 'Διαφημιστικός λογαριασμός (αν υπάρχει)', ob.adAccount, 'π.χ. act_1234567890')}
-        </div>
-        <label class="avrow"><input type="checkbox" id="ob_metaDone"${ob.metaDone ? ' checked' : ''}> Αποδέχτηκα το αίτημα συνεργάτη της astra</label>
-        <button class="btn small primary" id="obSave3" style="margin-top:10px">Αποθήκευση</button></div>
-
-      <div class="card setcard obstep${done[3] ? ' done' : ''}">${head(3, 'Ημερολόγιο')}<div id="obCal"></div></div>
+  const body = document.getElementById('pBody');
+  body.innerHTML = `<div class="obwrap">
+      <div class="obintro"><div class="big">Καλώς ήρθατε</div>Ένα βήμα για να ξεκινήσουμε: συνδέστε το ημερολόγιό σας, ώστε να κλείνουμε ραντεβού μόνο σε ώρες που είστε ελεύθεροι. Χρειάζεται ένα λεπτό.</div>
+      <div class="card setcard" id="obCal"></div>
     </div>`;
-  const v = (id) => document.getElementById(id).value.trim();
-  document.getElementById('obSave1').onclick = (e) => {
-    if (v('ob_address').length < 4 || v('ob_phone').replace(/\D/g, '').length < 10) return alertBox('Συμπληρώστε διεύθυνση και τηλέφωνο κλινικής.');
-    obSave({ address: v('ob_address'), phone: v('ob_phone'), contact: v('ob_contact'), billingName: v('ob_billingName'), vat: v('ob_vat'), taxOffice: v('ob_taxOffice'), billingAddress: v('ob_billingAddress'), invoiceEmail: v('ob_invoiceEmail'), step1At: new Date().toISOString() }, e.currentTarget);
-  };
-  body.querySelectorAll('[data-obplan]').forEach((b) => { b.onclick = () => obSave({ dealPlan: b.dataset.obplan }, b); });
-  document.getElementById('obSave3').onclick = (e) => {
-    if (!v('ob_fbPage') && !v('ob_instagram')) return alertBox('Γράψτε τη σελίδα Facebook ή το Instagram της κλινικής.');
-    const md = document.getElementById('ob_metaDone').checked;
-    obSave({ fbPage: v('ob_fbPage'), instagram: v('ob_instagram'), adAccount: v('ob_adAccount'), metaDone: md, ...(md ? { metaAt: new Date().toISOString() } : {}) }, e.currentTarget);
-  };
   renderAvailInto(document.getElementById('obCal'));
 }
 /* ---- Διαθεσιμότητα για ραντεβού (clinic-cal): η astra βλέπει ΜΟΝΟ ποιες ώρες είναι πιασμένες, όχι τα ραντεβού.
@@ -656,7 +602,7 @@ async function renderAvailInto(el) {
       <div class="fhint" style="margin-top:10px">Στην οθόνη της Google αφήστε τσεκαρισμένα και τα τρία κουτάκια.</div>`;
     el.querySelector('#avConnect').onclick = async (e) => {
       const b = e.currentTarget; b.disabled = true; b.textContent = 'Σύνδεση…';
-      try { await avConnect(st); AV.st = null; AV.cals = null; alertBox('Το ημερολόγιό σας συνδέθηκε ✓'); renderAvailInto(el); }
+      try { await avConnect(st); AV.st = null; AV.cals = null; alertBox('Το ημερολόγιό σας συνδέθηκε ✓'); if (D.clinic) D.clinic.calConnected = true; if (pTab === 'start') { pTab = 'calendar'; startTabSetup(); renderRoot(); } else renderAvailInto(el); }
       catch (err) { alertBox(err.message); b.disabled = false; b.textContent = 'Σύνδεση με Google'; }
     };
     return;
