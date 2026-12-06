@@ -540,6 +540,88 @@ function renderBills() {
     + (weeks.length ? weeks.map((w, i) => weekBlock(w, i === 0)).join('') : '<div class="card empty">Καμία εκκαθάριση ακόμα — η πρώτη κλείνει την επόμενη Δευτέρα.</div>')
     + `<p style="color:var(--soft);font-size:12.5px;margin-top:22px">Η πληρωμή γίνεται αυτόματα με την πάγια εντολή SEPA, ή με τραπεζική κατάθεση αν δεν έχει ενεργοποιηθεί. Για οτιδήποτε: info@astramarketing.gr</p>`;
 }
+/* ---- Διαθεσιμότητα για ραντεβού (clinic-cal): η astra βλέπει ΜΟΝΟ ποιες ώρες είναι πιασμένες, όχι τα ραντεβού.
+   Τρεις στενές άδειες Google: διαθεσιμότητα · ονόματα ημερολογίων · δικό της ημερολόγιο «Ραντεβού Astra» για ό,τι κλείνει η ίδια. ---- */
+const AV = { st: null, cals: null };
+const AV_DAYS = [[1, 'Δευτέρα'], [2, 'Τρίτη'], [3, 'Τετάρτη'], [4, 'Πέμπτη'], [5, 'Παρασκευή'], [6, 'Σάββατο'], [0, 'Κυριακή']];
+async function avStatus(force) {
+  if (AV.st && !force) return AV.st;
+  try { AV.st = await callFunction('clinic-cal', { action: 'status' }); } catch (e) { AV.st = { error: e.message }; }
+  return AV.st;
+}
+function avConnect(st) {
+  return new Promise((resolve, reject) => {
+    if (!st.clientId) return reject(new Error('Η σύνδεση Google δεν έχει ρυθμιστεί ακόμη — ενημερώστε την astra.'));
+    if (!gcal.gisReady()) return reject(new Error('Το Google δεν φόρτωσε — ανανεώστε τη σελίδα.'));
+    google.accounts.oauth2.initCodeClient({
+      client_id: st.clientId, scope: [...st.scopes, 'https://www.googleapis.com/auth/userinfo.email'].join(' '), ux_mode: 'popup',
+      callback: async (resp) => {
+        if (resp.error) return reject(new Error('Η σύνδεση δεν ολοκληρώθηκε.'));
+        try { resolve(await callFunction('clinic-cal', { action: 'save', code: resp.code })); } catch (e) { reject(e); }
+      },
+      error_callback: () => reject(new Error('Η σύνδεση ακυρώθηκε.')),
+    }).requestCode();
+  });
+}
+async function renderAvailInto(el) {
+  el.innerHTML = '<div class="desc">Φόρτωση…</div>';
+  const st = await avStatus();
+  if (st.error) { el.innerHTML = `<div class="desc">Μη διαθέσιμο αυτή τη στιγμή (${esc(st.error)}).</div>`; return; }
+  if (!st.connected) {
+    el.innerHTML = `<h3>Διαθεσιμότητα για ραντεβού</h3>
+      <div class="desc">Συνδέστε μία φορά το Google Calendar σας, ώστε να κλείνουμε ραντεβού μόνο σε ώρες που είστε ελεύθεροι.</div>
+      <ul class="avlist">
+        <li><b>Βλέπουμε μόνο ποιες ώρες είναι πιασμένες.</b> Όχι ονόματα ασθενών, όχι τίτλους, όχι σημειώσεις — η Google δεν μας τα δίνει με αυτή την άδεια.</li>
+        <li><b>Γράφουμε μόνο σε ένα ξεχωριστό ημερολόγιο «Ραντεβού Astra»</b> που δημιουργείται στον λογαριασμό σας. Τα δικά σας ραντεβού δεν αγγίζονται.</li>
+        <li>Αφαιρείτε την πρόσβαση όποτε θέλετε, από εδώ.</li>
+      </ul>
+      <button class="btn primary" id="avConnect">Σύνδεση με Google</button>
+      <div class="fhint" style="margin-top:10px">Στην οθόνη της Google αφήστε τσεκαρισμένα και τα τρία κουτάκια.</div>`;
+    el.querySelector('#avConnect').onclick = async (e) => {
+      const b = e.currentTarget; b.disabled = true; b.textContent = 'Σύνδεση…';
+      try { await avConnect(st); AV.st = null; AV.cals = null; alertBox('Το ημερολόγιό σας συνδέθηκε ✓'); renderAvailInto(el); }
+      catch (err) { alertBox(err.message); b.disabled = false; b.textContent = 'Σύνδεση με Google'; }
+    };
+    return;
+  }
+  if (!AV.cals) { try { AV.cals = (await callFunction('clinic-cal', { action: 'calendars' })).calendars || []; } catch { AV.cals = []; } }
+  const busy = new Set(st.busyCalendars || ['primary']); const h = st.hours || {};
+  el.innerHTML = `<h3>Διαθεσιμότητα για ραντεβού</h3>
+    <div class="desc">Συνδεδεμένο${st.email ? ' (' + esc(st.email) + ')' : ''} ✓ — βλέπουμε μόνο πιασμένες ώρες· τα ραντεβού που κλείνουμε μπαίνουν στο ημερολόγιό σας «Ραντεβού Astra».</div>
+    ${AV.cals.length ? `<div class="avsec"><b>Ποια ημερολόγια δείχνουν ότι είστε απασχολημένοι;</b>
+      ${AV.cals.map((c) => `<label class="avrow"><input type="checkbox" data-avcal="${esc(c.id)}"${busy.has(c.id) ? ' checked' : ''}> ${esc(c.name)}${c.primary ? ' <span class="tmeta">(κύριο)</span>' : ''}</label>`).join('')}</div>` : ''}
+    <div class="avsec"><b>Ώρες που δέχεστε ραντεβού</b>
+      ${AV_DAYS.map(([d, n]) => { const v = h[d]; return `<div class="avday"><label class="avrow"><input type="checkbox" data-avon="${d}"${v ? ' checked' : ''}> ${n}</label>
+        <input type="time" data-avfrom="${d}" value="${v ? v[0] : '10:00'}" step="900"><span>–</span><input type="time" data-avto="${d}" value="${v ? v[1] : '20:00'}" step="900"></div>`; }).join('')}</div>
+    <div class="avsec"><b>Διάρκεια ραντεβού</b>
+      <select id="avSlot">${[15, 20, 30, 45, 60, 90, 120].map((m) => `<option value="${m}"${+st.slotMinutes === m ? ' selected' : ''}>${m} λεπτά</option>`).join('')}</select></div>
+    <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:14px"><button class="btn small primary" id="avSave">Αποθήκευση</button><button class="btn small" id="avOff">Αποσύνδεση</button></div>
+    <div class="avsec" id="avPrev"><b>Τι βλέπει η astra</b><div class="fhint">Φόρτωση…</div></div>`;
+  const prev = async () => {
+    const box = el.querySelector('#avPrev'); if (!box) return;
+    try {
+      const r = await callFunction('clinic-cal', { action: 'slots', days: 7 });
+      const day = (d) => new Date(d + 'T12:00').toLocaleDateString('el-GR', { weekday: 'short', day: 'numeric', month: 'short' });
+      box.innerHTML = '<b>Τι βλέπει η astra</b><div class="fhint">Μόνο αυτές τις ελεύθερες ώρες των επόμενων 7 ημερών:</div>'
+        + (r.days.length ? r.days.map((x) => `<div class="avprev"><span>${day(x.date)}</span><span>${x.times.join(' · ')}</span></div>`).join('') : '<div class="fhint">Καμία ελεύθερη ώρα τις επόμενες 7 μέρες.</div>');
+    } catch (e) { box.innerHTML = `<b>Τι βλέπει η astra</b><div class="fhint">Δεν διαβάζεται η διαθεσιμότητα (${esc(e.message)}).</div>`; }
+  };
+  prev();
+  el.querySelector('#avSave').onclick = async (e) => {
+    const b = e.currentTarget; b.disabled = true;
+    const hours = {}; AV_DAYS.forEach(([d]) => { hours[d] = el.querySelector(`[data-avon="${d}"]`).checked ? [el.querySelector(`[data-avfrom="${d}"]`).value, el.querySelector(`[data-avto="${d}"]`).value] : null; });
+    const cals = [...el.querySelectorAll('[data-avcal]:checked')].map((x) => x.dataset.avcal);
+    try { await callFunction('clinic-cal', { action: 'settings', hours, slotMinutes: +el.querySelector('#avSlot').value, busyCalendars: cals.length ? cals : ['primary'] }); AV.st = null; alertBox('Αποθηκεύτηκε ✓'); renderAvailInto(el); }
+    catch (err) { alertBox(err.message); b.disabled = false; }
+  };
+  el.querySelector('#avOff').onclick = async (e) => {
+    const b = e.currentTarget;
+    if (b.textContent !== 'Σίγουρα;') { b.textContent = 'Σίγουρα;'; setTimeout(() => { b.textContent = 'Αποσύνδεση'; }, 2500); return; }
+    b.disabled = true;
+    try { await callFunction('clinic-cal', { action: 'disconnect' }); AV.st = null; AV.cals = null; alertBox('Η πρόσβαση αφαιρέθηκε.'); renderAvailInto(el); }
+    catch (err) { alertBox(err.message); b.disabled = false; }
+  };
+}
 /* ---- Tab «Ημερολόγιο»: το Google Calendar της κλινικής μέσα στο portal — σύνδεση ΜΙΑ φορά, μετά για πάντα ---- */
 const CAL = { status: null, offset: 0, cache: {}, loading: false };
 const calMonth = () => { const d = new Date(); const x = new Date(d.getFullYear(), d.getMonth() + CAL.offset, 1); return x.getFullYear() + '-' + String(x.getMonth() + 1).padStart(2, '0'); };
@@ -562,18 +644,9 @@ async function renderCal() {
   const st = await calStatus();
   if (pTab !== 'calendar') return;
   if (st.error) { body.innerHTML = `<div class="card empty">Το ημερολόγιο δεν είναι διαθέσιμο αυτή τη στιγμή (${esc(st.error)}).</div>`; return; }
-  if (!st.connected) {
-    body.innerHTML = `<div class="card empty" style="padding:48px 28px">
-        <div class="big">Το ημερολόγιό σας, μέσα στο portal</div>
-        Συνδέστε μία φορά το Google Calendar της κλινικής. Από εκεί και πέρα θα βλέπετε εδώ όλα τα ραντεβού σας και θα προσθέτετε ή θα αλλάζετε ραντεβού απευθείας — αποθηκεύονται στο Google Calendar σας.
-        <div style="margin-top:18px"><button class="btn primary" id="btnCalConnect">Σύνδεση με Google</button></div>
-        <div class="fhint" style="margin-top:12px">Ζητάμε πρόσβαση μόνο στο ημερολόγιο. Μπορείτε να την αφαιρέσετε όποτε θέλετε από το tab «Λογαριασμός».</div>
-      </div>`;
-    document.getElementById('btnCalConnect').onclick = async () => {
-      const b = document.getElementById('btnCalConnect'); b.disabled = true; b.textContent = 'Σύνδεση…';
-      try { await gcal.connectPermanent(st.clientId); CAL.status = null; CAL.cache = {}; alertBox('Το ημερολόγιό σας συνδέθηκε ✓'); renderCal(); }
-      catch (e) { alertBox(e.message); b.disabled = false; b.textContent = 'Σύνδεση με Google'; }
-    };
+  if (!st.connected) { // χωρίς την παλιά (πλήρη) σύνδεση: μόνο η σύνδεση διαθεσιμότητας — η astra δεν βλέπει τα ραντεβού
+    body.innerHTML = '<div class="card setcard" id="avCalCard" style="max-width:640px"></div>';
+    renderAvailInto(document.getElementById('avCalCard'));
     return;
   }
   const mk = calMonth(); loadCalMonth(mk);
@@ -662,8 +735,10 @@ document.getElementById('cevDelete').onclick = async () => {
   b.disabled = false; b.textContent = 'Διαγραφή';
 };
 async function renderAccount() {
+  const av = document.getElementById('avCard'); if (av) renderAvailInto(av);
   const st = await calStatus(); const el = document.getElementById('gcState'); const b = document.getElementById('gcDisconnect');
   el.textContent = st.error ? 'Μη διαθέσιμο αυτή τη στιγμή.' : st.connected ? `Συνδεδεμένο${st.email ? ' (' + st.email + ')' : ''} — τα ραντεβού σας φαίνονται στο tab «Ημερολόγιο».` : 'Δεν έχει συνδεθεί. Η σύνδεση γίνεται από το tab «Ημερολόγιο».';
+  document.getElementById('gcOldCard').hidden = !st.connected; // η παλιά πλήρης σύνδεση φαίνεται μόνο σε όποιον την έχει ήδη
   b.hidden = !st.connected;
   b.onclick = async () => {
     if (b.textContent !== 'Σίγουρα;') { b.textContent = 'Σίγουρα;'; setTimeout(() => { b.textContent = 'Αποσύνδεση Google'; }, 2500); return; }

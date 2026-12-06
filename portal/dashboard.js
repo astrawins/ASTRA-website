@@ -82,6 +82,7 @@ async function refresh() {
     applyRoles();
     updateTodayBadge();
     safeRender();
+    calSyncMaybe();
     if (!booted) { booted = true; onFirstLoad(); maybeBrief(); }
   } catch (e) {
     if (String(e.message).includes('session')) { location.href = '/login/'; return; }
@@ -1475,7 +1476,44 @@ async function availEvents(calId, mk) {
   }
   return availCache[k];
 }
+/* Κλινική με συνδεδεμένη διαθεσιμότητα (clinic-cal): τα πραγματικά ΚΕΝΑ της — ωράριο μείον πιασμένες ώρες. Δεν βλέπουμε τα ραντεβού της. */
+const slotCache = {};
+async function clinicSlots(cid, force) {
+  const hit = slotCache[cid];
+  if (!force && hit && Date.now() - hit.at < 60000) return hit.p;
+  const p = callFunction('clinic-cal', { action: 'slots', clinicId: cid, days: 14 });
+  slotCache[cid] = { at: Date.now(), p }; p.catch(() => { delete slotCache[cid]; });
+  return p;
+}
+async function renderSlots(c) {
+  const box = $('lmAvail'); box.hidden = false; const id = modalLeadId;
+  const head = '<b>Ελεύθερες ώρες κλινικής</b> <span class="chip show" title="Συνδεδεμένο Google Calendar — βλέπουμε μόνο πιασμένες ώρες">ζωντανά</span>';
+  box.innerHTML = head + '<span class="fhint">Φόρτωση…</span>';
+  try {
+    const r = await clinicSlots(c.id);
+    if (modalLeadId !== id) return;
+    const day = (d) => new Date(d + 'T12:00').toLocaleDateString('el-GR', { weekday: 'short', day: 'numeric', month: 'short' });
+    box.innerHTML = head + (r.days.length
+      ? `<div style="margin-top:6px">${r.days.map((x) => `<div class="avd"><span>${day(x.date)}</span><div>${x.times.map((t) => `<button class="btn small" data-avail="${x.date}|${t}">${t}</button>`).join('')}</div></div>`).join('')}</div><span class="fhint">Πάτα μια ώρα: μπαίνει ως ραντεβού (${r.slotMinutes}′) και γράφεται στο ημερολόγιο της κλινικής.</span>`
+      : '<span class="fhint">Καμία ελεύθερη ώρα τις επόμενες 14 μέρες.</span>');
+  } catch (e) { if (modalLeadId === id) box.innerHTML = head + `<span class="fhint">Δεν διαβάζεται η διαθεσιμότητα (${esc(e.message)}).</span>`; }
+}
+/* Ό,τι ραντεβού αλλάξει σε κλινική με συνδεδεμένο ημερολόγιο → γράφεται/μετακινείται/σβήνεται στο «Ραντεβού Astra» της (ο server το ξανακάνει κάθε 5′). */
+let calSyncAt = 0;
+function calSyncMaybe() {
+  if (CONFIG.backend !== 'supabase' || Date.now() - calSyncAt < 15000) return;
+  const today = todayISO(); const ids = new Set();
+  for (const l of S.leads) {
+    const c = clinicById(l.clinicId); if (!c || !c.calConnected) continue;
+    const want = l.status === 'rv' && l.nextAction && l.nextAction >= today && l.apptTime ? l.nextAction + '|' + hhmm(l.apptTime) : null;
+    if ((want && want !== l.apptEventKey) || (l.apptEventId && ['cancel', 'lost', 'neo', 'noans', 'epik', 'think'].includes(l.status))) ids.add(c.id);
+  }
+  if (!ids.size) return;
+  calSyncAt = Date.now();
+  ids.forEach((cid) => { delete slotCache[cid]; callFunction('clinic-cal', { action: 'sync', clinicId: cid }).catch(() => { /* το ξαναδοκιμάζει ο server */ }); });
+}
 async function renderAvail(c) {
+  if (c && c.calConnected) return renderSlots(c);
   const box = $('lmAvail'); const calId = c && c.gcalId;
   box.hidden = !calId; if (!calId) return;
   const openLink = `<a href="${gcalEmbedUrl(calId)}" target="_blank" rel="noopener" style="margin-left:8px;font-weight:400">άνοιγμα ↗</a>`;
@@ -1498,7 +1536,8 @@ $('lmAvail').addEventListener('click', async (e) => {
   const [date, start] = b.dataset.avail.split('|');
   $('lm_next').value = date; $('lm_next').dispatchEvent(new Event('change'));
   if (start) { $('lm_time').value = start; $('lm_time').dispatchEvent(new Event('change')); }
-  toast('Ραντεβού: ' + date + (start ? ' ' + start : '') + ' — όρισε και στάδιο «Ραντεβού».');
+  const st = $('lm_status'); if (st && st.value !== 'rv' && (clinicById((leadById(modalLeadId) || {}).clinicId) || {}).calConnected) { st.value = 'rv'; st.dispatchEvent(new Event('change')); }
+  toast('Ραντεβού: ' + date + (start ? ' ' + start : '') + ((st && st.value === 'rv') ? '' : ' — όρισε και στάδιο «Ραντεβού».'));
 });
 const gcalId = () => SET().gcalCalendarId || gcal.DEFAULT_CAL_ID;
 const gcalCache = {}; // monthKey -> events[] | 'loading' | 'error'

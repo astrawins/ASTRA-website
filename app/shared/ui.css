@@ -1162,3 +1162,22 @@ html[data-glass] details.tmore > summary { background: var(--lg-fill); -webkit-b
   .smscard { background: rgba(253, 251, 247, .9); border-radius: 18px; padding: 14px; box-shadow: 0 1px 2px rgba(107, 69, 38, .06), 0 10px 26px -16px rgba(107, 69, 38, .4); }
   .smscard .followstrip .btn { min-height: 40px; padding-inline: 16px; border-radius: 12px; }
 }
+
+/* ===== Διαθεσιμότητα για ραντεβού (client portal «Λογαριασμός»/«Ημερολόγιο» + καρτέλα lead στο dashboard) ===== */
+.avlist { margin: 0 0 14px; padding-left: 18px; font-size: 13px; line-height: 1.5; }
+.avlist li { margin-bottom: 6px; }
+.avsec { margin-top: 16px; font-size: 13px; }
+.avsec > b { display: block; margin-bottom: 6px; }
+.avrow { display: flex; align-items: center; gap: 8px; padding: 4px 0; cursor: pointer; }
+.avrow input { width: auto; flex: none; }
+.avday { display: flex; align-items: center; gap: 8px; padding: 2px 0; }
+.avday .avrow { flex: 0 0 120px; }
+.avday input[type=time] { width: 112px; flex: none; font-size: 16px; padding: 6px 8px; }
+#avSlot { width: auto; font-size: 16px; }
+.avprev { display: grid; grid-template-columns: 96px 1fr; gap: 10px; padding: 5px 0; border-top: 1px solid var(--line, rgba(0,0,0,.08)); font-size: 12.5px; }
+.avprev span:first-child { color: var(--soft); }
+#lmAvail .avd { display: grid; grid-template-columns: 92px 1fr; gap: 8px; align-items: start; padding: 5px 0; border-top: 1px solid var(--line, rgba(0,0,0,.08)); }
+#lmAvail .avd > span { font-size: 12px; color: var(--soft); padding-top: 5px; }
+#lmAvail .avd > div { display: flex; flex-wrap: wrap; gap: 5px; }
+#lmAvail .avd .btn { min-width: 54px; padding: 4px 8px; }
+@media (max-width: 900px) { #lmAvail .avd { grid-template-columns: 1fr; gap: 2px; } #lmAvail .avd .btn { padding: 7px 10px; } .avday .avrow { flex-basis: 104px; } .avday input[type=time] { width: 100px; } }
