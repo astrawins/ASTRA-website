@@ -5142,6 +5142,10 @@ $('csPeriod').addEventListener('change', renderCallStats);
 const CG_ST = [['neo', 'Νέο', 'neo'], ['noans', 'Δεν σήκωσε', 'noans'], ['talk', 'Μιλήσαμε', 'epik'], ['call', 'Κλήση παρουσίασης', 'rv'], ['offer', 'Προσφορά', 'think'], ['onb', 'Onboarding', 'show'], ['won', 'Πελάτης', 'won'], ['lost', 'Χαμένο', 'lost']];
 /* «Onboarding» (οδηγία 6/12/2026): υπέγραψε και πλήρωσε· το onboarding call κανονίστηκε στο πρώτο call. Μετράει ήδη ως κλεισμένη πώληση. */
 const cgIsWon = (l) => l.status === 'won' || l.status === 'onb';
+/* Από το lead στην καρτέλα κλινικής (οδηγία 6/12/2026): μόλις κλείσει, ένα κουμπί ανοίγει τη φόρμα «Νέα κλινική» προσυμπληρωμένη (όνομα, email,
+   τηλέφωνο, Πακέτο, 3.000 €). Αν υπάρχει ήδη κλινική με το ίδιο όνομα ή email, δείχνει ότι υπάρχει. Το «Email portal» μένει κενό: οι κωδικοί στέλνονται ζωντανά στο onboarding call. */
+const cgClinicOf = (l) => { const n = normTxt(l.name || ''), em = String(l.email || '').trim().toLowerCase(); return S.clinics.find((c) => (n && normTxt(c.name || '') === n) || (em && String(c.email || '').trim().toLowerCase() === em)); };
+const cgClinicBtn = (l) => (cgClinicOf(l) ? `<div class="tmeta" style="margin-top:4px">Καρτέλα κλινικής ✓</div>` : `<div style="margin-top:5px"><button class="btn small" data-cgclinic title="Ανοίγει τη φόρμα νέας κλινικής με τα στοιχεία αυτού του lead">＋ Καρτέλα κλινικής</button></div>`);
 const CG_CATS = { expense: ['Διαφήμιση Meta', 'Εργαλεία / hosting', 'Εξωτερικοί συνεργάτες', 'Άλλο'], income: ['Συντήρηση / hosting', 'Πώληση εκτός lead', 'Άλλο'] };
 const cgMonthOfLead = (l) => monthKey(l.createdAt);
 const cgWonMonth = (l) => monthKey(l.closedAt || l.updatedAt || l.createdAt);
@@ -5217,7 +5221,7 @@ function renderCG() {
       <td><b>${esc(l.name || '—')}</b>${cgSiteHTML(l)}${l.source ? `<div class="tmeta">${esc(l.source)}</div>` : ''}</td>
       <td style="white-space:nowrap">${l.phone ? `${telLink(l.phone)} <button class="copybtn" data-copy="${esc(l.phone)}" title="Αντιγραφή τηλεφώνου" aria-label="Αντιγραφή τηλεφώνου">${COPY_ICON}</button>` : ''}${l.email ? `<div class="tmeta"><a href="mailto:${esc(l.email)}">${esc(l.email)}</a> <button class="copybtn" data-copy="${esc(l.email)}" title="Αντιγραφή email" aria-label="Αντιγραφή email">${COPY_ICON}</button></div>` : ''}</td>
       <td style="white-space:nowrap">${l.meetingAt ? `<button class="btn small" data-cgmeet title="Αλλαγή ή ακύρωση meeting">📅 ${cgMeetLabel(l.meetingAt)}</button>${l.meetingLink ? `<div class="tmeta"><a href="${esc(l.meetingLink)}" target="_blank" rel="noopener">Meet ↗</a> <button class="copybtn" data-copy="${esc(l.meetingLink)}" title="Αντιγραφή συνδέσμου Meet" aria-label="Αντιγραφή συνδέσμου Meet">${COPY_ICON}</button></div>` : ''}` : '<button class="btn small" data-cgmeet title="Κλείσε meeting στο ημερολόγιο">📅 Κλείσε meeting</button>'}</td>
-      <td><select data-cgst aria-label="Στάδιο">${CG_ST.map(([k, label]) => `<option value="${k}"${k === l.status ? ' selected' : ''}>${label}</option>`).join('')}</select>${l.status === 'onb' ? (l.startMailAt ? `<div class="tmeta" style="margin-top:4px">✉ email έναρξης ✓ ${new Date(l.startMailAt).toLocaleDateString('el-GR', { day: 'numeric', month: 'short' })}</div>` : `<div style="margin-top:5px"><button class="btn small primary" data-cgstart title="Μετά την υπογραφή και την πληρωμή: τι θα γίνει στο onboarding call και τι να έχουν έτοιμο">✉ Email έναρξης</button></div>`) : ''}</td>
+      <td><select data-cgst aria-label="Στάδιο">${CG_ST.map(([k, label]) => `<option value="${k}"${k === l.status ? ' selected' : ''}>${label}</option>`).join('')}</select>${l.status === 'onb' ? (l.startMailAt ? `<div class="tmeta" style="margin-top:4px">✉ email έναρξης ✓ ${new Date(l.startMailAt).toLocaleDateString('el-GR', { day: 'numeric', month: 'short' })}</div>` : `<div style="margin-top:5px"><button class="btn small primary" data-cgstart title="Μετά την υπογραφή και την πληρωμή: τι να έχουν έτοιμο για το onboarding call">✉ Email έναρξης</button></div>`) : ''}${cgIsWon(l) ? cgClinicBtn(l) : ''}</td>
       <td class="num"><input class="amt" data-cgamt inputmode="decimal" aria-label="Αξία πώλησης" value="${+l.amount ? String(+l.amount).replace('.', ',') : ''}" placeholder="Αξία €"></td>
       <td>${l.clientNotes ? `<div class="cgclient" title="Σημειώσεις πελάτη: ό,τι έγραψε ο ίδιος στη φόρμα και από πού ήρθε. Δεν αλλάζουν."><span>Πελάτης</span>${esc(l.clientNotes)}</div>` : ''}<input class="note" data-cgnote aria-label="Δικές μας σημειώσεις" placeholder="Δικές μας σημειώσεις…" value="${esc(l.notes || '')}"></td>
       <td><button class="btn small" data-cgdel title="Διαγραφή lead">✕</button></td></tr>`).join('')}</tbody></table>`
@@ -5295,6 +5299,16 @@ $('tab-clinicgrowth').addEventListener('change', (e) => {
 });
 $('tab-clinicgrowth').addEventListener('click', async (e) => {
   const t = e.target;
+  if (t.closest('[data-cgclinic]')) { // κλεισμένο lead → φόρμα νέας κλινικής, προσυμπληρωμένη
+    const tr = t.closest('tr[data-cg]'), l = tr && S.cgLeads.find((x) => x.id === tr.dataset.cg); if (!l) return;
+    showTab('clinics'); $('btnNewClinic').click();
+    $('cf_name').value = l.name || ''; $('cf_email').value = l.email || ''; $('cf_phone').value = l.phone || '';
+    if (+l.amount > 0) $('cf_dealAmount').value = String(+l.amount);
+    if ($('cf_notes')) $('cf_notes').value = [l.website ? 'Site: ' + l.website : '', l.clientNotes || '', l.notes || ''].filter(Boolean).join('\n');
+    window.scrollTo({ top: 0 });
+    toast('Διάλεξε τρόπο πληρωμής και αποθήκευσε. Το «Email portal» βάλ’ το στο onboarding call — τότε φεύγουν οι κωδικοί.');
+    return;
+  }
   if (t.closest('[data-cgstart]')) { // στάδιο Onboarding → email έναρξης στο lead
     const b = t.closest('[data-cgstart]'), tr = b.closest('tr[data-cg]'), l = tr && S.cgLeads.find((x) => x.id === tr.dataset.cg); if (!l) return;
     if (!l.email) { toast('Δεν υπάρχει email σε αυτό το lead.'); return; }
