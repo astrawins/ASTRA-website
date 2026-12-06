@@ -1778,9 +1778,21 @@ const OB_STEPS = [
   ['campaign', 'Πρώτη καμπάνια live'],
   ['report', 'Αναφορά 1ου μήνα στάλθηκε'],
 ];
+/* Νέο offer (μοντέλο «Πακέτο», 12/2026): τα βήματα του delivery με τη σειρά που γίνονται — onboarding call με AnyDesk, πρόσβαση Meta,
+   email με κωδικούς, ο πελάτης συνδέει ημερολόγιο, landing page, πρώτη καμπάνια. Τρία τσεκάρονται μόνα τους. */
+const OB_STEPS_PKG = [
+  ['call', 'Onboarding call έγινε'],
+  ['meta', 'Πρόσβαση στο ad account (προστέθηκε ο λογαριασμός μας)'],
+  ['portal', 'Email με κωδικούς portal στάλθηκε'],
+  ['cal', 'Ο πελάτης σύνδεσε το Google Calendar'],
+  ['landing', 'Landing page έτοιμη και δοκιμασμένη'],
+  ['campaign', 'Πρώτη καμπάνια live'],
+];
+const OB_AUTO = { sheet: (c) => !!c.sheetId, meta: (c) => !!c.metaAdAccount, portal: (c) => !!c.portalEmail, cal: (c) => !!c.calConnected };
 let obClinicId = null;
 function obState(c) {
   const ob = c.onboarding || {};
+  if (c.billingModel === 'package') return OB_STEPS_PKG.map(([k, lb]) => [k, lb, !!(ob[k] || (OB_AUTO[k] && OB_AUTO[k](c)))]);
   return OB_STEPS.map(([k, lb]) => [k, lb, k === 'sheet' ? !!(ob[k] || c.sheetId) : k === 'meta' ? !!(ob[k] || c.metaAdAccount) : !!ob[k]]);
 }
 function openObModal(id) {
@@ -1788,7 +1800,7 @@ function openObModal(id) {
   obClinicId = id;
   $('obName').textContent = 'Setup · ' + c.name;
   $('obSteps').innerHTML = obState(c).map(([k, lb, done]) => `
-    <label class="obrow ${done ? 'done' : ''}"><input type="checkbox" data-ob="${k}"${done ? ' checked' : ''}><span>${lb}</span>${(k === 'sheet' && c.sheetId) || (k === 'meta' && c.metaAdAccount) ? '<span class="auto">αυτόματο ✓</span>' : ''}</label>`).join('');
+    <label class="obrow ${done ? 'done' : ''}"><input type="checkbox" data-ob="${k}"${done ? ' checked' : ''}><span>${lb}</span>${OB_AUTO[k] && OB_AUTO[k](c) && (c.billingModel === 'package' || k === 'sheet' || k === 'meta') ? '<span class="auto">αυτόματο ✓</span>' : ''}</label>`).join('');
   $('obModal').hidden = false;
 }
 $('obClose').onclick = () => { $('obModal').hidden = true; obClinicId = null; };
