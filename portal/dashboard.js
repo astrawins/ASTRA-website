@@ -1931,6 +1931,21 @@ $('btnSaveClinic').onclick = async () => {
   }
   if (d.portalEmail && saved && CONFIG.backend === 'supabase') createPortalAccount(d.portalEmail, saved.id, d.name);
 };
+/* Ο πελάτης ξέχασε τον κωδικό του: νέος κωδικός (ο παλιός παύει), email στον πελάτη και αντίγραφο στο clipboard. */
+document.addEventListener('click', async (e) => {
+  const b = e.target.closest('[data-pwreset]'); if (!b) return;
+  const c = clinicById(b.dataset.pwreset); if (!c) return;
+  if (b.dataset.sure !== '1') { b.dataset.sure = '1'; b.textContent = 'Σίγουρα; Ο παλιός κωδικός θα πάψει να ισχύει'; setTimeout(() => { b.dataset.sure = ''; b.textContent = 'Νέος κωδικός portal'; }, 3500); return; }
+  b.disabled = true;
+  try {
+    const res = await callFunction('create-client', { action: 'reset', clinicId: c.id, email: c.portalEmail });
+    const portalUrl = location.origin + '/client-portal/';
+    try { await navigator.clipboard.writeText(`Astra Client Portal\n${portalUrl}\nEmail: ${res.email}\nΚωδικός: ${res.password}`); } catch { /* ok */ }
+    try { await sendEmail(gcalClient(), { to: res.email, ...welcomeEmail({ clinicName: c.name, email: res.email, password: res.password, portalUrl, reset: true }) }); toast('Νέος κωδικός: στάλθηκε με email στον πελάτη και αντιγράφηκε ✓'); }
+    catch (err) { toast('Νέος κωδικός ΟΚ, αλλά το email δεν στάλθηκε (' + err.message + ') — τα στοιχεία είναι στο clipboard.'); }
+  } catch (err) { toast('Δεν άλλαξε ο κωδικός: ' + err.message); }
+  b.disabled = false; b.dataset.sure = ''; b.textContent = 'Νέος κωδικός portal';
+});
 /* Λογαριασμός Client Portal μέσω edge function (μόνο ομάδα). */
 async function createPortalAccount(email, clinicId, clinicName) {
   let res;
@@ -2184,6 +2199,7 @@ function renderClinicView() {
       ${(c.goalLeads || c.goalSales) ? `<div class="card" style="padding:14px 16px;margin-bottom:20px">${goalBar('Leads μήνα', sNow.leads, c.goalLeads)}${goalBar('Πωλήσεις μήνα', sNow.sales, c.goalSales)}</div>` : ''}
       <div class="pill-row">${ls.length ? funnelHTML(ls) : ''}</div>
       ${(() => { const xs = upsOf((u) => u.clinicId === c.id); return xs.length ? `<p><span class="chip won" title="Επιπλέον αγορές ασθενών που φέραμε, μετά το πρώτο ραντεβού">Upsells · ${xs.length} · ${eur(upsSum(xs))}</span> <span class="tmeta">αυτόν τον μήνα ${eur(upsSum(xs.filter((u) => String(u.saleDate).slice(0, 7) === nowMonth())))}</span></p>` : ''; })()}
+      ${c.portalEmail && CONFIG.backend === 'supabase' ? `<p><span class="tmeta">Portal: ${esc(c.portalEmail)}</span> <button class="btn small" data-pwreset="${c.id}" title="Ο πελάτης ξέχασε τον κωδικό: βγαίνει καινούριος και του στέλνεται με email">Νέος κωδικός portal</button></p>` : ''}
       ${c.dealAmount != null || c.calConnected ? `<p><span class="chip ${c.calConnected ? 'show' : 'lost'}">${c.calConnected ? '✓ Ημερολόγιο συνδεδεμένο — βλέπουμε τις ελεύθερες ώρες' : 'Ημερολόγιο: δεν έχει συνδεθεί ακόμη από το portal'}</span></p>` : ''}
       ${c.gcalId ? `<p><a class="btn small" href="${gcalEmbedUrl(c.gcalId)}" target="_blank" rel="noopener">📅 Διαθεσιμότητα γιατρού (Google Calendar)</a></p>` : ''}
       ${c.script ? `<div class="scriptbox" style="max-width:640px"><b>Σενάριο κλήσης</b>${esc(c.script)}</div>` : ''}`;
