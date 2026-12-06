@@ -13,6 +13,7 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Archivo:wght@400;500;600;700&family=Spline+Sans+Mono:wght@400;500&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="/app/shared/ui.css">
+<script src="/app/shared/i18n.js"></script>
 <script src="/app/shared/nozoom.js"></script>
 </head>
 <body>
@@ -25,6 +26,7 @@
     <div class="f"><label for="password">Κωδικός</label><input id="password" type="password" autocomplete="current-password" required></div>
     <button class="btn primary" id="btnLogin" type="submit">Είσοδος</button>
     <div class="login-err" id="err" hidden></div>
+    <div class="login-lang" data-noi18n><a href="/login/?lang=el">Ελληνικά</a> · <a href="/login/?lang=en">English</a></div>
   </form>
 </div>
 <script type="module" src="./login.js"></script>

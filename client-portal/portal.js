@@ -616,7 +616,7 @@ async function renderAvailInto(el) {
   };
   el.querySelector('#avOff').onclick = async (e) => {
     const b = e.currentTarget;
-    if (b.textContent !== 'Σίγουρα;') { b.textContent = 'Σίγουρα;'; setTimeout(() => { b.textContent = 'Αποσύνδεση'; }, 2500); return; }
+    if (!txtIs(b, 'Σίγουρα;')) { b.textContent = 'Σίγουρα;'; setTimeout(() => { b.textContent = 'Αποσύνδεση'; }, 2500); return; }
     b.disabled = true;
     try { await callFunction('clinic-cal', { action: 'disconnect' }); AV.st = null; AV.cals = null; alertBox('Η πρόσβαση αφαιρέθηκε.'); renderAvailInto(el); }
     catch (err) { alertBox(err.message); b.disabled = false; }
@@ -728,7 +728,7 @@ document.getElementById('cevSave').onclick = async () => {
 };
 document.getElementById('cevDelete').onclick = async () => {
   const b = document.getElementById('cevDelete');
-  if (b.textContent !== 'Σίγουρα;') { b.textContent = 'Σίγουρα;'; setTimeout(() => { b.textContent = 'Διαγραφή'; }, 2500); return; }
+  if (!txtIs(b, 'Σίγουρα;')) { b.textContent = 'Σίγουρα;'; setTimeout(() => { b.textContent = 'Διαγραφή'; }, 2500); return; }
   b.disabled = true;
   try { await gcal.deleteEvent(CAL.status.clientId, CAL.status.calendarId || 'primary', cevId); CAL.cache = {}; document.getElementById('cevModal').hidden = true; alertBox('Το ραντεβού διαγράφηκε.'); renderCal(); }
   catch (e) { alertBox(e.message); }
@@ -741,7 +741,7 @@ async function renderAccount() {
   document.getElementById('gcOldCard').hidden = !st.connected; // η παλιά πλήρης σύνδεση φαίνεται μόνο σε όποιον την έχει ήδη
   b.hidden = !st.connected;
   b.onclick = async () => {
-    if (b.textContent !== 'Σίγουρα;') { b.textContent = 'Σίγουρα;'; setTimeout(() => { b.textContent = 'Αποσύνδεση Google'; }, 2500); return; }
+    if (!txtIs(b, 'Σίγουρα;')) { b.textContent = 'Σίγουρα;'; setTimeout(() => { b.textContent = 'Αποσύνδεση Google'; }, 2500); return; }
     b.disabled = true;
     try { await callFunction('client-gcal-auth', { action: 'disconnect' }); gcal.dropTok(); CAL.status = null; CAL.cache = {}; alertBox('Το Google Calendar αποσυνδέθηκε.'); renderAccount(); }
     catch (e) { alertBox(e.message); }

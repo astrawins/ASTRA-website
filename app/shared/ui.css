@@ -1181,3 +1181,5 @@ html[data-glass] details.tmore > summary { background: var(--lg-fill); -webkit-b
 #lmAvail .avd > div { display: flex; flex-wrap: wrap; gap: 5px; }
 #lmAvail .avd .btn { min-width: 54px; padding: 4px 8px; }
 @media (max-width: 900px) { #lmAvail .avd { grid-template-columns: 1fr; gap: 2px; } #lmAvail .avd .btn { padding: 7px 10px; } .avday .avrow { flex-basis: 104px; } .avday input[type=time] { width: 100px; } }
+.login-lang { margin-top: 14px; font-size: 12.5px; text-align: center; color: var(--soft); }
+.login-lang a { color: inherit; }
