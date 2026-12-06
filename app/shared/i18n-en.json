@@ -378,5 +378,9 @@
  "Διαλέξτε ασθενή.": "Choose a patient.",
  "Γράψτε το ποσό.": "Enter the amount.",
  "Το upsell καταγράφηκε ✓": "Upsell recorded ✓",
- "Το upsell καταγράφηκε": "Upsell recorded"
+ "Το upsell καταγράφηκε": "Upsell recorded",
+ "Η αποστολή δεν είναι διαθέσιμη αυτή τη στιγμή — γράψτε μας στο info@astramarketing.gr.": "Sending isn't available right now — please email us at info@astramarketing.gr.",
+ "Η αποστολή απέτυχε — δοκιμάστε ξανά ή γράψτε μας στο info@astramarketing.gr.": "Sending failed — try again or email us at info@astramarketing.gr.",
+ "Η σύνδεση δεν ολοκληρώθηκε — δοκιμάστε ξανά.": "The connection wasn't completed — please try again.",
+ "Χρειάζονται και οι τρεις άδειες (τσεκαρισμένα όλα τα κουτάκια στην οθόνη της Google). Δοκιμάστε ξανά.": "All three permissions are needed (keep every box checked on the Google screen). Please try again."
 }

@@ -12,7 +12,8 @@ export const todayISO = () => localISO(new Date());
 export const monthKey = (d) => String(d || '').slice(0, 7);
 export const nowMonth = () => localISO(new Date()).slice(0, 7);
 export const GR_MONTHS = ['Ιαν', 'Φεβ', 'Μάρ', 'Απρ', 'Μάι', 'Ιούν', 'Ιούλ', 'Αύγ', 'Σεπ', 'Οκτ', 'Νοέ', 'Δεκ'];
-export const mLabel = (k) => { const [y, m] = String(k).split('-'); return GR_MONTHS[+m - 1] + ' ’' + String(y).slice(2); };
+const EN_MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+export const mLabel = (k) => { const [y, m] = String(k).split('-'); return ((typeof window !== 'undefined' && window.ASTRA_LANG === 'en') ? EN_MONTHS : GR_MONTHS)[+m - 1] + ' ’' + String(y).slice(2); }; // αγγλικά στο client portal όταν η γλώσσα είναι en (shared/i18n.js)
 export function lastMonths(n) {
   const out = []; const d = new Date(); d.setDate(1);
   for (let i = n - 1; i >= 0; i--) { const x = new Date(d.getFullYear(), d.getMonth() - i, 1); out.push(localISO(x).slice(0, 7)); }
