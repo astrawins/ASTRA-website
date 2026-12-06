@@ -39,7 +39,7 @@ export function welcomeEmail({ clinicName, email, password, portalUrl, reset = f
     <div style="background:#FDFBF7;border-radius:0 0 14px 14px;padding:30px 28px;color:#2A2118;">
       <p style="font-size:17px;font-weight:bold;margin:0 0 6px;">${reset ? 'Ο νέος σας κωδικός' : 'Καλωσήρθατε'}${clinicName ? ' — ' + clinicName : ''}${reset ? '' : '!'}</p>
       <p style="font-size:14px;line-height:1.6;color:#5A4936;margin:0 0 22px;">
-        ${reset ? 'Ορίσαμε νέο κωδικό για τον χώρο σας· ο προηγούμενος δεν ισχύει πια.' : 'Δημιουργήσαμε τον προσωπικό σας χώρο. Χρειάζονται δύο βήματα, περίπου δύο λεπτά: <b>1)</b> συνδεθείτε και συνδέστε το Google Calendar σας, ώστε να κλείνουμε ραντεβού μόνο σε ώρες που είστε ελεύθεροι· <b>2)</b> αλλάξτε τον κωδικό σας από την καρτέλα «Λογαριασμός». Από εκεί και πέρα θα βλέπετε ζωντανά τα νέα ενδιαφερόμενα άτομα, τα ραντεβού και την απόδοση των καμπανιών σας.'}
+        ${reset ? 'Ορίσαμε νέο κωδικό για τον χώρο σας· ο προηγούμενος δεν ισχύει πια.' : 'Χαιρόμαστε που ξεκινάμε μαζί. Σας ετοιμάσαμε τον προσωπικό σας χώρο στο Client Portal της Astra. Για να ξεκινήσουν τα ραντεβού χρειαζόμαστε δύο πράγματα από εσάς, που παίρνουν περίπου δύο λεπτά.'}
       </p>
       <div style="background:#F4E9D4;border-radius:10px;padding:18px 20px;margin:0 0 22px;">
         <p style="margin:0 0 10px;font-size:12px;letter-spacing:1px;color:#8F5B1C;font-weight:bold;">ΣΤΟΙΧΕΙΑ ΣΥΝΔΕΣΗΣ</p>
@@ -50,8 +50,13 @@ export function welcomeEmail({ clinicName, email, password, portalUrl, reset = f
       <table cellpadding="0" cellspacing="0" style="margin:0 0 24px;"><tr><td style="background:#6B4526;border-radius:99px;">
         <a href="${portalUrl}" style="display:inline-block;padding:12px 28px;color:#FDFBF7;font-size:14px;font-weight:bold;text-decoration:none;">Είσοδος στον χώρο σας</a>
       </td></tr></table>
+      ${reset ? '' : `<p style="margin:0 0 8px;font-size:12px;letter-spacing:1px;color:#8F5B1C;font-weight:bold;">ΤΑ ΔΥΟ ΒΗΜΑΤΑ</p>
+      <p style="font-size:14px;line-height:1.6;color:#2A2118;margin:0 0 8px;"><b>1. Συνδέστε το Google Calendar σας.</b> Μόλις μπείτε, θα το δείτε στην πρώτη οθόνη. Βλέπουμε μόνο ποιες ώρες είναι ελεύθερες — όχι ονόματα ασθενών, όχι το περιεχόμενο των ραντεβού σας. Ό,τι κλείνουμε εμείς μπαίνει σε ξεχωριστό ημερολόγιο «Ραντεβού Astra».</p>
+      <p style="font-size:14px;line-height:1.6;color:#2A2118;margin:0 0 22px;"><b>2. Αλλάξτε τον κωδικό σας</b> από την καρτέλα «Λογαριασμός».</p>
+      <p style="margin:0 0 8px;font-size:12px;letter-spacing:1px;color:#8F5B1C;font-weight:bold;">ΤΙ ΑΚΟΛΟΥΘΕΙ</p>
+      <p style="font-size:14px;line-height:1.6;color:#5A4936;margin:0 0 22px;">Ετοιμάζουμε τη σελίδα και τις διαφημίσεις σας και σας τις στέλνουμε για έγκριση. Μόλις ξεκινήσουν, καλούμε εμείς όσους ενδιαφερθούν και κλείνουμε τα ραντεβού στο ημερολόγιό σας. Μετά από κάθε ραντεβού σημειώνετε στο portal αν ο πελάτης ήρθε, για να ξέρουμε ποιους να ξανακαλέσουμε. Αν χρειαστείτε οτιδήποτε, το κουμπί «Χρειάζεστε βοήθεια;» μέσα στο portal φτάνει κατευθείαν σε εμάς.</p>`}
       <p style="font-size:12.5px;line-height:1.6;color:#5A4936;margin:0;">
-        Τα στοιχεία είναι προσωπικά — μη τα κοινοποιείτε. Μετά τη σύνδεση, αλλάξτε τον κωδικό σας από την καρτέλα «Λογαριασμός». Για οποιαδήποτε απορία, απαντήστε σε αυτό το email
+        Τα στοιχεία είναι προσωπικά — μη τα κοινοποιείτε. Για οποιαδήποτε απορία, απαντήστε σε αυτό το email
         ή καλέστε μας. Με εκτίμηση,<br><b style="color:#2A2118;">Η ομάδα της Astra Marketing</b> · astramarketing.gr
       </p>
     </div>
