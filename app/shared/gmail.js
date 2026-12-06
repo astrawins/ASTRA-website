@@ -39,7 +39,7 @@ export function startEmail({ clinicName }) {
     </div>
     <div style="background:#FDFBF7;border-radius:0 0 14px 14px;padding:30px 28px;color:#2A2118;">
       <p style="font-size:17px;font-weight:bold;margin:0 0 6px;">Ξεκινάμε${clinicName ? ' — ' + clinicName : ''}</p>
-      <p style="font-size:14px;line-height:1.6;color:#5A4936;margin:0 0 22px;">Λάβαμε το υπογεγραμμένο συμφωνητικό και την πληρωμή σας. Σας ευχαριστούμε για την εμπιστοσύνη. Το πρώτο βήμα είναι ένα onboarding call, περίπου 30 λεπτά· θα επικοινωνήσουμε μαζί σας για να κλείσουμε την ώρα που σας βολεύει.</p>
+      <p style="font-size:14px;line-height:1.6;color:#5A4936;margin:0 0 22px;">Λάβαμε το υπογεγραμμένο συμφωνητικό και την πληρωμή σας. Σας ευχαριστούμε για την εμπιστοσύνη. Το επόμενο βήμα είναι το onboarding call που κανονίσαμε, 15–20 λεπτά.</p>
       <p style="margin:0 0 8px;font-size:12px;letter-spacing:1px;color:#8F5B1C;font-weight:bold;">ΤΙ ΘΑ ΚΑΝΟΥΜΕ ΣΤΟ CALL</p>
       ${li('Διαμορφώνουμε μαζί την προσφορά που θα προωθήσουμε.')}
       ${li('Προσθέτουμε τον λογαριασμό μας στις διαφημίσεις σας.')}
@@ -49,7 +49,8 @@ export function startEmail({ clinicName }) {
         <p style="margin:0 0 10px;font-size:12px;letter-spacing:1px;color:#8F5B1C;font-weight:bold;">ΤΙ ΝΑ ΕΧΕΤΕ ΕΤΟΙΜΟ</p>
         <p style="margin:0 0 6px;font-size:14px;line-height:1.5;"><b>1.</b> Το AnyDesk εγκατεστημένο στον υπολογιστή σας (anydesk.com).</p>
         <p style="margin:0 0 6px;font-size:14px;line-height:1.5;"><b>2.</b> Συνδεδεμένο τον λογαριασμό Google που έχει το Google Calendar των ραντεβού σας.</p>
-        <p style="margin:0;font-size:14px;line-height:1.5;"><b>3.</b> Συνδεδεμένο τον λογαριασμό Facebook της κλινικής.</p>
+        <p style="margin:0 0 6px;font-size:14px;line-height:1.5;"><b>3.</b> Συνδεδεμένο τον λογαριασμό Facebook της κλινικής.</p>
+        <p style="margin:0;font-size:14px;line-height:1.5;"><b>4.</b> Έναν ήσυχο χώρο και καλή σύνδεση στο internet για 15–20 λεπτά.</p>
       </div>
       <p style="font-size:14px;line-height:1.6;color:#5A4936;margin:0 0 22px;">Μετά το call ετοιμάζουμε τη σελίδα και τις διαφημίσεις σας και σας τις στέλνουμε για έγκριση. Η συνεργασία ξεκινά επίσημα την ημέρα που θα τρέξει η πρώτη καμπάνια· από τότε μετράει το τρίμηνο.</p>
       <p style="font-size:12.5px;line-height:1.6;color:#5A4936;margin:0;">Για οτιδήποτε, απαντήστε σε αυτό το email.<br><b style="color:#2A2118;">Απόστολος Πολλάλης</b> · Astra Marketing · astramarketing.gr</p>
