@@ -2154,6 +2154,11 @@ function renderClinicView() {
       </div>
       ${(c.goalLeads || c.goalSales) ? `<div class="card" style="padding:14px 16px;margin-bottom:20px">${goalBar('Leads μήνα', sNow.leads, c.goalLeads)}${goalBar('Πωλήσεις μήνα', sNow.sales, c.goalSales)}</div>` : ''}
       <div class="pill-row">${ls.length ? funnelHTML(ls) : ''}</div>
+      ${c.dealAmount != null ? (() => { const ob = c.clientOnboarding || {}; const st = [['Στοιχεία', !!ob.step1At], ['Πληρωμή', !!c.dealPlan], ['Meta', !!ob.metaDone], ['Ημερολόγιο', !!c.calConnected]];
+        const row = (lb, v) => (v ? `<div><span class="tmeta">${lb}:</span> ${esc(v)}</div>` : '');
+        return `<div class="scriptbox" style="margin-bottom:12px"><b>Onboarding πελάτη · ${st.filter((x) => x[1]).length}/4</b>
+          <div style="display:flex;gap:6px;flex-wrap:wrap;margin:6px 0">${st.map(([lb, ok]) => `<span class="chip ${ok ? 'show' : 'plain'}">${ok ? '✓ ' : ''}${lb}</span>`).join('')}</div>
+          <div style="font-size:12.5px;line-height:1.6">${row('Υπεύθυνος', ob.contact)}${row('Επωνυμία', ob.billingName)}${row('ΑΦΜ', ob.vat)}${row('ΔΟΥ', ob.taxOffice)}${row('Έδρα', ob.billingAddress)}${row('Email τιμολογίων', ob.invoiceEmail)}${row('Facebook', ob.fbPage)}${row('Instagram', ob.instagram)}${row('Ad account', ob.adAccount)}${ob.fbPage && !ob.metaDone ? '<div style="color:var(--crit)">Περιμένει αίτημα συνεργάτη από εμάς στο Meta Business.</div>' : ''}</div></div>`; })() : ''}
       ${c.gcalId ? `<p><a class="btn small" href="${gcalEmbedUrl(c.gcalId)}" target="_blank" rel="noopener">📅 Διαθεσιμότητα γιατρού (Google Calendar)</a></p>` : ''}
       ${c.script ? `<div class="scriptbox" style="max-width:640px"><b>Σενάριο κλήσης</b>${esc(c.script)}</div>` : ''}`;
   }
