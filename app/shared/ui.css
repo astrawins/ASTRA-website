@@ -1201,3 +1201,9 @@ html[data-glass] details.tmore > summary { background: var(--lg-fill); -webkit-b
 .obpay .btn { display: grid; gap: 2px; padding: 14px; text-align: left; height: auto; white-space: normal; }
 .obpay .btn span { font-size: 12px; color: var(--soft); font-weight: 400; }
 @media (max-width: 640px) { .obgrid, .obpay { grid-template-columns: 1fr; } }
+
+/* ===== Client portal: κουμπί βοήθειας + upsells ===== */
+.pheadacts { display: flex; gap: 8px; align-items: center; }
+.upform { display: grid; grid-template-columns: 1.3fr 110px 1.6fr auto; gap: 8px; padding-bottom: 12px; }
+.upform select, .upform input { font-size: 16px; min-width: 0; padding: 7px 9px; border: 1px solid var(--hair); border-radius: 8px; background: var(--card); font-family: inherit; }
+@media (max-width: 640px) { .upform { grid-template-columns: 1fr 1fr; } .upform #upNote, .upform #upAdd { grid-column: 1 / -1; } }

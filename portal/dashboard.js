@@ -75,7 +75,7 @@ async function refresh() {
     S.clinics = all.clinics; S.leads = all.leads; S.camps = all.campaigns; S.finAll = all.finance; S.fin = all.finance.filter((f) => String(f.date || '') >= '2026-10-10'); /* Οικονομικά: μετράμε από την 1η καμπάνια (10/10/2026)· τα παλιότερα μένουν στη βάση και πάνε μόνο στον λογιστή */
     S.rec = all.recurring || []; S.act = all.activity || []; S.tasks = all.tasks || []; S.cr = all.creatives || [];
     S.stats = all.monthly_stats || []; S.trash = all.trash || []; S.acct = all.accountant || []; S.clog = all.client_log || []; S.billing = all.billing || []; S.subs = all.subscriptions || []; S.calls = all.call_log || []; S.blocked = all.blocked_leads || []; S.archive = all.archive_leads || []; S.cgLeads = all.cg_leads || []; S.cgFin = all.cg_finance || [];
-    S.dlog = all.daily_log || [];
+    S.dlog = all.daily_log || []; S.ups = all.lead_upsells || [];
     notifyRemoteLeads();
     S.settings = (all.settings && all.settings[0]) || null;
     $('dbBanner').hidden = true;
@@ -1234,6 +1234,7 @@ function openLeadModal(id) {
   $('lmScript').hidden = !sc;
   if (sc) $('lmScript').innerHTML = '<b>Σενάριο κλήσης</b>' + esc(sc);
   renderAvail(c);
+  renderUps(l);
   const tpls = c && Array.isArray(c.templates) ? c.templates : [];
   $('lmTemplates').hidden = !tpls.length;
   $('lmTemplates').innerHTML = tpls.map((t, i) => `<button class="btn small" data-tpl="${i}" title="Αντιγραφή μηνύματος">${esc(t.t)}</button>`).join('');
@@ -1514,6 +1515,32 @@ function calSyncMaybe() {
   calSyncAt = Date.now();
   ids.forEach((cid) => { delete slotCache[cid]; callFunction('clinic-cal', { action: 'sync', clinicId: cid }).catch(() => { /* το ξαναδοκιμάζει ο server */ }); });
 }
+/* Upsells (οδηγία 6/12/2026): ό,τι επιπλέον αγόρασε ένας ασθενής που φέραμε, μετά το πρώτο ραντεβού. Το γράφει η κλινική από το portal ή εμείς εδώ.
+   Δεν αλλάζει αμοιβές — είναι η αξία που δώσαμε στην κλινική (καρτέλα κλινικής, Στατιστικά). */
+const upsOf = (pred) => (S.ups || []).filter(pred);
+const upsSum = (xs) => +xs.reduce((s, u) => s + (+u.amount || 0), 0).toFixed(2);
+function renderUps(l) {
+  const box = $('lmUps'); if (!box) return;
+  const came = ['show', 'won'].includes(l.status) || !!l.attendedAt; const xs = upsOf((u) => u.leadId === l.id);
+  box.hidden = !came && !xs.length; if (box.hidden) return;
+  box.innerHTML = `<b>Upsells${xs.length ? ' · ' + eur(upsSum(xs)) : ''}</b>
+    ${xs.map((u) => `<div class="feedrow"><span class="at">${new Date(u.saleDate + 'T12:00').toLocaleDateString('el-GR', { day: '2-digit', month: '2-digit' })}</span><span><b>${eur(+u.amount)}</b>${u.note ? ' · ' + esc(u.note) : ''}${u.by ? ` <span class="tmeta">(${esc(String(u.by).split('@')[0])})</span>` : ''}</span><button class="btn small" data-updel="${esc(u.id)}" style="margin-left:auto" aria-label="Διαγραφή upsell">✕</button></div>`).join('')}
+    <div class="tmplrow" style="margin-top:6px"><input id="lmUpAmt" inputmode="decimal" placeholder="Ποσό €" style="width:96px"><input id="lmUpNote" placeholder="Τι αγόρασε επιπλέον" style="flex:1;min-width:120px"><button class="btn small" id="lmUpAdd">+ Upsell</button></div>`;
+}
+document.addEventListener('click', async (e) => {
+  const add = e.target.closest('#lmUpAdd'), del = e.target.closest('#lmUps [data-updel]');
+  if ((!add && !del) || !modalLeadId) return;
+  const l = leadById(modalLeadId); if (!l) return;
+  try {
+    if (add) {
+      const amt = parseNum($('lmUpAmt').value); if (!(amt > 0)) { toast('Γράψε το ποσό του upsell.'); return; }
+      const note = $('lmUpNote').value.trim();
+      await data.create('lead_upsells', { leadId: l.id, clinicId: l.clinicId, amount: amt, note, saleDate: todayISO(), by: userEmail() });
+      await logAct(l.id, 'status', 'Upsell ' + amt + ' €' + (note ? ' · ' + note : ''));
+    } else await data.remove('lead_upsells', del.dataset.updel);
+    await refresh(); const l2 = leadById(modalLeadId); if (l2) { renderUps(l2); renderTimeline(l2); }
+  } catch (err) { toast('Αποτυχία: ' + err.message); }
+});
 async function renderAvail(c) {
   if (c && c.calConnected) return renderSlots(c);
   const box = $('lmAvail'); const calId = c && c.gcalId;
@@ -2155,6 +2182,7 @@ function renderClinicView() {
       </div>
       ${(c.goalLeads || c.goalSales) ? `<div class="card" style="padding:14px 16px;margin-bottom:20px">${goalBar('Leads μήνα', sNow.leads, c.goalLeads)}${goalBar('Πωλήσεις μήνα', sNow.sales, c.goalSales)}</div>` : ''}
       <div class="pill-row">${ls.length ? funnelHTML(ls) : ''}</div>
+      ${(() => { const xs = upsOf((u) => u.clinicId === c.id); return xs.length ? `<p><span class="chip won" title="Επιπλέον αγορές ασθενών που φέραμε, μετά το πρώτο ραντεβού">Upsells · ${xs.length} · ${eur(upsSum(xs))}</span> <span class="tmeta">αυτόν τον μήνα ${eur(upsSum(xs.filter((u) => String(u.saleDate).slice(0, 7) === nowMonth())))}</span></p>` : ''; })()}
       ${c.dealAmount != null || c.calConnected ? `<p><span class="chip ${c.calConnected ? 'show' : 'lost'}">${c.calConnected ? '✓ Ημερολόγιο συνδεδεμένο — βλέπουμε τις ελεύθερες ώρες' : 'Ημερολόγιο: δεν έχει συνδεθεί ακόμη από το portal'}</span></p>` : ''}
       ${c.gcalId ? `<p><a class="btn small" href="${gcalEmbedUrl(c.gcalId)}" target="_blank" rel="noopener">📅 Διαθεσιμότητα γιατρού (Google Calendar)</a></p>` : ''}
       ${c.script ? `<div class="scriptbox" style="max-width:640px"><b>Σενάριο κλήσης</b>${esc(c.script)}</div>` : ''}`;
@@ -4692,6 +4720,7 @@ function renderOverview() {
     <div class="tile"><div class="lb">Leads · ${mLabel(mk)}</div><div class="v">${leadsM}</div><div class="d">${delta === null ? '—' : `<span class="${delta >= 0 ? 'up' : 'down'}">${Math.abs(delta)}% ${delta >= 0 ? 'περισσότερα' : 'λιγότερα'}</span> από τον ${mLabel(prev)}`}</div></div>
     <div class="tile"><div class="lb">Διαφήμιση Meta · ${mLabel(mk)}</div><div class="v">${eur(spendM)}</div><div class="d">ξοδεύτηκαν σε ${S.camps.filter((c) => c.month === mk).length} καμπάνιες</div></div>
     <div class="tile"><div class="lb">Πωλήσεις κλινικών · ${mLabel(mk)}</div><div class="v">${eur(revM)}</div><div class="d">από ${salesM.length} πελάτες που ήρθαν από τα leads</div></div>
+    ${(() => { const um = upsOf((u) => String(u.saleDate).slice(0, 7) === mk), all = S.ups || []; return all.length ? `<div class="tile"><div class="lb">Upsells · ${mLabel(mk)}</div><div class="v">${eur(upsSum(um))}</div><div class="d">${um.length} επιπλέον αγορές · συνολικά ${eur(upsSum(all))}</div></div>` : ''; })()}
     <div class="tile"><div class="lb">Απόδοση διαφήμισης</div><div class="v ${spendM > 0 ? (roas >= 2 ? 'pos' : roas < 1 ? 'neg' : '') : ''}">${spendM > 0 ? eur(roas) : '—'}</div><div class="d">${spendM > 0 ? `πωλήσεις για κάθε 1 € διαφήμισης${roas < 1 ? ' — ακόμα κάτω από τα έξοδα' : ''}` : 'δεν υπάρχει δαπάνη ακόμα'}</div></div>
     ${(() => { const t = taxEstimate(); return `<div class="tile"><div class="lb">Κέρδος Astra · ${mLabel(mk)}</div><div class="v ${t.profitM >= 0 ? 'pos' : 'neg'}">${eur(t.profitM)}</div><div class="d">μπήκαν ${eur(t.revM)} (${t.apptM} ραντεβού) − έξοδα ${eur(t.expMn)}</div></div>`; })()}
     <div class="tile"><div class="lb">Ενεργές κλινικές</div><div class="v">${S.clinics.length}</div><div class="d">${S.clinics.filter((c) => c.sheetId).length} φέρνουν leads αυτόματα</div></div>

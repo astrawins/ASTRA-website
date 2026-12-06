@@ -42,7 +42,8 @@
 <div class="pwrap">
   <div class="phead">
     <div class="brand"><img alt="astra" src="/app/assets/logo-white.webp"><span>Client Portal</span></div>
-    <button class="btn small" id="btnLogout">Αποσύνδεση</button>
+    <div class="pheadacts"><button class="btn small primary" id="btnHelp">Χρειάζεστε βοήθεια;</button>
+    <button class="btn small" id="btnLogout">Αποσύνδεση</button></div>
   </div>
   <h1 class="pclinic" id="pClinic">…</h1>
   <div class="pupdated" id="pUpdated"></div>
@@ -72,6 +73,14 @@
           <div class="desc" id="gcState">…</div>
           <button class="btn small" id="gcDisconnect" hidden>Αποσύνδεση Google</button>
         </div></div>
+</div>
+<div class="modalback" id="helpModal" hidden>
+  <div class="modal" role="dialog" aria-modal="true" aria-labelledby="helpTitle" style="max-width:460px">
+    <div class="mhead"><h3 id="helpTitle">Χρειάζεστε βοήθεια;</h3><button class="x" id="helpClose" aria-label="Κλείσιμο">✕</button></div>
+    <div class="f" style="margin-bottom:10px"><label for="help_msg">Πείτε μας τι χρειάζεστε</label><textarea id="help_msg" rows="5" style="font-size:16px"></textarea></div>
+    <div class="f"><label for="help_phone">Τηλέφωνο για να σας καλέσουμε (προαιρετικό)</label><input id="help_phone" type="tel" inputmode="tel" autocomplete="tel" style="font-size:16px"></div>
+    <div class="factions"><button class="btn primary" id="helpSend">Αποστολή</button><span class="fhint" style="margin-left:auto">Το μήνυμα έρχεται στην ομάδα της astra</span></div>
+  </div>
 </div>
 <div class="modalback" id="cevModal" hidden>
   <div class="modal" role="dialog" aria-modal="true" aria-labelledby="cevTitle" style="max-width:460px">

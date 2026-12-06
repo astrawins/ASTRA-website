@@ -82,6 +82,7 @@ const P_STAGE = {
 };
 let pTab = 'stats';
 let LEADS_ONLY = false, leadsOnlyInit = false;
+let UPS = []; // upsells: ό,τι επιπλέον αγόρασαν οι ασθενείς που φέραμε (client_upsells)
 /* Χωρίς αμοιβή ανά ραντεβού: «μόνο leads» και «πακέτο» (σταθερή συμφωνία, π.χ. τρίμηνο 3.000 €) — το ορίζει η ομάδα στην καρτέλα της κλινικής. */
 const noFee = () => !!D.clinic && ['leads', 'package'].includes(D.clinic.billingModel);
 let D = { stats: [], camps: [], leads: [] };
@@ -110,6 +111,7 @@ async function load() {
     try { archive = await rest('client_archive?select=*&order=created_time.desc.nullslast&limit=2000'); } catch { archive = []; }
     /* Ποιοι δεν ήρθαν / ακύρωσαν και πότε (ιστορικό): προαιρετικό — χωρίς το view πέφτουμε στο τωρινό στάδιο των leads. */
     try { noshows = await rest('client_noshows?select=*&order=at.desc&limit=1000'); } catch { noshows = null; }
+    try { UPS = (await rest('client_upsells?select=*&order=sale_date.desc,created_at.desc&limit=1000')).map(toCamel); } catch { UPS = []; }
   } catch (e) {
     if (String(e.message).includes('session')) { location.href = '/login/'; return; }
     body.innerHTML = '<div class="card empty">Πρόβλημα φόρτωσης: ' + esc(e.message) + '</div>';
@@ -269,10 +271,59 @@ function renderAppts() {
     <h3 class="sectionhead" style="margin-top:0">Κλεισμένα ραντεβού <span class="chip rv">${rv.length}</span></h3>
     <p style="color:var(--soft);font-size:13px;margin:-4px 0 12px">Επιβεβαιώστε ποιοι προσήλθαν — ${noFee() ? '' : 'η αμοιβή της astra χρεώνεται μόνο για τα ραντεβού που έγιναν, και '}η ομάδα μας κάνει follow-up σε όσους δεν ήρθαν. Αν γράψετε και το ποσό που πλήρωσε ο ασθενής, υπολογίζεται το καθαρό σας κέρδος.</p>
     <div class="card section">${rv.length ? rv.map(row).join('') : '<div class="empty">Κανένα εκκρεμές ραντεβού.</div>'}</div>
+    ${upsellBlock()}
     ${weeks.length ? `<h3 class="sectionhead">Ραντεβού ανά εβδομάδα</h3>
     <p style="color:var(--soft);font-size:13px;margin:-4px 0 12px">Πατήστε μια εβδομάδα για να δείτε ποιοι ήρθαν, ποιοι δεν ήρθαν και πώς βγαίνει η αμοιβή της astra για κάθε ραντεβού.</p>
     ${weeks.map((w, i) => weekBlock(w, i === 0)).join('')}` : ''}`;
 }
+/* ---- Upsells: επιπλέον αγορές ασθενών που ήρθαν από την astra (πέρα από το πρώτο ραντεβού). Δεν αλλάζουν καμία χρέωση. ---- */
+function upsellBlock() {
+  const came = D.leads.filter((l) => ['show', 'won'].includes(l.status) || !!l.attendedAt).sort((a, b) => String(b.attendedAt || b.saleDate || '').localeCompare(String(a.attendedAt || a.saleDate || '')));
+  if (!came.length && !UPS.length) return '';
+  const total = UPS.reduce((s, u) => s + (+u.amount || 0), 0); const nm = (id) => (D.leads.find((l) => l.id === id) || {}).name || '—';
+  return `<h3 class="sectionhead">Upsells <span class="chip won">${eur(total)}</span></h3>
+    <p style="color:var(--soft);font-size:13px;margin:-4px 0 12px">Αγόρασε κάποιος ασθενής μας κάτι επιπλέον μετά το πρώτο ραντεβού (πακέτο, δεύτερη θεραπεία, προϊόν); Γράψτε το εδώ για να φαίνεται η συνολική αξία. Δεν αλλάζει καμία χρέωση.</p>
+    <div class="card section">
+      ${came.length ? `<div class="upform"><select id="upLead" aria-label="Ασθενής"><option value="">— ασθενής —</option>${came.map((l) => `<option value="${esc(l.id)}">${esc(l.name)}</option>`).join('')}</select>
+        <input id="upAmt" inputmode="decimal" placeholder="Ποσό €" aria-label="Ποσό"><input id="upNote" placeholder="Τι αγόρασε (προαιρετικό)" aria-label="Τι αγόρασε">
+        <button class="btn small primary" id="upAdd">Προσθήκη</button></div>` : ''}
+      ${UPS.length ? UPS.map((u) => `<div class="todayrow"><div class="who"><b>${esc(nm(u.leadId))}</b>${u.note ? `<div class="sub">${esc(u.note)}</div>` : ''}</div><span class="due">${dShort(u.saleDate)}</span><b class="mono" style="margin-left:auto">${eur(+u.amount)}</b><button class="btn small" data-updel="${esc(u.id)}" title="Διαγραφή" aria-label="Διαγραφή">✕</button></div>`).join('') : '<div class="wkempty" style="padding:10px 0 0">Κανένα upsell ακόμη.</div>'}
+    </div>`;
+}
+document.getElementById('pBody').addEventListener('click', async (e) => {
+  const add = e.target.closest('#upAdd'), del = e.target.closest('[data-updel]');
+  if (!add && !del) return;
+  try {
+    if (add) {
+      const id = document.getElementById('upLead').value, amt = parseFloat(String(document.getElementById('upAmt').value).replace(',', '.')) || 0;
+      if (!id) return alertBox('Διαλέξτε ασθενή.');
+      if (!(amt > 0)) return alertBox('Γράψτε το ποσό.');
+      add.disabled = true;
+      await rest('rpc/client_add_upsell', { method: 'POST', body: { p_lead_id: id, p_amount: amt, p_note: document.getElementById('upNote').value.trim() } });
+      alertBox('Το upsell καταγράφηκε ✓');
+    } else {
+      if (!txtIs(del, 'Σίγουρα;')) { del.textContent = 'Σίγουρα;'; setTimeout(() => { del.textContent = '✕'; }, 2500); return; }
+      del.disabled = true;
+      await rest('rpc/client_delete_upsell', { method: 'POST', body: { p_id: del.dataset.updel } });
+    }
+    await load();
+  } catch (err) { alertBox(err.message); if (add) add.disabled = false; }
+});
+/* ---- «Χρειάζεστε βοήθεια;» → φόρμα → email στην ομάδα (function client-help) ---- */
+document.getElementById('btnHelp').onclick = () => { document.getElementById('helpModal').hidden = false; document.getElementById('help_msg').focus(); };
+document.getElementById('helpClose').onclick = () => { document.getElementById('helpModal').hidden = true; };
+document.getElementById('helpModal').addEventListener('click', (e) => { if (e.target.id === 'helpModal') e.target.hidden = true; });
+document.getElementById('helpSend').onclick = async (e) => {
+  const b = e.currentTarget, msg = document.getElementById('help_msg').value.trim();
+  if (msg.length < 3) return alertBox('Γράψτε το μήνυμά σας.');
+  b.disabled = true;
+  try {
+    await callFunction('client-help', { message: msg, phone: document.getElementById('help_phone').value.trim() });
+    document.getElementById('help_msg').value = ''; document.getElementById('helpModal').hidden = true;
+    alertBox('Το μήνυμά σας στάλθηκε ✓ — θα επικοινωνήσουμε σύντομα.');
+  } catch (err) { alertBox(err.message); }
+  b.disabled = false;
+};
 document.getElementById('pBody').addEventListener('click', async (e) => {
   const b = e.target.closest('[data-mark]'); if (!b) return;
   const id = b.closest('[data-id]').dataset.id;
