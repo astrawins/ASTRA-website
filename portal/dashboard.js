@@ -2694,7 +2694,16 @@ const isApptFs = (fs) => fs === 'rvweek' || fs in RV_AHEAD;
 const apptMatch = (fs) => fs === 'rvweek' ? isWeekAppt : (l) => l.status === 'rv' && l.nextAction === addDays(RV_AHEAD[fs]);
 const fsMatch = (fs) => fs === 'sms' ? (l) => smsDue(l).length > 0 : fs === 'rvtoday' ? isTodayAppt : isApptFs(fs) ? apptMatch(fs) : (l) => uiStatus(l) === fs;
 /* «Ραντεβού σήμερα»: τα ραντεβού της ημέρας ανά ώρα (+ όσοι ήρθαν σήμερα, για να μένουν ορατοί). Το στάδιο αλλάζει με το ίδιο select της λίστας → statusPatch (attendedAt/χρέωση). */
-const isTodayAppt = (l) => (['rv', 'noshow', 'cancel'].includes(l.status) && l.nextAction === todayISO()) || l.attendedAt === todayISO();
+/* Ραντεβού της ημέρας: όσα είναι για σήμερα (Ραντεβού), όσα έγιναν σήμερα, και όσα ακυρώθηκαν / δεν ήρθαν ΣΗΜΕΡΑ.
+   Οι παλιές ακυρώσεις και τα no-show που απλώς έχουν «ξαναπάρε» με σημερινή ημερομηνία ΔΕΝ είναι ραντεβού της ημέρας — είναι τηλεφωνήματα
+   (7/12/2026: έδειχνε 12 «ραντεβού σήμερα» ενώ ήταν 4· τα 8 ήταν ακυρώσεις προηγούμενων ημερών). */
+let _stAtSrc = null, _stAt = null;
+function statusChangedOn(l) { // ημέρα (ώρα Ελλάδας του browser) της τελευταίας αλλαγής σταδίου
+  if (_stAtSrc !== S.act) { _stAtSrc = S.act; _stAt = new Map(); for (const a of S.act) { if (a.type !== 'status' || !String(a.body || '').startsWith('Στάδιο')) continue; const t = Date.parse(a.at); if (!(t <= (_stAt.get(a.leadId) || 0))) _stAt.set(a.leadId, t); } }
+  const t = _stAt.get(l.id); return t ? isoDate(new Date(t)) : '';
+}
+const isTodayAppt = (l) => (l.status === 'rv' && l.nextAction === todayISO()) || l.attendedAt === todayISO()
+  || (['noshow', 'cancel'].includes(l.status) && l.nextAction === todayISO() && statusChangedOn(l) === todayISO());
 function todayApptTableHTML(ls) {
   const d = new Date().toLocaleDateString('el-GR', { weekday: 'long', day: 'numeric', month: 'long' });
   const pend = ls.filter((l) => l.status === 'rv').length;
