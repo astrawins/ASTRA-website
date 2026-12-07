@@ -5506,9 +5506,13 @@ async function dlogSet(day, who, patch) {
   catch { await data.update('daily_log', id, body); } // την έφτιαξε στο μεταξύ άλλη συσκευή
 }
 const hm = (iso) => new Date(iso).toLocaleTimeString('el-GR', { hour: '2-digit', minute: '2-digit', hour12: false });
+/* Κλεισμένες πωλήσεις από τα astra leads (στάδιο Onboarding / Πελάτης με «Αξία πώλησης») που ΔΕΝ έχουν ακόμη καρτέλα κλινικής με συμφωνία —
+   για να μετράνε στο Goal από τη στιγμή που κλείνουν, χωρίς να μετρηθούν δύο φορές όταν φτιαχτεί η καρτέλα (7/12/2026: Σπυριδάκη 1.000 €). */
+const cgDealsIn = (mk) => S.cgLeads.filter((l) => cgIsWon(l) && +l.amount > 0 && cgWonMonth(l) === mk && !(cgClinicOf(l) && hasDeal(cgClinicOf(l))));
+const cgDealsValue = (mk) => +cgDealsIn(mk).reduce((s, l) => s + +l.amount, 0).toFixed(2);
 function goal1Now() {
   const cl = clinicEarnings(GOAL1.month).fees || 0, // αμοιβές ανά ραντεβού (παλιό μοντέλο), χωρίς να αφαιρείται διαφήμιση
-    cg = dealsValue(GOAL1.month); // κλεισμένες συμφωνίες του μήνα — ολόκληρη η αξία, όπως κι αν πληρωθεί
+    cg = +(dealsValue(GOAL1.month) + cgDealsValue(GOAL1.month)).toFixed(2); // κλεισμένες συμφωνίες του μήνα (καρτέλες κλινικών + astra leads χωρίς καρτέλα ακόμη) — ολόκληρη η αξία, όπως κι αν πληρωθεί
   const got = +(cl + cg).toFixed(2), last = new Date(+GOAL1.month.slice(0, 4), +GOAL1.month.slice(5, 7), 0).getDate();
   const t = todayISO(), inMonth = t.slice(0, 7) === GOAL1.month, daysLeft = inMonth ? last - +t.slice(8, 10) + 1 : (t.slice(0, 7) < GOAL1.month ? last : 0);
   return { cl, cg, got, pct: Math.max(0, Math.min(100, (100 * got) / GOAL1.target)), left: Math.max(0, GOAL1.target - got), daysLeft };
@@ -5519,7 +5523,7 @@ function goal2HTML(g1) {
   if (g1.got < GOAL1.target) return `<div class="card goalcard locked"><div class="gtop"><div><div class="glb">🔒 ${GOAL2.title} · κλειδωμένο</div><div class="gname">${GOAL2.label}</div></div></div>
     <div class="goalbar"><i style="width:0;min-width:0"></i></div>
     <div class="gmeta">Ξεκλειδώνει όταν βγουν τα ${eur(GOAL1.target)} του Goal 1 — μένουν <b>${eur(g1.left)}</b>.</div></div>`;
-  const mk = GOAL2.month, got = +((clinicEarnings(mk).fees || 0) + dealsValue(mk)).toFixed(2);
+  const mk = GOAL2.month, got = +((clinicEarnings(mk).fees || 0) + dealsValue(mk) + cgDealsValue(mk)).toFixed(2);
   const g = { got, pct: Math.max(0, Math.min(100, (100 * got) / GOAL2.target)), left: Math.max(0, GOAL2.target - got) };
   return `<div class="card goalcard"><div class="gtop"><div><div class="glb">🔓 ${GOAL2.title}</div><div class="gname">${GOAL2.label}</div></div><div class="gnum"><b>${eur(g.got)}</b><span>${mLabel(mk)} · από ${eur(GOAL2.target)} · ${g.pct.toFixed(1)}%</span></div></div>
     ${goalBarHTML(g)}<div class="gmeta">${g.left ? `Μένουν <b>${eur(g.left)}</b>.` : '<b>Βγήκε! 🎉</b>'}</div></div>`;
@@ -5591,7 +5595,7 @@ function renderGoals() {
   const goal = `<div class="card goalcard"><div class="gtop"><div><div class="glb">${GOAL1.title}</div><div class="gname">${GOAL1.label}</div></div><div class="gnum"><b>${eur(g.got)}</b><span>από ${eur(GOAL1.target)} · ${g.pct.toFixed(1)}%</span></div></div>
     ${goalBarHTML(g)}
     <div class="gmeta">${g.left ? '' : '<b>Βγήκε! 🎉</b> '}Μένουν <b>${eur(g.left)}</b>${g.daysLeft ? ` σε <b>${g.daysLeft}</b> ${g.daysLeft === 1 ? 'μέρα' : 'μέρες'} · χρειάζονται <b>${eur(g.left / g.daysLeft)}</b> τη μέρα` : ''}</div>
-    <div class="gmeta soft">Μετράει: ${dealsClosedIn(GOAL1.month).length} κλεισμένες συμφωνίες ${eur(g.cg)} (ολόκληρη η αξία, όπως κι αν πληρωθεί) + αμοιβές ανά ραντεβού ${eur(g.cl)}.</div></div>`;
+    <div class="gmeta soft">Μετράει: ${dealsClosedIn(GOAL1.month).length + cgDealsIn(GOAL1.month).length} κλεισμένες συμφωνίες ${eur(g.cg)} (ολόκληρη η αξία, όπως κι αν πληρωθεί) + αμοιβές ανά ραντεβού ${eur(g.cl)}.</div></div>`;
   if (!whoAmI) {
     el.innerHTML = goal + goal2HTML(g) + `<div class="card gcheck"><h3>Ποιος είσαι;</h3><div class="bwho">${Object.entries(PEOPLE).map(([k, v]) => `<button type="button" class="lcbtn call" data-who="${k}">${v[0]}</button>`).join('')}</div></div>`;
     return;
