@@ -5241,7 +5241,10 @@ function renderCG() {
   const tile = (lb, v, d, neg = false) => `<div class="tile"><div class="lb">${lb}</div><div class="v"${neg ? ' style="color:var(--crit)"' : ''}>${v}</div><div class="d">${d}</div></div>`;
   $('cgTiles').innerHTML = [
     tile('Leads', n, `${st.leads.filter((l) => l.status === 'neo').length} δεν έχουν κλείσει κλήση`),
-    tile('Έκλεισαν κλήση', booked, n ? `${csPct(booked, n)} των leads` + (() => { const sh = st.leads.filter((l) => l.callShow === 'showed').length, ns = st.leads.filter((l) => l.callShow === 'noshow').length; return sh || ns ? ` · ${sh} showed · ${ns} no show` : (talkedDone ? ` · με ${talkedDone} μιλήσαμε` : ''); })() : '—'),
+    tile('Έκλεισαν κλήση', booked, n ? `${csPct(booked, n)} των leads` + (talkedDone ? ` · με ${talkedDone} μιλήσαμε` : '') : '—'),
+    /* Show rate = showed ÷ (showed + no show). Τα rescheduled δεν μετράνε ούτε ως showed ούτε ως no show (οδηγία 7/12/2026). */
+    (() => { const sh = st.leads.filter((l) => l.callShow === 'showed').length, ns = st.leads.filter((l) => l.callShow === 'noshow').length, rs = st.leads.filter((l) => l.callShow === 'resched').length;
+      return tile('Show rate', sh + ns ? csPct(sh, sh + ns) : '—', sh + ns ? `${sh} showed · ${ns} no show` + (rs ? ` · ${rs} rescheduled (δεν μετράνε)` : '') : (rs ? `${rs} rescheduled (δεν μετράνε)` : 'συμπλήρωσε τη στήλη «Κλήση»')); })(),
     tile('Πελάτες', st.won.length, n ? `${csPct(wonOfThese, n)} των leads έκλεισαν` : '—'),
     tile('Έσοδα', eur(st.income), st.won.length ? `${eur(+(st.sales / st.won.length).toFixed(2))} ανά πώληση` : 'καθαρά, χωρίς ΦΠΑ'),
     tile('Έξοδα', eur(st.exp), st.ads ? `${eur(st.ads)} διαφήμιση` : 'διαφήμιση, εργαλεία κ.ά.'),
