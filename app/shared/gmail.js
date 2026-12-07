@@ -29,7 +29,7 @@ export async function sendEmail(clientId, { to, subject, html }) {
 
 /* Email έναρξης (οδηγία 6/12/2026): φεύγει μόλις ο πελάτης υπογράψει και πληρώσει, ΠΡΙΝ από το onboarding call. Λέει μόνο τι πρέπει
    να έχει έτοιμο (AnyDesk, Google, Facebook, ήσυχος χώρος) — όχι τι θα γίνει στο call. Υπογραφή: η ομάδα, όχι όνομα. */
-export function startEmail({ clinicName }) {
+export function startEmail({ clinicName, callAt = '' }) { // callAt: «Τρίτη 9 Δεκεμβρίου, 17:00» — αν έχει οριστεί το onboarding call
   const subject = 'Astra Marketing — Ξεκινάμε: το onboarding call';
   const html = `<!DOCTYPE html><html lang="el"><body style="margin:0;padding:0;background:#EDDBC4;font-family:Arial,Helvetica,sans-serif;">
   <div style="max-width:560px;margin:0 auto;padding:32px 16px;">
@@ -38,7 +38,7 @@ export function startEmail({ clinicName }) {
     </div>
     <div style="background:#FDFBF7;border-radius:0 0 14px 14px;padding:30px 28px;color:#2A2118;">
       <p style="font-size:17px;font-weight:bold;margin:0 0 6px;">Ξεκινάμε${clinicName ? ' — ' + clinicName : ''}</p>
-      <p style="font-size:14px;line-height:1.6;color:#5A4936;margin:0 0 22px;">Λάβαμε το υπογεγραμμένο συμφωνητικό και την πληρωμή σας. Σας ευχαριστούμε για την εμπιστοσύνη. Το επόμενο βήμα είναι το onboarding call που κανονίσαμε, 15–20 λεπτά.</p>
+      <p style="font-size:14px;line-height:1.6;color:#5A4936;margin:0 0 22px;">Λάβαμε το υπογεγραμμένο συμφωνητικό και την πληρωμή σας. Σας ευχαριστούμε για την εμπιστοσύνη. Το επόμενο βήμα είναι το onboarding call που κανονίσαμε${callAt ? ' για <b style="color:#2A2118;">' + callAt + '</b>' : ''}, διάρκειας 15–20 λεπτών.</p>
       <div style="background:#F4E9D4;border-radius:10px;padding:18px 20px;margin:0 0 22px;">
         <p style="margin:0 0 10px;font-size:12px;letter-spacing:1px;color:#8F5B1C;font-weight:bold;">ΤΙ ΝΑ ΕΧΕΤΕ ΕΤΟΙΜΟ</p>
         <p style="margin:0 0 6px;font-size:14px;line-height:1.5;"><b>1.</b> Το AnyDesk εγκατεστημένο στον υπολογιστή σας (anydesk.com).</p>
