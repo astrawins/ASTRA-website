@@ -5241,7 +5241,7 @@ function renderCG() {
   const tile = (lb, v, d, neg = false) => `<div class="tile"><div class="lb">${lb}</div><div class="v"${neg ? ' style="color:var(--crit)"' : ''}>${v}</div><div class="d">${d}</div></div>`;
   $('cgTiles').innerHTML = [
     tile('Leads', n, `${st.leads.filter((l) => l.status === 'neo').length} δεν έχουν κλείσει κλήση`),
-    tile('Έκλεισαν κλήση', booked, n ? `${csPct(booked, n)} των leads` + (talkedDone ? ` · με ${talkedDone} μιλήσαμε` : '') : '—'),
+    tile('Έκλεισαν κλήση', booked, n ? `${csPct(booked, n)} των leads` + (() => { const sh = st.leads.filter((l) => l.callShow === 'showed').length, ns = st.leads.filter((l) => l.callShow === 'noshow').length; return sh || ns ? ` · ${sh} showed · ${ns} no show` : (talkedDone ? ` · με ${talkedDone} μιλήσαμε` : ''); })() : '—'),
     tile('Πελάτες', st.won.length, n ? `${csPct(wonOfThese, n)} των leads έκλεισαν` : '—'),
     tile('Έσοδα', eur(st.income), st.won.length ? `${eur(+(st.sales / st.won.length).toFixed(2))} ανά πώληση` : 'καθαρά, χωρίς ΦΠΑ'),
     tile('Έξοδα', eur(st.exp), st.ads ? `${eur(st.ads)} διαφήμιση` : 'διαφήμιση, εργαλεία κ.ά.'),
@@ -5259,7 +5259,7 @@ function renderCG() {
       <td style="white-space:nowrap">${when(l.createdAt)}</td>
       <td><b>${esc(l.name || '—')}</b>${cgSiteHTML(l)}${l.source ? `<div class="tmeta">${esc(l.source)}</div>` : ''}</td>
       <td style="white-space:nowrap">${l.phone ? `${telLink(l.phone)} <button class="copybtn" data-copy="${esc(l.phone)}" title="Αντιγραφή τηλεφώνου" aria-label="Αντιγραφή τηλεφώνου">${COPY_ICON}</button>` : ''}${l.email ? `<div class="tmeta"><a href="mailto:${esc(l.email)}">${esc(l.email)}</a> <button class="copybtn" data-copy="${esc(l.email)}" title="Αντιγραφή email" aria-label="Αντιγραφή email">${COPY_ICON}</button></div>` : ''}</td>
-      <td style="white-space:nowrap">${l.meetingAt ? `<button class="btn small" data-cgmeet title="Αλλαγή ή ακύρωση meeting">📅 ${cgMeetLabel(l.meetingAt)}</button>${l.meetingLink ? `<div class="tmeta"><a href="${esc(l.meetingLink)}" target="_blank" rel="noopener">Meet ↗</a> <button class="copybtn" data-copy="${esc(l.meetingLink)}" title="Αντιγραφή συνδέσμου Meet" aria-label="Αντιγραφή συνδέσμου Meet">${COPY_ICON}</button></div>` : ''}` : '<button class="btn small" data-cgmeet title="Κλείσε meeting στο ημερολόγιο">📅 Κλείσε meeting</button>'}</td>
+      <td style="white-space:nowrap">${l.meetingAt ? `<button class="btn small" data-cgmeet title="Αλλαγή ή ακύρωση meeting">📅 ${cgMeetLabel(l.meetingAt)}</button>${l.meetingLink ? `<div class="tmeta"><a href="${esc(l.meetingLink)}" target="_blank" rel="noopener">Meet ↗</a> <button class="copybtn" data-copy="${esc(l.meetingLink)}" title="Αντιγραφή συνδέσμου Meet" aria-label="Αντιγραφή συνδέσμου Meet">${COPY_ICON}</button></div>` : ''}` : '<button class="btn small" data-cgmeet title="Κλείσε meeting στο ημερολόγιο">📅 Κλείσε meeting</button>'}${l.meetingAt || l.callShow ? `<div style="margin-top:6px">${cgShowSel(l)}</div>` : ''}</td>
       <td><select data-cgst aria-label="Στάδιο">${CG_ST.map(([k, label]) => `<option value="${k}"${k === l.status ? ' selected' : ''}>${label}</option>`).join('')}</select>${l.status === 'onb' ? (l.startMailAt ? `<div class="tmeta" style="margin-top:4px">✉ email έναρξης ✓ ${new Date(l.startMailAt).toLocaleDateString('el-GR', { day: 'numeric', month: 'short' })}</div>` : `<div style="margin-top:5px"><button class="btn small primary" data-cgstart title="Μετά την υπογραφή και την πληρωμή: τι να έχουν έτοιμο για το onboarding call">✉ Email έναρξης</button></div>`) : ''}${cgIsWon(l) ? cgClinicBtn(l) : ''}</td>
       <td class="num"><input class="amt" data-cgamt inputmode="decimal" aria-label="Αξία πώλησης" value="${+l.amount ? String(+l.amount).replace('.', ',') : ''}" placeholder="Αξία €"></td>
       <td>${l.clientNotes ? `<div class="cgclient" title="Σημειώσεις πελάτη: ό,τι έγραψε ο ίδιος στη φόρμα και από πού ήρθε. Δεν αλλάζουν."><span>Πελάτης</span>${esc(l.clientNotes)}</div>` : ''}<input class="note" data-cgnote aria-label="Δικές μας σημειώσεις" placeholder="Δικές μας σημειώσεις…" value="${esc(l.notes || '')}"></td>
@@ -5327,11 +5327,14 @@ async function cgPatchLead(id, patch) {
    Πλέγμα με γράμματα στηλών και αριθμούς γραμμών, κελιά που γράφεις απευθείας μέσα (όνομα, ιστοσελίδα, τηλέφωνο, email, αξία, σημειώσεις),
    στάδιο ως χρωματιστό dropdown, ταξινόμηση με κλικ στην επικεφαλίδα, Enter / ↑ ↓ για μετακίνηση στην ίδια στήλη. ===== */
 let cgSort = { k: 'createdAt', dir: -1 };
+/* Εμφανίστηκαν στην κλήση παρουσίασης; (cg_leads.call_show) — ξεχωριστό από το στάδιο */
+const CG_SHOW = [['', '—', 'plain'], ['showed', 'Showed', 'won'], ['noshow', 'No show', 'lost'], ['resched', 'Rescheduled', 'noans']];
+const cgShowSel = (l, cls = '') => { const c = (CG_SHOW.find((x) => x[0] === (l.callShow || '')) || CG_SHOW[0])[2]; return `<select data-cgshow data-col="callShow" class="${cls} ${c}" aria-label="Εμφανίστηκε στην κλήση">${CG_SHOW.map(([k, lb]) => `<option value="${k}"${k === (l.callShow || '') ? ' selected' : ''}>${lb}</option>`).join('')}</select>`; };
 const cgAd = (l) => ((String(l.clientNotes || '').match(/Διαφήμιση: ([^·]+)/) || [])[1] || '').trim();
-const CG_COLS = [['createdAt', 'Ήρθε', 108], ['name', 'Όνομα', 190], ['website', 'Ιστοσελίδα', 170], ['phone', 'Τηλέφωνο', 140], ['email', 'Email', 210], ['meetingAt', 'Meeting', 150],
+const CG_COLS = [['createdAt', 'Ήρθε', 108], ['name', 'Όνομα', 190], ['website', 'Ιστοσελίδα', 170], ['phone', 'Τηλέφωνο', 140], ['email', 'Email', 210], ['meetingAt', 'Meeting', 150], ['callShow', 'Κλήση', 128],
   ['status', 'Στάδιο', 168], ['amount', 'Αξία €', 86], ['ad', 'Διαφήμιση', 130], ['clientNotes', 'Σημειώσεις πελάτη', 260], ['notes', 'Δικές μας σημειώσεις', 260], ['', 'Ενέργειες', 190]];
 function cgSheetHTML(leads) {
-  const val = (l, k) => (k === 'ad' ? cgAd(l) : k === 'amount' ? +l.amount || 0 : k === 'status' ? CG_ST.findIndex((x) => x[0] === l.status) : String(l[k] || '').toLowerCase());
+  const val = (l, k) => (k === 'callShow' ? CG_SHOW.findIndex((x) => x[0] === (l.callShow || '')) : k === 'ad' ? cgAd(l) : k === 'amount' ? +l.amount || 0 : k === 'status' ? CG_ST.findIndex((x) => x[0] === l.status) : String(l[k] || '').toLowerCase());
   const ls = [...leads].sort((a, b) => { const x = val(a, cgSort.k), y = val(b, cgSort.k); return (x < y ? -1 : x > y ? 1 : 0) * cgSort.dir || String(b.createdAt).localeCompare(String(a.createdAt)); });
   const when = (d) => new Date(d).toLocaleString('el-GR', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
   const inp = (l, f, type = 'text', ph = '') => `<input data-cgf="${f}" data-col="${f}" type="${type}" value="${esc(l[f] || '')}" placeholder="${esc(ph)}" aria-label="${f}" autocomplete="off" spellcheck="false">`;
@@ -5347,6 +5350,7 @@ function cgSheetHTML(leads) {
       <td class="lnk">${inp(l, 'phone', 'tel')}${l.phone ? `<a href="tel:${esc(intlPhone(l.phone) ? '+' + intlPhone(l.phone) : l.phone)}" title="Κλήση" aria-label="Κλήση">${PHONE_ICON}</a><button class="copybtn" data-copy="${esc(l.phone)}" title="Αντιγραφή τηλεφώνου" aria-label="Αντιγραφή τηλεφώνου">${COPY_ICON}</button>` : ''}</td>
       <td class="lnk">${inp(l, 'email', 'email')}${l.email ? `<button class="copybtn" data-copy="${esc(l.email)}" title="Αντιγραφή email" aria-label="Αντιγραφή email">${COPY_ICON}</button>` : ''}</td>
       <td class="ro btncell">${l.meetingAt ? `<button class="shbtn" data-cgmeet title="Αλλαγή ή ακύρωση meeting">📅 ${cgMeetLabel(l.meetingAt)}</button>${l.meetingLink ? `<a href="${esc(l.meetingLink)}" target="_blank" rel="noopener" title="Άνοιγμα Meet">Meet↗</a>` : ''}` : '<button class="shbtn dim" data-cgmeet title="Κλείσε meeting στο ημερολόγιο">＋ meeting</button>'}</td>
+      <td>${cgShowSel(l, 'shst')}</td>
       <td><select data-cgst data-col="status" class="shst ${cls}" aria-label="Στάδιο">${CG_ST.map(([k, label]) => `<option value="${k}"${k === l.status ? ' selected' : ''}>${label}</option>`).join('')}</select></td>
       <td><input class="num" data-cgamt data-col="amount" inputmode="decimal" aria-label="Αξία πώλησης" value="${+l.amount ? String(+l.amount).replace('.', ',') : ''}"></td>
       <td class="ro" title="${esc(cgAd(l) || l.source || '')}">${esc(cgAd(l) || l.source || '')}</td>
@@ -5379,6 +5383,7 @@ $('tab-clinicgrowth').addEventListener('change', (e) => {
     if (status === 'onb') toast(l.startMailAt ? 'Onboarding — το email έναρξης έχει ήδη σταλεί.' : l.email ? 'Onboarding: στείλε τώρα το email έναρξης — κουμπί «✉ Email έναρξης» κάτω από το στάδιο.' : 'Onboarding: δεν υπάρχει email σε αυτό το lead για να σταλεί το email έναρξης.');
     else if (status === 'won' && !+l.amount) toast('Βάλε και την «Αξία πώλησης» για να μετρήσει στα έσοδα.');
   } else if (e.target.matches('[data-cgamt]')) cgPatchLead(id, { amount: parseNum(e.target.value) });
+  else if (e.target.matches('[data-cgshow]')) cgPatchLead(id, { callShow: e.target.value });
   else if (e.target.matches('[data-cgnote]')) cgPatchLead(id, { notes: e.target.value.trim() });
   else if (e.target.matches('[data-cgf]')) { // κελιά του φύλλου: όνομα, ιστοσελίδα, τηλέφωνο, email
     const f = e.target.dataset.cgf; let v = e.target.value.trim();
