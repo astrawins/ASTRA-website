@@ -1223,3 +1223,55 @@ html[data-glass] details.tmore > summary { background: var(--lg-fill); -webkit-b
 .upempty { border-top: 0; }
 @media (max-width: 640px) { .uphead { grid-template-columns: 1fr; gap: 10px; } .uphint { justify-self: start; } .upform { grid-template-columns: 1fr 1fr; } .upform .f:nth-child(3), .upform .btn { grid-column: 1 / -1; } .uprow { grid-template-columns: 1fr auto; } .update { grid-column: 1; grid-row: 2; } .upamt { grid-row: 1 / span 2; grid-column: 2; } }
 #avTz { width: 100%; max-width: 320px; font-size: 16px; }
+
+/* ===== astra leads σαν φύλλο Google Sheets (μόνο υπολογιστής) ===== */
+#cgLeadTable.cgsheet { padding: 0; background: #fff !important; border: 1px solid #c7c7c7 !important; border-radius: 6px; box-shadow: none !important; -webkit-backdrop-filter: none !important; backdrop-filter: none !important; overflow: auto; max-height: 72vh; }
+table.sheet { border-collapse: separate; border-spacing: 0; padding: 0 !important; margin: 0 !important; width: max-content; min-width: 100%; font-family: Arial, Helvetica, sans-serif; font-size: 13px; color: #1f1f1f; background: #fff; }
+table.sheet::before, table.sheet::after { content: none !important; display: none !important; } /* αλλιώς το ψευδο-στοιχείο γίνεται ανώνυμη γραμμή πίνακα και αφήνει κενό κάτω από την επικεφαλίδα */
+table.sheet th, table.sheet td { border-right: 1px solid #e1e1e1; border-bottom: 1px solid #e1e1e1; padding: 0; height: 30px; background: #fff; vertical-align: middle; text-align: left; font-weight: 400; white-space: nowrap; }
+table.sheet thead th { position: sticky; z-index: 3; background: #f8f9fa; color: #444746; text-transform: none; letter-spacing: 0; font-size: 12px; }
+table.sheet .sh-letters th { top: 0; height: 22px; text-align: center; font-size: 11px; color: #5f6368; border-bottom-color: #c7c7c7; }
+table.sheet .sh-head th { top: 23px; padding: 0 8px; font-weight: 700; color: #1f1f1f; background: #eef1f5; border-bottom: 1px solid #c7c7c7; cursor: default; user-select: none; -webkit-user-select: none; }
+table.sheet .sh-head th[data-cgsort] { cursor: pointer; }
+table.sheet .sh-head th[data-cgsort]:hover { background: #e2e7ee; }
+table.sheet .sh-head th i { font-style: normal; font-size: 9px; margin-left: 5px; color: #1a73e8; }
+table.sheet .sh-num, table.sheet .sh-corner { position: sticky; left: 0; z-index: 2; width: 40px; min-width: 40px; text-align: center; background: #f8f9fa; color: #5f6368; font-size: 11px; font-weight: 400; border-right-color: #c7c7c7; padding: 0; }
+table.sheet thead .sh-num, table.sheet thead .sh-corner { z-index: 4; }
+table.sheet td.ro { padding: 0 8px; color: #3c4043; }
+table.sheet td.clip { max-width: 260px; overflow: hidden; text-overflow: ellipsis; cursor: pointer; }
+table.sheet td.clip.open { white-space: normal; height: auto; padding: 6px 8px; line-height: 1.35; }
+table.sheet td input, table.sheet td select { display: block; width: 100%; height: 29px; border: 0; border-radius: 0; background: transparent; padding: 0 8px; margin: 0; font: inherit; color: inherit; box-shadow: none; outline: 0; min-height: 0; }
+table.sheet td input.num { text-align: right; font-variant-numeric: tabular-nums; }
+table.sheet td:focus-within { outline: 2px solid #1a73e8; outline-offset: -2px; position: relative; z-index: 1; }
+table.sheet td.lnk { position: relative; }
+table.sheet td.lnk input { padding-right: 46px; }
+table.sheet td.lnk > a, table.sheet td.lnk > .copybtn { position: absolute; top: 5px; right: 4px; width: 20px; height: 20px; display: grid; place-items: center; border-radius: 4px; color: #1a73e8; text-decoration: none; font-size: 12px; opacity: 0; background: #fff; border: 0; padding: 0; }
+table.sheet td.lnk > a + .copybtn { right: 26px; }
+table.sheet td.lnk > a svg { width: 12px; height: 12px; }
+table.sheet tr:hover td.lnk > a, table.sheet tr:hover td.lnk > .copybtn, table.sheet td.lnk:focus-within > a, table.sheet td.lnk:focus-within > .copybtn { opacity: 1; }
+table.sheet td.btncell { padding: 0 6px; }
+table.sheet td.btncell > * { vertical-align: middle; margin-right: 5px; }
+table.sheet td.btncell a { color: #1a73e8; font-size: 12px; text-decoration: none; }
+table.sheet .shbtn { height: 22px; padding: 0 8px; border: 1px solid #dadce0; border-radius: 11px; background: #fff; font: inherit; font-size: 12px; color: #1f1f1f; cursor: pointer; }
+table.sheet .shbtn.dim { color: #5f6368; border-style: dashed; }
+table.sheet .shbtn.pri { background: #1a73e8; border-color: #1a73e8; color: #fff; }
+table.sheet .shbtn.del { color: #5f6368; padding: 0 6px; opacity: 0; }
+table.sheet tr:hover .shbtn.del, table.sheet .shbtn.del:focus-visible { opacity: 1; }
+table.sheet .shok { font-size: 12px; color: #188038; }
+/* στάδιο: dropdown «chip» όπως στα Sheets */
+table.sheet select.shst { width: calc(100% - 12px); height: 22px; margin: 0 6px; padding: 0 8px; border-radius: 11px; font-size: 12px; font-weight: 500; cursor: pointer; }
+table.sheet select.shst.neo { background: #d4e4fc; color: #0a53a8; }
+table.sheet select.shst.noans { background: #ffe5a0; color: #594500; }
+table.sheet select.shst.epik { background: #e6e6e6; color: #3d3d3d; }
+table.sheet select.shst.rv { background: #e1d3f8; color: #4b2a8f; }
+table.sheet select.shst.think { background: #ffd9c2; color: #753800; }
+table.sheet select.shst.show { background: #c6efdf; color: #0b5a3c; }
+table.sheet select.shst.won { background: #d4edbc; color: #11734b; }
+table.sheet select.shst.lost { background: #ffcfc9; color: #b10202; }
+/* έκλεισε κλήση στο Calendly: μωβ λωρίδα αριστερά και απαλό φόντο, όπως πριν το μωβ περίγραμμα */
+#cgLeadTable.cgsheet tr.cgbooked { outline: 0; border-radius: 0; }
+#cgLeadTable.cgsheet tr.cgbooked td { background: #f7f2ff; }
+#cgLeadTable.cgsheet tr.cgbooked .sh-num { box-shadow: inset 3px 0 0 #7b4fd6; color: #4b2a8f; font-weight: 700; }
+table.sheet tbody tr:hover td { background: #f6f9fe; }
+#cgLeadTable.cgsheet tr.cgbooked:hover td { background: #f0e9ff; }
+@media (hover: none) { table.sheet td.lnk > a, table.sheet td.lnk > .copybtn, table.sheet .shbtn.del { opacity: 1; } }

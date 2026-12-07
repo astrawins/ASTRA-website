@@ -3064,7 +3064,7 @@ let leadAnimT = 0;
 function leadAnim() { const el = $('leadTable'); el.dataset.anim = '1'; clearTimeout(leadAnimT); leadAnimT = setTimeout(() => { delete el.dataset.anim; }, 500); }
 const setMtop = () => { const m = document.querySelector('.mtop'); if (m) document.documentElement.style.setProperty('--mtop', (m.offsetHeight || 0) + 'px'); };
 setMtop(); window.addEventListener('resize', setMtop);
-MQ_M.addEventListener('change', () => { setMtop(); if (activeTab === 'leads') renderLeads(); if (activeTab === 'calendar') renderCalendar(); });
+MQ_M.addEventListener('change', () => { setMtop(); if (activeTab === 'leads') renderLeads(); if (activeTab === 'calendar') renderCalendar(); if (activeTab === 'clinicgrowth') renderCG(); });
 async function onLeadRowChange(e) {
   const t = e.target, tr = t.closest('[data-id]'); if (!tr) return;
   const id = tr.dataset.id, f = t.dataset.f; if (!f) return;
@@ -5254,7 +5254,8 @@ function renderCG() {
   /* leads */
   $('cgLeadsN').textContent = n;
   const when = (d) => new Date(d).toLocaleString('el-GR', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
-  $('cgLeadTable').innerHTML = n ? `<table><thead><tr><th>Ήρθε</th><th>Όνομα</th><th>Επικοινωνία</th><th>Meeting</th><th>Στάδιο</th><th class="num">Αξία πώλησης €</th><th>Σημειώσεις πελάτη · δικές μας</th><th></th></tr></thead><tbody>${st.leads.map((l) => `<tr data-cg="${esc(l.id)}"${l.meetingAt ? ' class="cgbooked" title="Έκλεισε κλήση στο Calendly"' : ''}>
+  $('cgLeadTable').classList.toggle('cgsheet', !!n && !isMob());
+  $('cgLeadTable').innerHTML = n && !isMob() ? cgSheetHTML(st.leads) : n ? `<table><thead><tr><th>Ήρθε</th><th>Όνομα</th><th>Επικοινωνία</th><th>Meeting</th><th>Στάδιο</th><th class="num">Αξία πώλησης €</th><th>Σημειώσεις πελάτη · δικές μας</th><th></th></tr></thead><tbody>${st.leads.map((l) => `<tr data-cg="${esc(l.id)}"${l.meetingAt ? ' class="cgbooked" title="Έκλεισε κλήση στο Calendly"' : ''}>
       <td style="white-space:nowrap">${when(l.createdAt)}</td>
       <td><b>${esc(l.name || '—')}</b>${cgSiteHTML(l)}${l.source ? `<div class="tmeta">${esc(l.source)}</div>` : ''}</td>
       <td style="white-space:nowrap">${l.phone ? `${telLink(l.phone)} <button class="copybtn" data-copy="${esc(l.phone)}" title="Αντιγραφή τηλεφώνου" aria-label="Αντιγραφή τηλεφώνου">${COPY_ICON}</button>` : ''}${l.email ? `<div class="tmeta"><a href="mailto:${esc(l.email)}">${esc(l.email)}</a> <button class="copybtn" data-copy="${esc(l.email)}" title="Αντιγραφή email" aria-label="Αντιγραφή email">${COPY_ICON}</button></div>` : ''}</td>
@@ -5322,8 +5323,53 @@ async function cgPatchLead(id, patch) {
   try { await data.update('cg_leads', id, full); } catch (e) { toast('Δεν αποθηκεύτηκε: ' + e.message); }
   renderAll();
 }
+/* ===== astra leads σαν φύλλο Google Sheets (οδηγία 7/12/2026, για τον Πέτρο που έχει συνηθίσει τα sheets) — μόνο σε υπολογιστή· στο κινητό μένουν οι κάρτες.
+   Πλέγμα με γράμματα στηλών και αριθμούς γραμμών, κελιά που γράφεις απευθείας μέσα (όνομα, ιστοσελίδα, τηλέφωνο, email, αξία, σημειώσεις),
+   στάδιο ως χρωματιστό dropdown, ταξινόμηση με κλικ στην επικεφαλίδα, Enter / ↑ ↓ για μετακίνηση στην ίδια στήλη. ===== */
+let cgSort = { k: 'createdAt', dir: -1 };
+const cgAd = (l) => ((String(l.clientNotes || '').match(/Διαφήμιση: ([^·]+)/) || [])[1] || '').trim();
+const CG_COLS = [['createdAt', 'Ήρθε', 108], ['name', 'Όνομα', 190], ['website', 'Ιστοσελίδα', 170], ['phone', 'Τηλέφωνο', 140], ['email', 'Email', 210], ['meetingAt', 'Meeting', 150],
+  ['status', 'Στάδιο', 168], ['amount', 'Αξία €', 86], ['ad', 'Διαφήμιση', 130], ['clientNotes', 'Σημειώσεις πελάτη', 260], ['notes', 'Δικές μας σημειώσεις', 260], ['', 'Ενέργειες', 190]];
+function cgSheetHTML(leads) {
+  const val = (l, k) => (k === 'ad' ? cgAd(l) : k === 'amount' ? +l.amount || 0 : k === 'status' ? CG_ST.findIndex((x) => x[0] === l.status) : String(l[k] || '').toLowerCase());
+  const ls = [...leads].sort((a, b) => { const x = val(a, cgSort.k), y = val(b, cgSort.k); return (x < y ? -1 : x > y ? 1 : 0) * cgSort.dir || String(b.createdAt).localeCompare(String(a.createdAt)); });
+  const when = (d) => new Date(d).toLocaleString('el-GR', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
+  const inp = (l, f, type = 'text', ph = '') => `<input data-cgf="${f}" data-col="${f}" type="${type}" value="${esc(l[f] || '')}" placeholder="${esc(ph)}" aria-label="${f}" autocomplete="off" spellcheck="false">`;
+  const guess = (l) => ((String(l.clientNotes || '').match(/(?:Ιστοσελίδα|Σημείωση|έγραψε): ([^·]+)/) || [])[1] || '').trim();
+  const head = `<tr class="sh-letters"><th class="sh-corner"></th>${CG_COLS.map((c, i) => `<th>${String.fromCharCode(65 + i)}</th>`).join('')}</tr>
+    <tr class="sh-head"><th class="sh-num">1</th>${CG_COLS.map(([k, lb, w]) => `<th style="min-width:${w}px"${k ? ` data-cgsort="${k}" title="Κλικ για ταξινόμηση"` : ''}>${lb}${k && cgSort.k === k ? `<i>${cgSort.dir > 0 ? '▲' : '▼'}</i>` : ''}</th>`).join('')}</tr>`;
+  const rows = ls.map((l, i) => { const cls = (CG_ST.find((x) => x[0] === l.status) || [])[2] || 'plain'; const site = l.website && /^https?:\/\//i.test(l.website) ? l.website : ''; const g = guess(l);
+    return `<tr data-cg="${esc(l.id)}"${l.meetingAt ? ' class="cgbooked" title="Έκλεισε κλήση στο Calendly"' : ''}>
+      <th class="sh-num">${i + 2}</th>
+      <td class="ro">${when(l.createdAt)}</td>
+      <td>${inp(l, 'name')}</td>
+      <td class="lnk">${inp(l, 'website', 'text', g && g !== '—' ? g : '')}${site ? `<a href="${esc(site)}" target="_blank" rel="noopener" title="Άνοιγμα ιστοσελίδας" aria-label="Άνοιγμα ιστοσελίδας">↗</a>` : g && g !== '—' ? `<a href="https://www.google.com/search?q=${encodeURIComponent(g)}" target="_blank" rel="noopener" title="Αναζήτηση στο Google: δεν έχει επαληθευμένη ιστοσελίδα" aria-label="Αναζήτηση ιστοσελίδας">🔎</a>` : ''}</td>
+      <td class="lnk">${inp(l, 'phone', 'tel')}${l.phone ? `<a href="tel:${esc(intlPhone(l.phone) ? '+' + intlPhone(l.phone) : l.phone)}" title="Κλήση" aria-label="Κλήση">${PHONE_ICON}</a><button class="copybtn" data-copy="${esc(l.phone)}" title="Αντιγραφή τηλεφώνου" aria-label="Αντιγραφή τηλεφώνου">${COPY_ICON}</button>` : ''}</td>
+      <td class="lnk">${inp(l, 'email', 'email')}${l.email ? `<button class="copybtn" data-copy="${esc(l.email)}" title="Αντιγραφή email" aria-label="Αντιγραφή email">${COPY_ICON}</button>` : ''}</td>
+      <td class="ro btncell">${l.meetingAt ? `<button class="shbtn" data-cgmeet title="Αλλαγή ή ακύρωση meeting">📅 ${cgMeetLabel(l.meetingAt)}</button>${l.meetingLink ? `<a href="${esc(l.meetingLink)}" target="_blank" rel="noopener" title="Άνοιγμα Meet">Meet↗</a>` : ''}` : '<button class="shbtn dim" data-cgmeet title="Κλείσε meeting στο ημερολόγιο">＋ meeting</button>'}</td>
+      <td><select data-cgst data-col="status" class="shst ${cls}" aria-label="Στάδιο">${CG_ST.map(([k, label]) => `<option value="${k}"${k === l.status ? ' selected' : ''}>${label}</option>`).join('')}</select></td>
+      <td><input class="num" data-cgamt data-col="amount" inputmode="decimal" aria-label="Αξία πώλησης" value="${+l.amount ? String(+l.amount).replace('.', ',') : ''}"></td>
+      <td class="ro" title="${esc(cgAd(l) || l.source || '')}">${esc(cgAd(l) || l.source || '')}</td>
+      <td class="ro clip" data-cgwrap title="${esc(l.clientNotes || '')}">${esc(l.clientNotes || '')}</td>
+      <td><input data-cgnote data-col="notes" aria-label="Δικές μας σημειώσεις" value="${esc(l.notes || '')}"></td>
+      <td class="ro btncell">${l.status === 'onb' ? (l.startMailAt ? `<span class="shok">✉ έναρξης ✓</span>` : `<button class="shbtn pri" data-cgstart title="Μετά την υπογραφή και την πληρωμή: τι να έχουν έτοιμο για το onboarding call">✉ Email έναρξης</button>`) : ''}${cgIsWon(l) ? (cgClinicOf(l) ? '<span class="shok">Καρτέλα ✓</span>' : '<button class="shbtn" data-cgclinic title="Ανοίγει τη φόρμα νέας κλινικής με τα στοιχεία αυτού του lead">＋ Καρτέλα</button>') : ''}<button class="shbtn del" data-cgdel title="Διαγραφή lead" aria-label="Διαγραφή lead">✕</button></td>
+    </tr>`; }).join('');
+  return `<table class="sheet"><thead>${head}</thead><tbody>${rows}</tbody></table>`;
+}
 function cgFillCats() { $('cgf_cat').innerHTML = CG_CATS[$('cgf_kind').value].map((c) => `<option>${c}</option>`).join(''); }
 $('cgPeriod').addEventListener('change', renderCG);
+/* Φύλλο: Enter / ↓ / ↑ πάνε στο ίδιο κελί της επόμενης / προηγούμενης γραμμής, Esc αναιρεί ό,τι γράφτηκε */
+$('cgLeadTable').addEventListener('keydown', (e) => {
+  const el = e.target; if (!el.dataset || !el.dataset.col || !el.closest('table.sheet')) return;
+  if (e.key === 'Escape' && el.tagName === 'INPUT') { el.value = el.defaultValue; el.blur(); return; }
+  const down = e.key === 'Enter' || (e.key === 'ArrowDown' && el.tagName === 'INPUT'), up = e.key === 'ArrowUp' && el.tagName === 'INPUT';
+  if (!down && !up) return;
+  const tr = el.closest('tr'), to = down ? tr.nextElementSibling : tr.previousElementSibling; if (!to) return;
+  const nx = to.querySelector(`[data-col="${el.dataset.col}"]`); if (!nx) return;
+  e.preventDefault(); const id = to.dataset.cg, col = el.dataset.col;
+  el.blur(); // αποθηκεύει (change) και ξαναζωγραφίζει → ξαναβρίσκουμε το κελί
+  requestAnimationFrame(() => { const c = document.querySelector(`#cgLeadTable tr[data-cg="${CSS.escape(id)}"] [data-col="${col}"]`); if (c) { c.focus(); if (c.select) c.select(); } });
+});
 $('cgf_kind').addEventListener('change', cgFillCats);
 $('tab-clinicgrowth').addEventListener('change', (e) => {
   const tr = e.target.closest('tr[data-cg]'); if (!tr) return; const id = tr.dataset.cg; const l = S.cgLeads.find((x) => x.id === id); if (!l) return;
@@ -5334,9 +5380,18 @@ $('tab-clinicgrowth').addEventListener('change', (e) => {
     else if (status === 'won' && !+l.amount) toast('Βάλε και την «Αξία πώλησης» για να μετρήσει στα έσοδα.');
   } else if (e.target.matches('[data-cgamt]')) cgPatchLead(id, { amount: parseNum(e.target.value) });
   else if (e.target.matches('[data-cgnote]')) cgPatchLead(id, { notes: e.target.value.trim() });
+  else if (e.target.matches('[data-cgf]')) { // κελιά του φύλλου: όνομα, ιστοσελίδα, τηλέφωνο, email
+    const f = e.target.dataset.cgf; let v = e.target.value.trim();
+    if (f === 'website' && v && !/^https?:\/\//i.test(v)) v = 'https://' + v.replace(/^\/+/, '');
+    if (f === 'name' && !v) { toast('Το όνομα δεν μπορεί να μείνει κενό.'); e.target.value = l.name || ''; return; }
+    cgPatchLead(id, { [f]: v });
+  }
 });
 $('tab-clinicgrowth').addEventListener('click', async (e) => {
   const t = e.target;
+  const sortTh = t.closest('[data-cgsort]');
+  if (sortTh) { const k = sortTh.dataset.cgsort; cgSort = { k, dir: cgSort.k === k ? -cgSort.dir : (k === 'createdAt' || k === 'meetingAt' || k === 'amount' ? -1 : 1) }; renderCG(); return; }
+  const wrapTd = t.closest('[data-cgwrap]'); if (wrapTd) { wrapTd.classList.toggle('open'); return; } // «Σημειώσεις πελάτη»: κλικ = ολόκληρο κείμενο
   if (t.closest('[data-cgclinic]')) { // κλεισμένο lead → φόρμα νέας κλινικής, προσυμπληρωμένη
     const tr = t.closest('tr[data-cg]'), l = tr && S.cgLeads.find((x) => x.id === tr.dataset.cg); if (!l) return;
     showTab('clinics'); $('btnNewClinic').click();
