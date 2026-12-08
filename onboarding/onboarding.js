@@ -32,18 +32,6 @@ form.addEventListener('submit', async (e) => {
   b.disabled = false; b.textContent = 'Υποβολή';
 });
 $('obEdit').onclick = () => { $('obDone').hidden = true; form.hidden = false; };
-$('obFiles').addEventListener('change', async (e) => {
-  for (const f of [...e.target.files]) {
-    const li = addFile(f.name, f.size, 'ανέβασμα…');
-    if (f.size > 12 * 1024 * 1024) { li.children[1].textContent = 'πάνω από 12 MB'; continue; }
-    try {
-      const data = await new Promise((ok, no) => { const r = new FileReader(); r.onload = () => ok(String(r.result).split(',')[1]); r.onerror = no; r.readAsDataURL(f); });
-      await call({ action: 'upload', name: f.name, type: f.type || 'application/octet-stream', data });
-      li.children[1].textContent = fmtSize(f.size) + ' ✓';
-    } catch (err) { li.children[1].textContent = err.message; }
-  }
-  e.target.value = '';
-});
 (async () => {
   if (!k) { $('obState').textContent = 'Ο σύνδεσμος δεν είναι πλήρης. Ανοίξτε τον ξανά από το email μας.'; return; }
   try {
@@ -51,7 +39,6 @@ $('obFiles').addEventListener('change', async (e) => {
     $('obClinic').textContent = j.clinic || '';
     document.title = 'Onboarding — ' + (j.clinic || 'Astra');
     for (const [n, v] of Object.entries(j.form || {})) { const el = form.elements.namedItem(n); if (el && v) el.value = v; }
-    (j.files || []).forEach((f) => addFile(f.name, f.size, fmtSize(f.size) + ' ✓'));
     $('obState').hidden = true;
     if (j.formAt) $('obDone').hidden = false; else form.hidden = false;
   } catch (e) { $('obState').textContent = e.message; }

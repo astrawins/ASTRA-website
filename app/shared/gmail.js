@@ -105,7 +105,7 @@ export function onboardingFormEmail({ clinicName, url }) {
     </div>
     <div style="background:#FDFBF7;border-radius:0 0 14px 14px;padding:30px 28px;color:#2A2118;">
       <p style="font-size:17px;font-weight:bold;margin:0 0 6px;">Καλωσορίσατε${clinicName ? ' — ' + esc(clinicName) : ''}!</p>
-      <p style="font-size:14px;line-height:1.6;color:#5A4936;margin:0 0 22px;">Λάβαμε το υπογεγραμμένο συμφωνητικό και την πληρωμή σας. Σας ευχαριστούμε για την εμπιστοσύνη. Πριν από το πρώτο μας call, συμπληρώστε τα βασικά στοιχεία της κλινικής σας στη φόρμα παρακάτω. Χρειάζονται 10–15 λεπτά, και έτσι το call θα αφιερωθεί στην κλινική σας και όχι σε ερωτήσεις.</p>
+      <p style="font-size:14px;line-height:1.6;color:#5A4936;margin:0 0 22px;">Λάβαμε το υπογεγραμμένο συμφωνητικό και την πληρωμή σας. Σας ευχαριστούμε για την εμπιστοσύνη. Πριν από το πρώτο μας call, συμπληρώστε τα βασικά στοιχεία της κλινικής σας στη φόρμα παρακάτω. Χρειάζονται 5–10 λεπτά, και έτσι το call θα αφιερωθεί στην κλινική σας και όχι σε ερωτήσεις.</p>
       <table cellpadding="0" cellspacing="0" style="margin:0 0 22px;"><tr><td style="background:#6B4526;border-radius:99px;">
         <a href="${esc(url)}" style="display:inline-block;padding:13px 30px;color:#FDFBF7;font-size:15px;font-weight:bold;text-decoration:none;">Συμπλήρωση φόρμας</a>
       </td></tr></table>
