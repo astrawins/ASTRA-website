@@ -5314,8 +5314,68 @@ function cgStats(inMonth) {
   const r2 = (n) => +n.toFixed(2);
   return { leads, won, fin, sales: r2(sales), income: r2(sales + otherInc), exp: r2(exp), ads: r2(ads), profit: r2(sales + otherInc - exp) };
 }
+/* ---- Κλήσεις αύριο → WhatsApp (οδηγία 8/12/2026) ----
+   Όλες οι αυριανές κρατήσεις Calendly με ένα κουμπί που ανοίγει το WhatsApp με έτοιμο μήνυμα (ώρα + link της κλήσης).
+   Το link Google Meet το βάζει το Calendly στο γεγονός του ημερολογίου· το βρίσκουμε εκεί (ημερολόγιο ομάδας και κύριο ημερολόγιο
+   του συνδεδεμένου λογαριασμού) με το email του lead ή, αλλιώς, με την ώρα. Αν το lead έχει ήδη meetingLink, μετράει πρώτο.
+   Δεν γράφει τίποτα στη βάση: το «στάλθηκε» κρατιέται μόνο σε αυτή τη συσκευή. */
+const cgWaText = (time, link) => `Καλησπέρα! Είμαι ο Πέτρος Μαργαρίτης από την ASTRA που έχουμε την κλήση αύριο για να συζητήσουμε για την μέθοδο που έχουμε για να φέρνουμε νέα ραντεβού για full body laser. Η κλήση μας γίνεται μέσω google meet και μπορείτε να μπείτε στις ${time} αύριο στην κλήση μέσω του link εδώ: ${link || '[LINK]'}\n\nΚαλό υπόλοιπο!`;
+const cgWaSent = () => { try { return JSON.parse(localStorage.getItem('cg-wa-sent') || '[]'); } catch { return []; } };
+const cgWaMark = (k) => { try { const s = cgWaSent(); if (!s.includes(k)) s.push(k); localStorage.setItem('cg-wa-sent', JSON.stringify(s.slice(-300))); } catch { /* storage blocked */ } };
+let cgTmrEvs = null, cgTmrBusy = false, cgTmrErr = '', cgTmrDay = '';
+function cgTmrLoad(force) {
+  const day = addDays(1);
+  if (cgTmrBusy || (!force && cgTmrEvs && cgTmrDay === day)) return;
+  if (!gcalKey() && !gcalClient()) { cgTmrEvs = []; cgTmrErr = 'Το Google Calendar δεν είναι συνδεδεμένο (Ρυθμίσεις) — τα links της κλήσης δεν βρίσκονται αυτόματα.'; return; }
+  const mk = monthKey(day); const cals = [...new Set([gcalId(), gcalClient() ? 'primary' : ''].filter(Boolean))];
+  if (force) cals.forEach((c) => delete availCache[c + '|' + mk]);
+  cgTmrBusy = true; cgTmrErr = '';
+  Promise.allSettled(cals.map((c) => availEvents(c, mk))).then((rs) => {
+    const seen = new Set(); cgTmrEvs = []; cgTmrDay = day;
+    rs.forEach((r) => { if (r.status === 'fulfilled') r.value.forEach((e) => { if (e.date === day && !e.allDay && !seen.has(e.id)) { seen.add(e.id); cgTmrEvs.push(e); } }); });
+    if (rs.every((r) => r.status === 'rejected')) cgTmrErr = 'Δεν διαβάστηκε το ημερολόγιο: ' + (rs[0].reason && rs[0].reason.message || 'σφάλμα');
+  }).finally(() => { cgTmrBusy = false; if (activeTab === 'clinicgrowth') cgRenderTomorrow(); });
+}
+const cgHM = (iso) => { const d = new Date(iso); return String(d.getHours()).padStart(2, '0') + ':' + String(d.getMinutes()).padStart(2, '0'); };
+function cgTomorrowRows() {
+  const day = addDays(1); const evs = (cgTmrEvs || []).filter((e) => e.date === day); const used = new Set();
+  const rows = S.cgLeads.filter((l) => l.meetingAt && isoDate(new Date(l.meetingAt)) === day && l.status !== 'lost').map((l) => {
+    const time = cgHM(l.meetingAt); const em = String(l.email || '').trim().toLowerCase();
+    const ev = evs.find((e) => !used.has(e.id) && e.meet && em && e.attendees.some((a) => String(a).toLowerCase() === em))
+      || evs.find((e) => !used.has(e.id) && e.meet && e.start === time && /calendly/i.test(e.desc + e.title));
+    if (ev) used.add(ev.id);
+    return { key: l.id, name: l.name || l.email || '—', phone: l.phone || '', time, link: l.meetingLink || (ev && ev.meet) || '' };
+  });
+  /* Κρατήσεις Calendly στο ημερολόγιο που δεν έχουν (ακόμη) lead: εμφανίζονται κι αυτές, με τηλέφωνο αν υπάρχει στην περιγραφή */
+  evs.filter((e) => !used.has(e.id) && e.meet && /calendly/i.test(e.desc)).forEach((e) => {
+    const ph = (String(e.desc).replace(/<[^>]+>/g, ' ').match(/(?:\+|00)?\d[\d\s().-]{8,}\d/) || [''])[0];
+    rows.push({ key: 'ev-' + e.id, name: e.title || e.attendees[0] || '—', phone: ph, time: e.start, link: e.meet, cal: true });
+  });
+  return rows.sort((a, b) => a.time.localeCompare(b.time));
+}
+function cgRenderTomorrow() {
+  const box = $('cgTomorrow'); if (!box) return;
+  cgTmrLoad(false);
+  const day = addDays(1); const rows = cgTomorrowRows(); const sent = cgWaSent();
+  $('cgTmrN').textContent = rows.length;
+  const dayLbl = new Date(day + 'T12:00:00').toLocaleDateString('el-GR', { weekday: 'long', day: 'numeric', month: 'long' });
+  const note = cgTmrBusy && !cgTmrEvs ? 'Διαβάζω το ημερολόγιο για τα links…' : cgTmrErr;
+  box.innerHTML = (rows.length ? `<table><thead><tr><th>Ώρα</th><th>Όνομα</th><th>Τηλέφωνο</th><th>Link κλήσης</th><th></th></tr></thead><tbody>${rows.map((r) => {
+    const ph = intlPhone(r.phone); const k = r.key + '|' + day; const done = sent.includes(k);
+    const btn = ph ? `<a class="btn small${done ? '' : ' primary'}" href="https://wa.me/${ph}?text=${encodeURIComponent(cgWaText(r.time, r.link))}" target="_blank" rel="noopener" data-cgwa="${esc(k)}"${r.link ? '' : ' title="Δεν βρέθηκε link — στο μήνυμα μπαίνει [LINK], άλλαξέ το πριν το στείλεις"'}>${done ? '✓ Στάλθηκε · ξανά' : 'WhatsApp'}</a>` : '<span class="tmeta">χωρίς τηλέφωνο</span>';
+    return `<tr><td style="white-space:nowrap"><b>${esc(r.time)}</b></td><td>${esc(r.name)}${r.cal ? '<div class="tmeta">μόνο στο ημερολόγιο</div>' : ''}</td>
+      <td style="white-space:nowrap">${r.phone ? esc(r.phone) : '—'}</td>
+      <td>${r.link ? `<a href="${esc(r.link)}" target="_blank" rel="noopener">${esc(r.link.replace(/^https?:\/\//, ''))}</a>` : `<span class="tmeta" style="color:var(--crit)">${cgTmrBusy ? 'ψάχνω…' : 'δεν βρέθηκε'}</span>`}</td>
+      <td style="white-space:nowrap">${btn}</td></tr>`;
+  }).join('')}</tbody></table>`
+    : `<div class="empty" style="padding:18px">Καμία κράτηση Calendly για αύριο (${esc(dayLbl)}).</div>`)
+    + (note ? `<div class="tmeta" style="padding:8px 12px">${esc(note)}</div>` : '');
+}
+$('cgTomorrow').addEventListener('click', (e) => { const a = e.target.closest('[data-cgwa]'); if (a) { cgWaMark(a.dataset.cgwa); setTimeout(cgRenderTomorrow, 300); } });
+$('cgTmrRefresh').onclick = () => { cgTmrLoad(true); cgRenderTomorrow(); };
 function renderCG() {
   updateCGBadge();
+  cgRenderTomorrow();
   /* περίοδος */
   const sel = $('cgPeriod'); const cur = sel.value || 'all';
   const months = [...new Set([nowMonth(), ...S.cgLeads.map(cgMonthOfLead), ...S.cgFin.map((f) => monthKey(f.date))].filter(Boolean))].sort().reverse();
