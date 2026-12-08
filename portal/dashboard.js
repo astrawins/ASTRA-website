@@ -5362,7 +5362,10 @@ function cgRenderTomorrow() {
   const note = cgTmrBusy && !cgTmrEvs ? 'Διαβάζω το ημερολόγιο για τα links…' : cgTmrErr;
   box.innerHTML = (rows.length ? `<table><thead><tr><th>Ώρα</th><th>Όνομα</th><th>Τηλέφωνο</th><th>Link κλήσης</th><th></th></tr></thead><tbody>${rows.map((r) => {
     const ph = intlPhone(r.phone); const k = r.key + '|' + day; const done = sent.includes(k);
-    const btn = ph ? `<a class="btn small${done ? '' : ' primary'}" href="https://wa.me/${ph}?text=${encodeURIComponent(cgWaText(r.time, r.link))}" target="_blank" rel="noopener" data-cgwa="${esc(k)}"${r.link ? '' : ' title="Δεν βρέθηκε link — στο μήνυμα μπαίνει [LINK], άλλαξέ το πριν το στείλεις"'}>${done ? '✓ Στάλθηκε · ξανά' : 'WhatsApp'}</a>` : '<span class="tmeta">χωρίς τηλέφωνο</span>';
+    /* WhatsApp: ανοίγει με έτοιμο κείμενο. Viber: δεν δέχεται κείμενο μαζί με αριθμό, οπότε αντιγράφει το μήνυμα και ανοίγει τη συνομιλία (επικόλληση). */
+    const txt = cgWaText(r.time, r.link); const noLink = r.link ? '' : ' — δεν βρέθηκε link: στο μήνυμα μπαίνει [LINK], άλλαξέ το πριν το στείλεις';
+    const btn = ph ? `${done ? '<span class="chip plain" style="margin-right:6px">✓ Στάλθηκε</span>' : ''}<a class="btn small${done ? '' : ' primary'}" href="https://wa.me/${ph}?text=${encodeURIComponent(txt)}" target="_blank" rel="noopener" data-cgwa="${esc(k)}" title="Ανοίγει το WhatsApp με το μήνυμα έτοιμο${noLink}">WhatsApp</a>
+      <a class="btn small" href="viber://chat?number=%2B${ph}" data-cgwa="${esc(k)}" data-cgviber="${esc(txt)}" title="Αντιγράφει το μήνυμα και ανοίγει το Viber — επικόλλησέ το${noLink}">Viber</a>` : '<span class="tmeta">χωρίς τηλέφωνο</span>';
     return `<tr><td style="white-space:nowrap"><b>${esc(r.time)}</b></td><td>${esc(r.name)}${r.cal ? '<div class="tmeta">μόνο στο ημερολόγιο</div>' : ''}</td>
       <td style="white-space:nowrap">${r.phone ? esc(r.phone) : '—'}</td>
       <td>${r.link ? `<a href="${esc(r.link)}" target="_blank" rel="noopener">${esc(r.link.replace(/^https?:\/\//, ''))}</a>` : `<span class="tmeta" style="color:var(--crit)">${cgTmrBusy ? 'ψάχνω…' : 'δεν βρέθηκε'}</span>`}</td>
@@ -5371,7 +5374,11 @@ function cgRenderTomorrow() {
     : `<div class="empty" style="padding:18px">Καμία κράτηση Calendly για αύριο (${esc(dayLbl)}).</div>`)
     + (note ? `<div class="tmeta" style="padding:8px 12px">${esc(note)}</div>` : '');
 }
-$('cgTomorrow').addEventListener('click', (e) => { const a = e.target.closest('[data-cgwa]'); if (a) { cgWaMark(a.dataset.cgwa); setTimeout(cgRenderTomorrow, 300); } });
+$('cgTomorrow').addEventListener('click', (e) => {
+  const a = e.target.closest('[data-cgwa]'); if (!a) return;
+  if (a.dataset.cgviber) { try { navigator.clipboard.writeText(a.dataset.cgviber).catch(() => {}); } catch { /* ok */ } toast('Το μήνυμα αντιγράφηκε — επικόλλησέ το στο Viber.'); }
+  cgWaMark(a.dataset.cgwa); setTimeout(cgRenderTomorrow, 300);
+});
 $('cgTmrRefresh').onclick = () => { cgTmrLoad(true); cgRenderTomorrow(); };
 function renderCG() {
   updateCGBadge();
