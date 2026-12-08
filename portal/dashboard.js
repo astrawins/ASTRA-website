@@ -1948,7 +1948,7 @@ $('btnSaveClinic').onclick = async () => {
 /* ===== Φόρμα onboarding (οδηγία 8/12/2026): προσωπικός σύνδεσμος ανά κλινική (clinics.onboarding_token), αμέσως μετά την υπογραφή και την πληρωμή,
    πριν από το Onboarding 1. Οι απαντήσεις είναι πρόχειρο: τις επιβεβαιώνεις στο call και μόνο μετά περνάς διεύθυνση / τηλέφωνο στην καρτέλα. ===== */
 const OB_FORM_LABELS = [['legalName', 'Επωνυμία'], ['brandName', 'Διακριτικός τίτλος'], ['vat', 'ΑΦΜ'], ['taxOffice', 'ΔΟΥ'], ['billingAddress', 'Έδρα'], ['invoiceEmail', 'Email τιμολογίων'],
-  ['owner', 'Υπεύθυνος'], ['ownerPhone', 'Κινητό υπευθύνου'], ['contactPrefer', 'Επικοινωνία με'], ['address', 'Διεύθυνση καταστήματος'], ['phone', 'Τηλέφωνο καταστήματος'], ['frontDesk', 'Υποδοχή'],
+  ['owner', 'Υπεύθυνος'], ['ownerPhone', 'Κινητό υπευθύνου'], ['ownerPhone2', 'Δεύτερο κινητό'], ['contactPrefer', 'Επικοινωνία με'], ['address', 'Διεύθυνση καταστήματος'], ['phone', 'Τηλέφωνο καταστήματος'], ['frontDesk', 'Υποδοχή'],
   ['hours', 'Ωράριο'], ['machines', 'Μηχανήματα laser'], ['slotsPerDay', 'Θέσεις/ημέρα'], ['menSameWeek', 'Άνδρες ίδια εβδομάδα'], ['languages', 'Γλώσσες'], ['bookingSystem', 'Πρόγραμμα κρατήσεων'], ['gcalSync', 'Συνδέεται με Google Calendar'],
   ['laserPrices', 'Τιμές laser'], ['packages', 'Πακέτα'], ['otherTreatments', 'Άλλες θεραπείες'], ['revenueNow', 'Έσοδα/μήνα σήμερα'], ['revenueGoal', 'Στόχος/μήνα'], ['challenges', '3 δυσκολίες'],
   ['facebook', 'Facebook'], ['instagram', 'Instagram'], ['adAccount', 'Ad account'], ['portalPerson', 'Σημειώνει στο portal'], ['portalEmail', 'Email portal'], ['notes', 'Σημειώσεις']];
