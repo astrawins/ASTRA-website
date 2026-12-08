@@ -76,6 +76,10 @@ async function refresh() {
     S.rec = all.recurring || []; S.act = all.activity || []; S.tasks = all.tasks || []; S.cr = all.creatives || [];
     S.stats = all.monthly_stats || []; S.trash = all.trash || []; S.acct = all.accountant || []; S.clog = all.client_log || []; S.billing = all.billing || []; S.subs = all.subscriptions || []; S.calls = all.call_log || []; S.blocked = all.blocked_leads || []; S.archive = all.archive_leads || []; S.cgLeads = all.cg_leads || []; S.cgFin = all.cg_finance || [];
     S.dlog = all.daily_log || []; S.ups = all.lead_upsells || [];
+    { // Κλινικές «DEMO…» (παρουσιάσεις σε πελάτες): τα leads/καμπάνιες/upsells/στατιστικά τους ΔΕΝ μπαίνουν στο dashboard της ομάδας (οδηγία 8/12/2026)
+      const demo = new Set(S.clinics.filter((c) => /^DEMO/i.test(c.name || '')).map((c) => c.id));
+      if (demo.size) { const keep = (x) => !demo.has(x.clinicId); S.leads = S.leads.filter(keep); S.camps = S.camps.filter(keep); S.ups = S.ups.filter(keep); S.stats = S.stats.filter(keep); }
+    }
     notifyRemoteLeads();
     S.settings = (all.settings && all.settings[0]) || null;
     $('dbBanner').hidden = true;
