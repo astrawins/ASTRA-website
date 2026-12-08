@@ -2,9 +2,11 @@
 import { CONFIG } from '/app/shared/config.js';
 const FN = `${CONFIG.supabaseUrl}/functions/v1/onboarding-form`;
 const k = new URLSearchParams(location.search).get('k') || '';
+const PREVIEW = k === 'preview'; // προεπισκόπηση για την ομάδα: τίποτα δεν αποθηκεύεται
 const $ = (id) => document.getElementById(id);
 const form = $('obForm');
 async function call(body) {
+  if (PREVIEW) return body.action === 'load' ? { clinic: 'Όνομα κλινικής', form: {}, files: [] } : body.action === 'upload' ? { ok: true } : { ok: true, formAt: body.final ? new Date().toISOString() : null };
   const r = await fetch(FN, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ k, ...body }) });
   const j = await r.json().catch(() => ({}));
   if (!r.ok) throw new Error(j.error || 'Σφάλμα σύνδεσης — δοκιμάστε ξανά.');
