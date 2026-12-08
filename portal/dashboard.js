@@ -1889,11 +1889,35 @@ document.addEventListener('keydown', (e) => {
 });
 
 /* ============ CLINICS ============ */
+/* Onboarding call (οδηγία 8/12/2026): ΕΝΑ call, οι ερωτήσεις ανοίγουν μέσα στη φόρμα «Νέα κλινική» και γράφεις live τις απαντήσεις.
+   Αποθηκεύονται στο clinics.client_onboarding.call· φαίνονται και στην καρτέλα της κλινικής. */
+const OB_CALL_Q = [
+  ['Η προσφορά', [['offer', 'Πρώτη συνεδρία full body: τι ακριβώς και πόσο κοστίζει;', 1], ['includes', 'Τι περιλαμβάνει (περιοχές, διάρκεια);'], ['gender', 'Άνδρες, γυναίκες ή και τα δύο;'],
+    ['upsell', 'Πακέτο μετά την 1η συνεδρία και τιμή (upsell)'], ['sessions', 'Πόσες συνεδρίες χρειάζεται συνήθως;'], ['ltv', 'Πόσα αφήνει συνολικά ένας πελάτης στο laser;']]],
+  ['Για το script', [['pain', 'Πονάει; Μηχάνημα και ψύξη', 1], ['otherAreas', 'Τι λέμε για άλλες περιοχές / θεραπείες;', 1]]],
+  ['Νούμερα και στόχοι', [['revenueNow', 'Έσοδα / μήνα σήμερα'], ['revenueGoal', 'Στόχος / μήνα'], ['challenges', 'Οι 3 μεγαλύτερες δυσκολίες', 1], ['pastAds', 'Διαφήμιση στο παρελθόν: τι δούλεψε, τι όχι', 1]]],
+  ['Ραντεβού και διαθεσιμότητα', [['within4', 'Νέος πελάτης μέσα σε 1–4 μέρες;'], ['hoursPref', 'Ποιες ώρες για νέους πελάτες;'], ['marks', 'Ποιος σημειώνει ήρθε / δεν ήρθε (ίδια μέρα);'],
+    ['cancels', 'Μας ενημερώνουν αμέσως για ακυρώσεις;'], ['frontDesk', 'Ποιος υποδέχεται / απαντά στο τηλέφωνο;']]],
+  ['Τεχνικά (AnyDesk)', [['adAccount', 'Ad account: δικό τους ή τρίτου; Ποια κάρτα; (≥ 400 €/μήνα)'], ['bizAccess', 'Πρόσβαση στο Business ID 944457817921055 (σελίδα, leads, ad account)'],
+    ['calendar', 'Ποιο Google Calendar; (σύνδεση live)'], ['portalWho', 'Email για το portal (κωδικοί live)']]],
+  ['Βίντεο', [['testimonial', 'Ποιος πελάτης μπορεί να μιλήσει σε βίντεο; (το πιο σημαντικό)'], ['videosWho', 'Ποιος στέλνει τα βίντεο και πότε;']]],
+  ['Έναρξη', [['campaignStart', 'Ημέρα που ξεκινά η 1η καμπάνια (= αρχή τριμήνου)', 'date'], ['notes', 'Σημειώσεις', 1]]],
+];
+const OB_CALL_KEYS = OB_CALL_Q.flatMap(([, qs]) => qs.map((q) => q[0]));
+function obCallFill(c) {
+  const v = ((c && c.clientOnboarding) || {}).call || {};
+  $('cf_obcall').innerHTML = `<details class="obcall" open><summary><b>Onboarding call</b> <span class="fhint">γράψε τις απαντήσεις live — αποθηκεύονται με την κλινική</span></summary>
+    ${OB_CALL_Q.map(([g, qs]) => `<div class="obcg"><div class="obcgh">${g}</div><div class="fgrid">${qs.map(([k, lb, t]) => `<div class="f"${t === 1 ? ' style="grid-column:1/-1"' : ''}><label for="ob_${k}">${lb}</label>${
+      t === 1 ? `<textarea id="ob_${k}" rows="2">${esc(v[k] || '')}</textarea>` : `<input id="ob_${k}"${t === 'date' ? ' type="date"' : ''} value="${esc(v[k] || '')}">`}</div>`).join('')}</div></div>`).join('')}</details>`;
+}
+const addMonthsISO = (iso, n) => { const d = new Date(iso + 'T12:00:00Z'); d.setUTCMonth(d.getUTCMonth() + n); d.setUTCDate(d.getUTCDate() - 1); return d.toISOString().slice(0, 10); };
+const obCallRead = () => Object.fromEntries(OB_CALL_KEYS.map((k) => [k, ($('ob_' + k) || {}).value ? $('ob_' + k).value.trim() : '']).filter(([, x]) => x));
 let editClinicId = null;
 $('btnNewClinic').onclick = () => {
   editClinicId = null; $('clinicFormTitle').textContent = 'Νέα κλινική';
   ['cf_name', 'cf_doctor', 'cf_spec', 'cf_phone', 'cf_address', 'cf_mapUrl', 'cf_followSender', 'cf_email', 'cf_portalEmail', 'cf_fee', 'cf_apptFee', 'cf_sharePct', 'cf_dailyBudget', 'cf_monthlyBudget', 'cf_goalLeads', 'cf_goalSales', 'cf_contractStart', 'cf_contractEnd', 'cf_nextTouch', 'cf_tags', 'cf_contacts', 'cf_sheet', 'cf_metaAd', 'cf_metaSince', 'cf_metaFilter', 'cf_spendShare', 'cf_gcalId', 'cf_script', 'cf_templates', 'cf_notes'].forEach((i) => { $(i).value = ''; });
   $('cf_dealAmount').value = '3000'; $('cf_dealDate').value = todayISO(); $('cf_dealPlan').value = ''; $('cf_billingModel').value = 'package'; // νέος πελάτης = νέο offer· ρωτάμε πώς πληρώνει
+  obCallFill(null);
   $('clinicForm').hidden = false; $('cf_name').focus();
 };
 $('btnCancelClinic').onclick = () => { $('clinicForm').hidden = true; };
@@ -1909,14 +1933,17 @@ $('btnSaveClinic').onclick = async () => {
   if (!dealAmount) dealPaid = [];
   else if (dealPlan === 'upfront' && (!prevC || prevC.dealPlan !== 'upfront') && !dealPaid.length) dealPaid = [{ n: 1, paidAt: dealDate }]; // «πλήρωσε μπροστά» = εισπράχθηκε
   else if (dealPlan === 'upfront') dealPaid = dealPaid.filter((x) => +x.n === 1);
+  const obCall = obCallRead();
   const d = {
+    clientOnboarding: { ...((prevC && prevC.clientOnboarding) || {}), call: obCall },
     dealAmount, dealDate, dealPlan, dealPaid,
     name, doctor: $('cf_doctor').value.trim(), specialty: $('cf_spec').value.trim(),
     phone: $('cf_phone').value.trim(), email: $('cf_email').value.trim(), portalEmail: $('cf_portalEmail').value.trim(), fee: parseNum($('cf_fee').value),
     billingModel: $('cf_billingModel').value, apptFee: parseNum($('cf_apptFee').value) || null, sharePct: parseNum($('cf_sharePct').value) || 50, feeFixed: $('cf_feeFixed').checked,
     dailyBudget: parseNum($('cf_dailyBudget').value), monthlyBudget: parseNum($('cf_monthlyBudget').value),
     goalLeads: Math.round(parseNum($('cf_goalLeads').value)), goalSales: Math.round(parseNum($('cf_goalSales').value)),
-    contractStart: $('cf_contractStart').value || null, contractEnd: $('cf_contractEnd').value || null,
+    contractStart: $('cf_contractStart').value || obCall.campaignStart || null, // η 1η καμπάνια = επίσημη αρχή
+    contractEnd: $('cf_contractEnd').value || (!$('cf_contractStart').value && obCall.campaignStart ? addMonthsISO(obCall.campaignStart, 3) : null),
     status: $('cf_status').value, nextTouch: $('cf_nextTouch').value || null,
     tags: $('cf_tags').value.split(',').map((t) => t.trim()).filter(Boolean),
     contacts: $('cf_contacts').value.split('\n').map((ln) => {
@@ -1971,7 +1998,10 @@ function obFormBox(c) {
     </div>
     ${filled.length ? `<details style="margin-top:8px"><summary class="tmeta" style="cursor:pointer">Απαντήσεις (${filled.length})${files.length ? ' · ' + files.length + ' αρχεία στα «Έγγραφα»' : ''}</summary>
       <div class="obanswers">${filled.map(([k, lb]) => `<div><span>${lb}</span><span>${esc(f[k])}</span></div>`).join('')}</div></details>` : ''}
-    <span class="fhint">Στείλ’ τη μόλις υπογράψει και πληρώσει, πριν από το Onboarding 1. Ό,τι γράψει είναι πρόχειρο — επιβεβαίωσέ το στο call.</span></div>`;
+    ${(() => { const cv = ob.call || {}; const rows = OB_CALL_Q.flatMap(([, qs]) => qs).filter(([k]) => cv[k]); return rows.length
+      ? `<details style="margin-top:8px"><summary class="tmeta" style="cursor:pointer">Απαντήσεις onboarding call (${rows.length})</summary><div class="obanswers">${rows.map(([k, lb]) => `<div><span>${esc(lb)}</span><span>${esc(cv[k])}</span></div>`).join('')}</div></details>`
+      : `<div style="margin-top:8px"><button class="btn small" data-act="cledit">Onboarding call — γράψε τις απαντήσεις</button></div>`; })()}
+    <span class="fhint">Στείλ’ τη μόλις υπογράψει και πληρώσει, πριν από το onboarding call. Ό,τι γράψει είναι πρόχειρο — επιβεβαίωσέ το στο call.</span></div>`;
 }
 async function obEnsureToken(c) {
   if (c.onboardingToken) return c.onboardingToken;
@@ -2116,6 +2146,7 @@ function openClinicEdit(id) {
   const c = clinicById(id); if (!c) return;
   showTab('clinics');
   editClinicId = id; $('clinicFormTitle').textContent = 'Επεξεργασία κλινικής';
+  obCallFill(c);
   $('cf_name').value = c.name || ''; $('cf_doctor').value = c.doctor || ''; $('cf_spec').value = c.specialty || '';
   $('cf_dealAmount').value = c.dealAmount || ''; $('cf_dealDate').value = c.dealDate || ''; $('cf_dealPlan').value = c.dealPlan || '';
   $('cf_phone').value = c.phone || ''; $('cf_email').value = c.email || ''; $('cf_portalEmail').value = c.portalEmail || ''; $('cf_fee').value = c.fee || '';
