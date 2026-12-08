@@ -20,7 +20,7 @@ function delta(cur, prev) {
   if (prev == null || !(+prev)) return '';
   const d = Math.round(100 * ((+cur) - (+prev)) / (+prev));
   if (!isFinite(d) || d === 0) return '';
-  return ` <span class="${d > 0 ? 'up' : 'down'}" style="color:${d > 0 ? 'var(--good)' : 'var(--crit)'}">${d > 0 ? '▲' : '▼'} ${Math.abs(d)}%</span>`;
+  return ` <span title="σε σχέση με το ίδιο διάστημα του προηγούμενου μήνα" class="${d > 0 ? 'up' : 'down'}" style="color:${d > 0 ? 'var(--good)' : 'var(--crit)'}">${d > 0 ? '▲' : '▼'} ${Math.abs(d)}%</span>`;
 }
 function tile(lb, v, d) {
   return `<div class="tile"><div class="lb">${lb}</div><div class="v">${v}</div>${d ? `<div class="d">${d}</div>` : ''}</div>`;
@@ -183,13 +183,25 @@ function profitBlock(list, title) {
       ${cost > 0 ? row(noFee() ? 'Για κάθε 1 € διαφήμισης' : 'Για κάθε 1 € που επενδύσατε (δαπάνη + αμοιβή)', 'πήρατε πίσω ' + (1 + profit / cost).toFixed(2) + ' €') : ''}
     </div>`;
 }
+/* Σύγκριση με το ΙΔΙΟ διάστημα του προηγούμενου μήνα (οδηγία 8/12/2026): 1–8 Δεκ. ↔ 1–8 Νοε., όχι με όλο τον Νοέμβριο —
+   αλλιώς στις αρχές του μήνα όλα φαίνονται αρνητικά. Από τα leads, με τους ίδιους ορισμούς που έχει το liveMonth. */
+function prevSamePeriod(mk) {
+  const [y, m] = mk.split('-').map(Number); const pd = new Date(Date.UTC(y, m - 2, 1));
+  const pk = pd.toISOString().slice(0, 7); const day = new Date().getDate();
+  const lastDay = new Date(Date.UTC(pd.getUTCFullYear(), pd.getUTCMonth() + 1, 0)).getUTCDate();
+  const upTo = pk + '-' + String(Math.min(day, lastDay)).padStart(2, '0');
+  const inP = (d) => { const x = String(d || '').slice(0, 10); return x.slice(0, 7) === pk && x <= upTo; };
+  const ls = D.leads.filter((l) => inP(l.createdTime));
+  if (!D.leads.some((l) => String(l.createdTime || '').slice(0, 7) <= pk)) return null; // δεν υπήρχαμε τότε → καμία σύγκριση
+  return { leads: ls.length, rv: ls.filter((l) => ['rv', 'show', 'won'].includes(l.status) || !!l.attendedAt).length,
+    sales: D.leads.filter((l) => l.status === 'won' && inP(l.saleDate || l.createdTime)).length };
+}
 function render() {
   const { stats, camps } = D;
   const body = document.getElementById('pBody');
   const mk = nowMonth();
   const cur = stats.find((s) => s.month === mk);
   const past = stats.filter((s) => s.month < mk);
-  const prev = past[0];
   if (cur && cur.computedAt) {
     document.getElementById('pUpdated').textContent = 'Τελευταία ενημέρωση: '
       + new Date(cur.computedAt).toLocaleDateString('el-GR', { day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit' });
@@ -207,11 +219,12 @@ function render() {
   }
 
   const c = liveMonth(mk, cur);
+  const pp = prevSamePeriod(mk); // ίδιο διάστημα προηγούμενου μήνα
   const tiles = `<div class="tiles section">
-      ${tile('Νέα ενδιαφερόμενα · ' + mLabel(mk), num(c.leads) + delta(c.leads, prev && prev.leads), '')}
-      ${tile('Ραντεβού', num(c.rv) + delta(c.rv, prev && prev.rv), c.leads ? Math.round(100 * c.rv / c.leads) + '% των ενδιαφερομένων' : '')}
+      ${tile('Νέα ενδιαφερόμενα · ' + mLabel(mk), num(c.leads) + delta(c.leads, pp && pp.leads), '')}
+      ${tile('Ραντεβού', num(c.rv) + delta(c.rv, pp && pp.rv), c.leads ? Math.round(100 * c.rv / c.leads) + '% των ενδιαφερομένων' : '')}
       ${tile('Ήρθαν στο ιατρείο', num(c.shows), c.rv ? Math.round(100 * c.shows / c.rv) + '% των ραντεβού' : '')}
-      ${tile('Νέοι ασθενείς', num(c.sales) + delta(c.sales, prev && prev.sales), '')}
+      ${tile('Νέοι ασθενείς', num(c.sales) + delta(c.sales, pp && pp.sales), '')}
       ${tile('Έσοδα από νέους ασθενείς', eur(c.revenue), 'επισκέψεις + πακέτα')}
       ${tile('Διαφημιστική δαπάνη', eur(c.spend), '')}
       ${tile('Κόστος ανά ενδιαφερόμενο', c.cpl ? eur(c.cpl) : '—', 'Cost per Lead')}

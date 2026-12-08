@@ -401,5 +401,6 @@
  "Πατήστε μια εβδομάδα για να δείτε ποιοι ήρθαν και ποιοι δεν ήρθαν.": "Tap a week to see who showed up and who didn't.",
  "Όνομα ή τηλέφωνο": "Name or phone",
  "Δεν βρέθηκε ασθενής": "No patient found",
- "Γράψτε όνομα ή τηλέφωνο και διαλέξτε ασθενή από τη λίστα.": "Type a name or phone and pick the patient from the list."
+ "Γράψτε όνομα ή τηλέφωνο και διαλέξτε ασθενή από τη λίστα.": "Type a name or phone and pick the patient from the list.",
+ "σε σχέση με το ίδιο διάστημα του προηγούμενου μήνα": "compared with the same period last month"
 }
