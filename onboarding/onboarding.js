@@ -22,6 +22,9 @@ async function save(final = false) {
   try { const j = await call({ action: 'save', form: values(), final }); $('obSaved').textContent = 'Αποθηκεύτηκε ✓'; return j; }
   catch (e) { $('obSaved').textContent = e.message; dirty = true; throw e; }
 }
+/* «Συνδέεται με το Google Calendar;» μόνο όταν το πρόγραμμα κρατήσεων δεν είναι ήδη Google Calendar */
+const gcalQ = () => { const v = (form.elements.namedItem('bookingSystem').value || '').toLowerCase(); $('obGcalQ').hidden = !v.trim() || /google|γκουγκλ/.test(v); };
+form.addEventListener('input', gcalQ);
 form.addEventListener('input', () => { dirty = true; $('obSaved').textContent = ''; clearTimeout(timer); timer = setTimeout(() => save().catch(() => {}), 1500); });
 window.addEventListener('beforeunload', (e) => { if (dirty) { save().catch(() => {}); e.preventDefault(); } });
 form.addEventListener('submit', async (e) => {
@@ -39,6 +42,7 @@ $('obEdit').onclick = () => { $('obDone').hidden = true; form.hidden = false; };
     $('obClinic').textContent = j.clinic || '';
     document.title = 'Onboarding — ' + (j.clinic || 'Astra');
     for (const [n, v] of Object.entries(j.form || {})) { const el = form.elements.namedItem(n); if (el && v) el.value = v; }
+    gcalQ();
     $('obState').hidden = true;
     if (j.formAt) $('obDone').hidden = false; else form.hidden = false;
   } catch (e) { $('obState').textContent = e.message; }

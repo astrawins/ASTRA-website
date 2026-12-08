@@ -38,15 +38,15 @@
     </fieldset>
 
     <fieldset class="obsec"><legend><b>2</b>Ο χώρος σας</legend>
-      <p class="obhint">Η διεύθυνση και το τηλέφωνο μπαίνουν στα μηνύματα επιβεβαίωσης και υπενθύμισης που στέλνουμε στους πελάτες σας.</p>
+      <p class="obhint">Η διεύθυνση μπαίνει στα μηνύματα επιβεβαίωσης και υπενθύμισης που στέλνουμε στους πελάτες σας.</p>
       <div class="obgrid">
         <label class="w2">Διεύθυνση καταστήματος<input name="address" placeholder="Οδός και αριθμός, περιοχή, Τ.Κ."></label>
-        <label>Τηλέφωνο καταστήματος<input name="phone" type="tel"></label>
-        <label>Ποιος απαντά στο τηλέφωνο / υποδέχεται τους πελάτες;<input name="frontDesk" placeholder="π.χ. Μαρία, γραμματεία"></label>
         <label class="w2">Ωράριο λειτουργίας<textarea name="hours" rows="2" placeholder="π.χ. Δευ–Παρ 10:00–20:00, Σάβ 10:00–15:00"></textarea></label>
         <label>Πόσα μηχανήματα laser έχετε και ποια;<input name="machines" placeholder="π.χ. 1 · Soprano Ice"></label>
         <label>Πόσες θέσεις για νέους πελάτες την ημέρα;<input name="slotsPerDay" placeholder="π.χ. 4"></label>
         <label>Πρόγραμμα κρατήσεων που χρησιμοποιείτε<input name="bookingSystem" placeholder="π.χ. Google Calendar, Fresha, τετράδιο"></label>
+        <label id="obGcalQ" hidden>Συνδέεται με το Google Calendar;
+          <select name="gcalSync"><option value="">Επιλέξτε…</option><option>Ναι</option><option>Όχι</option><option>Δεν ξέρω</option></select></label>
       </div>
     </fieldset>
 
