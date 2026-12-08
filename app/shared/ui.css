@@ -1278,3 +1278,7 @@ table.sheet tbody tr:hover td { background: #f6f9fe; }
 table.sheet select.shst.plain { background: #f1f3f4; color: #5f6368; }
 table.sheet td input[type=datetime-local] { font-size: 12.5px; padding: 0 6px; }
 table.sheet td.need { background: #fff4ce !important; }
+.obanswers { display: grid; gap: 4px; margin-top: 6px; font-size: 12.5px; }
+.obanswers > div { display: grid; grid-template-columns: 150px 1fr; gap: 10px; }
+.obanswers > div span:first-child { color: var(--soft); }
+.obanswers > div span:last-child { white-space: pre-wrap; overflow-wrap: anywhere; }

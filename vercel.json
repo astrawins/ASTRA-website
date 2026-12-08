@@ -1,7 +1,7 @@
 {
   "headers": [
     {
-      "source": "/(portal|client-portal|login|app)/(.*)",
+      "source": "/(portal|client-portal|login|app|onboarding)/(.*)",
       "headers": [
         {
           "key": "Content-Security-Policy",

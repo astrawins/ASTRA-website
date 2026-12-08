@@ -7,7 +7,7 @@ import { sheetIdFrom, gidFrom, fetchSheetCSV, parseCSV, mapLeads } from '/app/sh
 import { spreadsheetIdFrom, writeToSheet, readSheetValues } from '/app/shared/gsheets.js';
 import { uploadJsonToDrive, uploadReceipt, trashReceipt, downloadDriveFile, RECEIPTS_FOLDER } from '/app/shared/gdrive.js';
 import { buildXlsx, makeZip, downloadBlob } from '/app/shared/xlsx.js';
-import { sendEmail, welcomeEmail, billingEmail, reportEmail, startEmail, videoEmail } from '/app/shared/gmail.js';
+import { sendEmail, welcomeEmail, billingEmail, reportEmail, startEmail, videoEmail, onboardingFormEmail } from '/app/shared/gmail.js';
 import { metaInsights } from '/app/shared/integrations.js';
 import * as gcal from '/app/shared/gcal.js';
 import {
@@ -1781,6 +1781,7 @@ const OB_STEPS = [
 /* Νέο offer (μοντέλο «Πακέτο», 12/2026): τα βήματα του delivery με τη σειρά που γίνονται — onboarding call με AnyDesk, πρόσβαση Meta,
    email με κωδικούς, ο πελάτης συνδέει ημερολόγιο, landing page, πρώτη καμπάνια. Τρία τσεκάρονται μόνα τους. */
 const OB_STEPS_PKG = [
+  ['form', 'Ο πελάτης συμπλήρωσε τη φόρμα onboarding'],
   ['call', 'Onboarding call έγινε'],
   ['meta', 'Πρόσβαση στο ad account (προστέθηκε ο λογαριασμός μας)'],
   ['portal', 'Email με κωδικούς portal στάλθηκε'],
@@ -1789,7 +1790,7 @@ const OB_STEPS_PKG = [
   ['landing', 'Landing page έτοιμη και δοκιμασμένη'],
   ['campaign', 'Πρώτη καμπάνια live'],
 ];
-const OB_AUTO = { sheet: (c) => !!c.sheetId, meta: (c) => !!c.metaAdAccount, portal: (c) => !!c.portalEmail, cal: (c) => !!c.calConnected };
+const OB_AUTO = { form: (c) => !!(c.clientOnboarding || {}).formAt, sheet: (c) => !!c.sheetId, meta: (c) => !!c.metaAdAccount, portal: (c) => !!c.portalEmail, cal: (c) => !!c.calConnected };
 let obClinicId = null;
 function obState(c) {
   const ob = c.onboarding || {};
@@ -1944,6 +1945,56 @@ $('btnSaveClinic').onclick = async () => {
   }
   if (d.portalEmail && saved && CONFIG.backend === 'supabase') createPortalAccount(d.portalEmail, saved.id, d.name);
 };
+/* ===== Φόρμα onboarding (οδηγία 8/12/2026): προσωπικός σύνδεσμος ανά κλινική (clinics.onboarding_token), αμέσως μετά την υπογραφή και την πληρωμή,
+   πριν από το Onboarding 1. Οι απαντήσεις είναι πρόχειρο: τις επιβεβαιώνεις στο call και μόνο μετά περνάς διεύθυνση / τηλέφωνο στην καρτέλα. ===== */
+const OB_FORM_LABELS = [['legalName', 'Επωνυμία'], ['brandName', 'Διακριτικός τίτλος'], ['vat', 'ΑΦΜ'], ['taxOffice', 'ΔΟΥ'], ['billingAddress', 'Έδρα'], ['invoiceEmail', 'Email τιμολογίων'],
+  ['owner', 'Υπεύθυνος'], ['ownerPhone', 'Κινητό υπευθύνου'], ['contactPrefer', 'Επικοινωνία με'], ['address', 'Διεύθυνση καταστήματος'], ['phone', 'Τηλέφωνο καταστήματος'], ['frontDesk', 'Υποδοχή'],
+  ['hours', 'Ωράριο'], ['machines', 'Μηχανήματα laser'], ['slotsPerDay', 'Θέσεις/ημέρα'], ['menSameWeek', 'Άνδρες ίδια εβδομάδα'], ['languages', 'Γλώσσες'], ['bookingSystem', 'Πρόγραμμα κρατήσεων'],
+  ['laserPrices', 'Τιμές laser'], ['packages', 'Πακέτα'], ['otherTreatments', 'Άλλες θεραπείες'], ['revenueNow', 'Έσοδα/μήνα σήμερα'], ['revenueGoal', 'Στόχος/μήνα'], ['challenges', '3 δυσκολίες'],
+  ['facebook', 'Facebook'], ['instagram', 'Instagram'], ['adAccount', 'Ad account'], ['portalPerson', 'Σημειώνει στο portal'], ['portalEmail', 'Email portal'], ['notes', 'Σημειώσεις']];
+const obFormUrl = (c) => (c.onboardingToken ? location.origin + '/onboarding/?k=' + c.onboardingToken : '');
+function obFormBox(c) {
+  const ob = c.clientOnboarding || {}, f = ob.form || {}, files = (Array.isArray(c.files) ? c.files : []).filter((x) => x.kind === 'onboarding');
+  const filled = OB_FORM_LABELS.filter(([k]) => f[k]);
+  const status = ob.formAt ? `<span class="chip won">✓ Συμπληρώθηκε ${new Date(ob.formAt).toLocaleDateString('el-GR', { day: 'numeric', month: 'short' })}</span>`
+    : filled.length ? `<span class="chip think">Σε εξέλιξη · ${filled.length}/${OB_FORM_LABELS.length} πεδία</span>` : ob.formMailAt ? '<span class="chip plain">Στάλθηκε, δεν έχει ανοίξει</span>' : '';
+  return `<div class="scriptbox" style="margin-bottom:10px"><b>Φόρμα onboarding</b> ${status}
+    <div class="tmplrow" style="margin-top:6px">
+      <button class="btn small${ob.formMailAt ? '' : ' primary'}" data-obform-mail="${c.id}" title="Στέλνει στον πελάτη email με τον σύνδεσμο της φόρμας">✉ Αποστολή φόρμας${ob.formMailAt ? ' ✓' : ''}</button>
+      <button class="btn small" data-obform-copy="${c.id}" title="Αντιγραφή συνδέσμου (για Viber / WhatsApp)">Αντιγραφή συνδέσμου</button>
+      ${c.onboardingToken ? `<a class="btn small" href="${esc(obFormUrl(c))}" target="_blank" rel="noopener">Άνοιγμα ↗</a>` : ''}
+      ${filled.length && (f.address || f.phone) ? `<button class="btn small" data-obform-apply="${c.id}" title="Περνά διεύθυνση, τηλέφωνο και email τιμολογίων στα στοιχεία της κλινικής">Πέρασμα στην καρτέλα</button>` : ''}
+    </div>
+    ${filled.length ? `<details style="margin-top:8px"><summary class="tmeta" style="cursor:pointer">Απαντήσεις (${filled.length})${files.length ? ' · ' + files.length + ' αρχεία στα «Έγγραφα»' : ''}</summary>
+      <div class="obanswers">${filled.map(([k, lb]) => `<div><span>${lb}</span><span>${esc(f[k])}</span></div>`).join('')}</div></details>` : ''}
+    <span class="fhint">Στείλ’ τη μόλις υπογράψει και πληρώσει, πριν από το Onboarding 1. Ό,τι γράψει είναι πρόχειρο — επιβεβαίωσέ το στο call.</span></div>`;
+}
+async function obEnsureToken(c) {
+  if (c.onboardingToken) return c.onboardingToken;
+  const a = new Uint8Array(24); crypto.getRandomValues(a);
+  const t = [...a].map((x) => x.toString(36).padStart(2, '0')).join('').slice(0, 32);
+  await data.update('clinics', c.id, { onboardingToken: t }); c.onboardingToken = t; return t;
+}
+document.addEventListener('click', async (e) => {
+  const cp = e.target.closest('[data-obform-copy]'), ml = e.target.closest('[data-obform-mail]'), ap = e.target.closest('[data-obform-apply]');
+  if (!cp && !ml && !ap) return;
+  const c = clinicById((cp || ml || ap).dataset.obformCopy || (cp || ml || ap).dataset.obformMail || (cp || ml || ap).dataset.obformApply); if (!c) return;
+  try {
+    if (ap) {
+      const f = (c.clientOnboarding || {}).form || {};
+      await data.update('clinics', c.id, { ...(f.address ? { address: f.address } : {}), ...(f.phone ? { phone: f.phone } : {}), ...(f.invoiceEmail && !c.email ? { email: f.invoiceEmail } : {}) });
+      toast('Διεύθυνση και τηλέφωνο πέρασαν στην καρτέλα ✓'); await refresh(); return;
+    }
+    await obEnsureToken(c);
+    if (cp) { await navigator.clipboard.writeText(obFormUrl(c)); toast('Ο σύνδεσμος αντιγράφηκε ✓'); await refresh(); return; }
+    const to = c.email || c.portalEmail; if (!to) { toast('Βάλε πρώτα το email της κλινικής στην καρτέλα της.'); return; }
+    if (ml.dataset.sure !== '1') { ml.dataset.sure = '1'; ml.textContent = 'Σίγουρα; → ' + to; setTimeout(() => { ml.dataset.sure = ''; ml.textContent = '✉ Αποστολή φόρμας'; }, 3500); return; }
+    ml.disabled = true;
+    await sendEmail(gcalClient(), { to, ...onboardingFormEmail({ clinicName: c.name, url: obFormUrl(c) }) });
+    await data.update('clinics', c.id, { clientOnboarding: { ...(c.clientOnboarding || {}), formMailAt: new Date().toISOString() } });
+    toast('Η φόρμα στάλθηκε στο ' + to + ' ✓'); await refresh();
+  } catch (err) { toast('Αποτυχία: ' + err.message); if (ml) { ml.disabled = false; ml.dataset.sure = ''; ml.textContent = '✉ Αποστολή φόρμας'; } }
+});
 /* Οδηγίες βίντεο: ο σύνδεσμος Drive της κλινικής αποθηκεύεται στο onboarding.videoDrive· το email φεύγει με το πρότυπο videoEmail. */
 const VIDEO_SAMPLES = []; // [{ label: 'Όνομα κλινικής · θεραπεία', url: 'https://…' }] — βίντεο σημερινών πελατών ως δείγματα
 document.addEventListener('change', async (e) => {
@@ -2249,6 +2300,7 @@ function renderClinicView() {
       <div class="pill-row">${ls.length ? funnelHTML(ls) : ''}</div>
       ${(() => { const xs = upsOf((u) => u.clinicId === c.id); return xs.length ? `<p><span class="chip won" title="Επιπλέον αγορές ασθενών που φέραμε, μετά το πρώτο ραντεβού">Upsells · ${xs.length} · ${eur(upsSum(xs))}</span> <span class="tmeta">αυτόν τον μήνα ${eur(upsSum(xs.filter((u) => String(u.saleDate).slice(0, 7) === nowMonth())))}</span></p>` : ''; })()}
       ${c.billingModel === 'package' && CONFIG.backend === 'supabase' ? `<p><button class="btn small" data-startmail="${c.id}" title="Μετά την υπογραφή και την πληρωμή: τι θα γίνει στο onboarding call και τι να έχουν έτοιμο (AnyDesk, Google, Facebook)">Email έναρξης${(c.onboarding || {}).startMail ? ' ✓ στάλθηκε' : ''}</button> <span class="tmeta">προς ${esc(c.email || c.portalEmail || '— βάλε email στην καρτέλα')}</span></p>` : ''}
+      ${c.billingModel === 'package' && CONFIG.backend === 'supabase' ? obFormBox(c) : ''}
       ${c.billingModel === 'package' && CONFIG.backend === 'supabase' ? `<div class="scriptbox" style="margin-bottom:10px"><b>Βίντεο για τις διαφημίσεις</b>
         <div class="tmplrow" style="margin-top:6px"><input data-vdrive="${c.id}" placeholder="Σύνδεσμος φακέλου Google Drive της κλινικής" value="${esc((c.onboarding || {}).videoDrive || '')}" style="flex:1;min-width:200px"><button class="btn small" data-vmail="${c.id}" title="Στέλνει τις οδηγίες για τα βίντεο (μέσα στο email και σε PDF) μαζί με τον φάκελο Drive όπου τα ανεβάζουν">✉ Οδηγίες βίντεο${(c.onboarding || {}).videoMail ? ' ✓ στάλθηκαν' : ''}</button></div>
         <span class="fhint">Φτιάξε έναν φάκελο στο Drive για την κλινική, δώσ’ του «Όποιος έχει τον σύνδεσμο μπορεί να επεξεργαστεί» και κόλλησε εδώ τον σύνδεσμο.</span></div>` : ''}
@@ -2328,7 +2380,7 @@ function renderClinicView() {
   }
   if (clSub === 'docs') {
     const files = Array.isArray(c.files) ? c.files : [];
-    const KIND = { contract: 'Συμφωνητικό', nda: 'NDA', other: 'Άλλο' };
+    const KIND = { contract: 'Συμφωνητικό', nda: 'NDA', onboarding: 'Από τη φόρμα', other: 'Άλλο' };
     body = CONFIG.backend !== 'supabase'
       ? '<div class="card empty">Το ανέβασμα εγγράφων είναι διαθέσιμο μόνο σε cloud mode.</div>'
       : `<div class="filters">

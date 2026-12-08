@@ -1,0 +1,114 @@
+<!DOCTYPE html>
+<html lang="el">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="robots" content="noindex, nofollow">
+  <meta name="theme-color" content="#EDDBC4">
+  <title>Astra — Φόρμα onboarding</title>
+  <link rel="icon" type="image/png" href="/app/assets/icon-192.png">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Archivo:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="/app/shared/ui.css">
+  <link rel="stylesheet" href="./onboarding.css">
+</head>
+<body>
+<main class="ob">
+  <header class="obtop"><img alt="astra" src="/app/assets/logo-white.webp"><span>Onboarding</span></header>
+  <div id="obState" class="obstate">Φόρτωση…</div>
+  <form id="obForm" hidden novalidate>
+    <section class="obhero">
+      <h1>Ας ξεκινήσουμε<span id="obClinic"></span></h1>
+      <p>Συμπληρώστε τα βασικά πριν από το πρώτο μας call, για να το αφιερώσουμε στην κλινική σας και όχι σε ερωτήσεις. Χρειάζονται 10–15 λεπτά. Ό,τι γράφετε αποθηκεύεται αυτόματα· μπορείτε να συνεχίσετε αργότερα από τον ίδιο σύνδεσμο.</p>
+    </section>
+
+    <fieldset class="obsec"><legend><b>1</b>Η επιχείρηση</legend>
+      <div class="obgrid">
+        <label>Επωνυμία (όπως στο τιμολόγιο)<input name="legalName" autocomplete="organization"></label>
+        <label>Διακριτικός τίτλος<input name="brandName"></label>
+        <label>ΑΦΜ<input name="vat" inputmode="numeric"></label>
+        <label>ΔΟΥ<input name="taxOffice"></label>
+        <label class="w2">Διεύθυνση έδρας<input name="billingAddress" autocomplete="street-address"></label>
+        <label>Email για τιμολόγια<input name="invoiceEmail" type="email" autocomplete="email"></label>
+        <label>Υπεύθυνος / ιδιοκτήτης<input name="owner" autocomplete="name"></label>
+        <label>Κινητό υπευθύνου<input name="ownerPhone" type="tel" autocomplete="tel"></label>
+        <label>Πώς προτιμάτε να επικοινωνούμε;
+          <select name="contactPrefer"><option value="">Επιλέξτε…</option><option>Viber</option><option>WhatsApp</option><option>Τηλέφωνο</option><option>Email</option></select></label>
+      </div>
+    </fieldset>
+
+    <fieldset class="obsec"><legend><b>2</b>Ο χώρος σας</legend>
+      <p class="obhint">Η διεύθυνση και το τηλέφωνο μπαίνουν στα μηνύματα επιβεβαίωσης και υπενθύμισης που στέλνουμε στους πελάτες σας.</p>
+      <div class="obgrid">
+        <label class="w2">Διεύθυνση καταστήματος<input name="address" placeholder="Οδός και αριθμός, περιοχή, Τ.Κ."></label>
+        <label>Τηλέφωνο καταστήματος<input name="phone" type="tel"></label>
+        <label>Ποιος απαντά στο τηλέφωνο / υποδέχεται τους πελάτες;<input name="frontDesk" placeholder="π.χ. Μαρία, γραμματεία"></label>
+        <label class="w2">Ωράριο λειτουργίας<textarea name="hours" rows="2" placeholder="π.χ. Δευ–Παρ 10:00–20:00, Σάβ 10:00–15:00"></textarea></label>
+        <label>Πόσα μηχανήματα laser έχετε και ποια;<input name="machines" placeholder="π.χ. 1 · Soprano Ice"></label>
+        <label>Πόσες θέσεις για νέους πελάτες την ημέρα;<input name="slotsPerDay" placeholder="π.χ. 4"></label>
+        <label>Εξυπηρετείτε άνδρες μέσα στην ίδια εβδομάδα;
+          <select name="menSameWeek"><option value="">Επιλέξτε…</option><option>Ναι</option><option>Όχι</option><option>Μόνο συγκεκριμένες ημέρες</option></select></label>
+        <label>Γλώσσες που μιλάει το προσωπικό<input name="languages" placeholder="π.χ. Ελληνικά, Αγγλικά"></label>
+        <label>Πρόγραμμα κρατήσεων που χρησιμοποιείτε<input name="bookingSystem" placeholder="π.χ. Google Calendar, Fresha, τετράδιο"></label>
+      </div>
+    </fieldset>
+
+    <fieldset class="obsec"><legend><b>3</b>Υπηρεσίες και τιμές</legend>
+      <div class="obgrid">
+        <label class="w2">Τιμές laser ανά περιοχή σώματος<textarea name="laserPrices" rows="3" placeholder="π.χ. Full body 120 € / συνεδρία, μασχάλες 30 €…"></textarea></label>
+        <label class="w2">Πακέτα laser (συνεδρίες και τιμή)<textarea name="packages" rows="2" placeholder="π.χ. 6 συνεδρίες full body 600 €"></textarea></label>
+        <label class="w2">Άλλες θεραπείες που προσφέρετε<textarea name="otherTreatments" rows="2"></textarea></label>
+      </div>
+    </fieldset>
+
+    <fieldset class="obsec"><legend><b>4</b>Στόχοι</legend>
+      <div class="obgrid">
+        <label>Περίπου έσοδα τον μήνα σήμερα<input name="revenueNow" inputmode="decimal" placeholder="€"></label>
+        <label>Στόχος εσόδων τον μήνα<input name="revenueGoal" inputmode="decimal" placeholder="€"></label>
+        <label class="w2">Οι 3 μεγαλύτερες δυσκολίες σας αυτή τη στιγμή<textarea name="challenges" rows="3" placeholder="Τι πρέπει να λυθεί για να αξίζει για εσάς αυτή η συνεργασία;"></textarea></label>
+      </div>
+    </fieldset>
+
+    <fieldset class="obsec"><legend><b>5</b>Social και διαφήμιση</legend>
+      <div class="obgrid">
+        <label>Σελίδα Facebook<input name="facebook" placeholder="facebook.com/…"></label>
+        <label>Instagram<input name="instagram" placeholder="@…"></label>
+        <label>Διαφημιστικός λογαριασμός (αν υπάρχει)<input name="adAccount" placeholder="Δεν πειράζει αν δεν τον ξέρετε"></label>
+      </div>
+    </fieldset>
+
+    <fieldset class="obsec"><legend><b>6</b>Client Portal</legend>
+      <p class="obhint">Στο portal βλέπετε τα ραντεβού που κλείνουμε και σημειώνετε αν ήρθε ο πελάτης.</p>
+      <div class="obgrid">
+        <label>Ποιος θα σημειώνει τα ραντεβού;<input name="portalPerson"></label>
+        <label>Email του για το portal<input name="portalEmail" type="email"></label>
+      </div>
+    </fieldset>
+
+    <fieldset class="obsec"><legend><b>7</b>Λογότυπο και φωτογραφίες</legend>
+      <p class="obhint">Λογότυπο και φωτογραφίες του χώρου και των θεραπειών. Εικόνες ή PDF, έως 12 MB το καθένα.</p>
+      <label class="obdrop"><input id="obFiles" type="file" multiple accept="image/*,application/pdf"><span>Επιλέξτε αρχεία</span></label>
+      <ul id="obFileList" class="obfiles"></ul>
+    </fieldset>
+
+    <fieldset class="obsec"><legend><b>8</b>Κάτι άλλο;</legend>
+      <label class="w2">Ό,τι άλλο πρέπει να ξέρουμε<textarea name="notes" rows="3"></textarea></label>
+    </fieldset>
+
+    <div class="obsubmit">
+      <span id="obSaved" class="obhint"></span>
+      <button class="btn primary" id="obSend" type="submit">Υποβολή</button>
+    </div>
+  </form>
+  <section id="obDone" class="obdone" hidden>
+    <div class="obcheck">✓</div>
+    <h1>Ευχαριστούμε!</h1>
+    <p>Λάβαμε τα στοιχεία σας. Θα επικοινωνήσουμε σύντομα για το πρώτο μας call.</p>
+    <p class="obhint">Αν θέλετε να αλλάξετε κάτι, ανοίξτε ξανά τον ίδιο σύνδεσμο.</p>
+    <button class="btn" id="obEdit" type="button">Επεξεργασία στοιχείων</button>
+  </section>
+</main>
+<script type="module" src="./onboarding.js"></script>
+</body>
+</html>

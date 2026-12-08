@@ -94,6 +94,29 @@ export function videoEmail({ clinicName, driveUrl, samples = [] }) {
   return { subject, html };
 }
 
+/* Φόρμα onboarding (οδηγία 8/12/2026): φεύγει αμέσως μετά την υπογραφή και την πληρωμή, πριν από το Onboarding 1. */
+export function onboardingFormEmail({ clinicName, url }) {
+  const subject = 'Astra Marketing — Τα στοιχεία που χρειαζόμαστε για να ξεκινήσουμε';
+  const esc = (v) => String(v || '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+  const html = `<!DOCTYPE html><html lang="el"><body style="margin:0;padding:0;background:#EDDBC4;font-family:Arial,Helvetica,sans-serif;">
+  <div style="max-width:560px;margin:0 auto;padding:32px 16px;">
+    <div style="background:#221A12;border-radius:14px 14px 0 0;padding:22px 28px;">
+      <span style="color:#FDFBF7;font-size:22px;font-weight:bold;letter-spacing:-0.5px;">astra</span>
+    </div>
+    <div style="background:#FDFBF7;border-radius:0 0 14px 14px;padding:30px 28px;color:#2A2118;">
+      <p style="font-size:17px;font-weight:bold;margin:0 0 6px;">Καλωσορίσατε${clinicName ? ' — ' + esc(clinicName) : ''}!</p>
+      <p style="font-size:14px;line-height:1.6;color:#5A4936;margin:0 0 22px;">Λάβαμε το υπογεγραμμένο συμφωνητικό και την πληρωμή σας. Σας ευχαριστούμε για την εμπιστοσύνη. Πριν από το πρώτο μας call, συμπληρώστε τα βασικά στοιχεία της κλινικής σας στη φόρμα παρακάτω. Χρειάζονται 10–15 λεπτά, και έτσι το call θα αφιερωθεί στην κλινική σας και όχι σε ερωτήσεις.</p>
+      <table cellpadding="0" cellspacing="0" style="margin:0 0 22px;"><tr><td style="background:#6B4526;border-radius:99px;">
+        <a href="${esc(url)}" style="display:inline-block;padding:13px 30px;color:#FDFBF7;font-size:15px;font-weight:bold;text-decoration:none;">Συμπλήρωση φόρμας</a>
+      </td></tr></table>
+      <p style="font-size:13px;line-height:1.6;color:#5A4936;margin:0 0 22px;">Ό,τι γράφετε αποθηκεύεται αυτόματα· μπορείτε να συνεχίσετε αργότερα από τον ίδιο σύνδεσμο. Μόλις την υποβάλετε, θα επικοινωνήσουμε μαζί σας για το πρώτο call.</p>
+      <p style="font-size:14px;line-height:1.6;color:#2A2118;margin:0 0 22px;">Χαιρόμαστε πολύ που ξεκινάμε μαζί.</p>
+      <p style="font-size:12.5px;line-height:1.6;color:#5A4936;margin:0;">Για οτιδήποτε, απαντήστε σε αυτό το email.<br>Με εκτίμηση,<br><b style="color:#2A2118;">Η ομάδα της Astra Marketing</b> · astramarketing.gr</p>
+    </div>
+  </div></body></html>`;
+  return { subject, html };
+}
+
 /* Το πρότυπο καλωσορίσματος πελάτη στο Client Portal — Astra branding. */
 export function welcomeEmail({ clinicName, email, password, portalUrl, reset = false }) {
   const subject = reset ? 'Astra Marketing — Ο νέος σας κωδικός' : 'Astra Marketing — Πρόσβαση στον χώρο σας';
