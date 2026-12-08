@@ -1282,3 +1282,10 @@ table.sheet td.need { background: #fff4ce !important; }
 .obanswers > div { display: grid; grid-template-columns: 150px 1fr; gap: 10px; }
 .obanswers > div span:first-child { color: var(--soft); }
 .obanswers > div span:last-child { white-space: pre-wrap; overflow-wrap: anywhere; }
+.upfind { position: relative; }
+.uplist-pop { position: absolute; z-index: 30; left: 0; right: 0; top: calc(100% + 4px); max-height: 300px; overflow-y: auto; overscroll-behavior: contain; background: #fffdf9; border: 1px solid var(--hair); border-radius: 12px; box-shadow: 0 12px 30px rgba(40,25,10,.14); padding: 4px; }
+.uplist-pop button { display: flex; width: 100%; justify-content: space-between; gap: 10px; align-items: baseline; padding: 9px 10px; border: 0; background: none; border-radius: 8px; font: inherit; font-size: 14px; text-align: left; cursor: pointer; color: var(--ink); touch-action: manipulation; }
+.uplist-pop button span { color: var(--soft); font-size: 12.5px; white-space: nowrap; }
+.uplist-pop button:active { background: rgba(0,0,0,.06); }
+@media (hover: hover) and (pointer: fine) { .uplist-pop button:hover { background: rgba(0,0,0,.05); } }
+.uplist-pop .upnone { padding: 10px; color: var(--soft); font-size: 13px; }

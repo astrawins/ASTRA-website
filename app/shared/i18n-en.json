@@ -398,5 +398,8 @@
  "Χρειάζεται διόρθωση σε κάποια καταχώριση; Πατήστε «Χρειάζεστε βοήθεια;» επάνω και θα το φροντίσουμε.": "Need to correct an entry? Click \"Need any help?\" at the top and we'll take care of it.",
  "Δεν έχει καταχωριστεί upsell ακόμη.": "No upsells recorded yet.",
  "Αν γράψετε και το ποσό που πλήρωσε ο ασθενής, υπολογίζεται το καθαρό σας κέρδος.": "If you also enter the amount the patient paid, your net profit is calculated.",
- "Πατήστε μια εβδομάδα για να δείτε ποιοι ήρθαν και ποιοι δεν ήρθαν.": "Tap a week to see who showed up and who didn't."
+ "Πατήστε μια εβδομάδα για να δείτε ποιοι ήρθαν και ποιοι δεν ήρθαν.": "Tap a week to see who showed up and who didn't.",
+ "Όνομα ή τηλέφωνο": "Name or phone",
+ "Δεν βρέθηκε ασθενής": "No patient found",
+ "Γράψτε όνομα ή τηλέφωνο και διαλέξτε ασθενή από τη λίστα.": "Type a name or phone and pick the patient from the list."
 }

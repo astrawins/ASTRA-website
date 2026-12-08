@@ -289,7 +289,7 @@ function upsellBlock() {
         <p class="uphint">Αγόρασε κάποιος ασθενής κάτι επιπλέον μετά το πρώτο ραντεβού — πακέτο, δεύτερη θεραπεία, προϊόν; Καταγράψτε το εδώ.</p>
       </div>
       ${came.length ? `<div class="upform">
-        <div class="f"><label for="upLead">Ασθενής</label><select id="upLead"><option value="">Επιλέξτε…</option>${came.map((l) => `<option value="${esc(l.id)}">${esc(l.name)}</option>`).join('')}</select></div>
+        <div class="f upfind"><label for="upLeadQ">Ασθενής</label><input id="upLeadQ" autocomplete="off" placeholder="Όνομα ή τηλέφωνο" role="combobox" aria-expanded="false" aria-controls="upLeadList"><input type="hidden" id="upLead"><div class="uplist-pop" id="upLeadList" role="listbox" hidden></div></div>
         <div class="f"><label for="upAmt">Ποσό</label><input id="upAmt" inputmode="decimal" placeholder="€"></div>
         <div class="f"><label for="upNote">Τι αγόρασε</label><input id="upNote" placeholder="π.χ. πακέτο 6 συνεδριών"></div>
         <button class="btn primary" id="upAdd">Καταχώριση</button></div>` : ''}
@@ -297,10 +297,31 @@ function upsellBlock() {
       <div class="upfoot">Χρειάζεται διόρθωση σε κάποια καταχώριση; Πατήστε «Χρειάζεστε βοήθεια;» επάνω και θα το φροντίσουμε.</div>` : '<div class="upempty">Δεν έχει καταχωριστεί upsell ακόμη.</div>'}
     </div>`;
 }
+/* Αναζήτηση ασθενούς με όνομα ή τηλέφωνο (οδηγία 8/12/2026): αντί για μεγάλη λίστα, γράφουν και διαλέγουν */
+const upNorm = (v) => String(v || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/ς/g, 'σ');
+function upCame() { return D.leads.filter((l) => ['show', 'won'].includes(l.status) || !!l.attendedAt); }
+function upShow(q) {
+  const box = document.getElementById('upLeadList'), inp = document.getElementById('upLeadQ'); if (!box) return;
+  const t = upNorm(q).trim(), dig = String(q || '').replace(/\D/g, '');
+  const hits = upCame().filter((l) => !t || upNorm(l.name).includes(t) || (dig.length >= 3 && String(l.phone || '').replace(/\D/g, '').includes(dig)))
+    .sort((a, b) => String(b.attendedAt || b.saleDate || '').localeCompare(String(a.attendedAt || a.saleDate || ''))).slice(0, 8);
+  box.innerHTML = hits.length ? hits.map((l) => `<button type="button" role="option" data-uppick="${esc(l.id)}"><b>${esc(l.name)}</b><span>${esc(l.phone || '')}${l.attendedAt ? ' · ' + dShort(l.attendedAt) : ''}</span></button>`).join('') : '<div class="upnone">Δεν βρέθηκε ασθενής</div>';
+  box.hidden = false; inp.setAttribute('aria-expanded', 'true');
+}
+function upHide() { const box = document.getElementById('upLeadList'); if (box) { box.hidden = true; document.getElementById('upLeadQ')?.setAttribute('aria-expanded', 'false'); } }
+document.getElementById('pBody').addEventListener('input', (e) => { if (e.target.id !== 'upLeadQ') return; document.getElementById('upLead').value = ''; upShow(e.target.value); });
+document.getElementById('pBody').addEventListener('focusin', (e) => { if (e.target.id === 'upLeadQ' && !document.getElementById('upLead').value) upShow(e.target.value); });
+document.addEventListener('click', (e) => { if (!e.target.closest('.upfind')) upHide(); });
+document.getElementById('pBody').addEventListener('click', (e) => {
+  const b = e.target.closest('[data-uppick]'); if (!b) return;
+  const l = D.leads.find((x) => x.id === b.dataset.uppick); if (!l) return;
+  document.getElementById('upLead').value = l.id; document.getElementById('upLeadQ').value = l.name + (l.phone ? ' · ' + l.phone : ''); upHide();
+  document.getElementById('upAmt').focus();
+});
 document.getElementById('pBody').addEventListener('click', async (e) => {
   const add = e.target.closest('#upAdd'); if (!add) return;
   const id = document.getElementById('upLead').value, amt = parseFloat(String(document.getElementById('upAmt').value).replace(',', '.')) || 0;
-  if (!id) return alertBox('Διαλέξτε ασθενή.');
+  if (!id) return alertBox('Γράψτε όνομα ή τηλέφωνο και διαλέξτε ασθενή από τη λίστα.');
   if (!(amt > 0)) return alertBox('Γράψτε το ποσό.');
   add.disabled = true;
   try {
