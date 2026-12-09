@@ -5262,10 +5262,10 @@ $('csPeriod').addEventListener('change', renderCallStats);
    μέσω του function cg-lead ή με το χέρι) και δικά της οικονομικά (cg_finance). Τίποτα από εδώ δεν μπαίνει στα KPI,
    τις εκκαθαρίσεις ή τα Οικονομικά των κλινικών.
    Έσοδα = καθαρή αξία των leads που έγιναν «Πελάτης» (τον μήνα που έκλεισαν) + χειροκίνητες εγγραφές εσόδων. */
-const CG_ST = [['neo', 'Νέο', 'neo'], ['noans', 'Δεν σήκωσε', 'noans'], ['talk', 'Μιλήσαμε', 'epik'], ['call', 'Κλήση παρουσίασης', 'rv'], ['meet', 'Ραντεβού από κοντά', 'meet'], ['offer', 'Προσφορά', 'think'], ['onb1', 'Onboarding 1', 'show'], ['onb2', 'Onboarding 2', 'show'], ['won', 'Πελάτης', 'won'], ['lost', 'Χαμένο', 'lost']];
+const CG_ST = [['neo', 'Νέο', 'neo'], ['noans', 'Δεν σήκωσε', 'noans'], ['talk', 'Μιλήσαμε', 'epik'], ['call', 'Κλήση παρουσίασης', 'rv'], ['meet', 'Ραντεβού από κοντά', 'meet'], ['offer', 'Προσφορά', 'think'], ['onb1', 'Onboarding', 'show'], ['won', 'Πελάτης', 'won'], ['lost', 'Χαμένο', 'lost']];
 /* Onboarding σε δύο στάδια (οδηγία 7/12/2026): «Onboarding 1» = call με Πέτρο + Απόστολο για το offer, ΧΩΡΙΣ email· «Onboarding 2» = τα διαδικαστικά
    με τον Απόστολο, εκεί φεύγει το email έναρξης. Και τα δύο μετράνε ως κλεισμένη πώληση. Οι ώρες γράφονται στο ημερολόγιο της ομάδας (όχι Calendly, όχι Meet). */
-const cgIsOnb = (l) => l.status === 'onb1' || l.status === 'onb2';
+const cgIsOnb = (l) => l.status === 'onb1'; // 9/12/2026: ένα στάδιο «Onboarding» ξανά (key onb1· τα onb2 πέρασαν στο onb1 — migration 0088)
 const cgIsWon = (l) => l.status === 'won' || cgIsOnb(l);
 /* Από το lead στην καρτέλα κλινικής (οδηγία 6/12/2026): μόλις κλείσει, ένα κουμπί ανοίγει τη φόρμα «Νέα κλινική» προσυμπληρωμένη (όνομα, email,
    τηλέφωνο, Πακέτο, 3.000 €). Αν υπάρχει ήδη κλινική με το ίδιο όνομα ή email, δείχνει ότι υπάρχει. Το «Email portal» μένει κενό: οι κωδικοί στέλνονται ζωντανά στο onboarding call. */
@@ -5391,8 +5391,8 @@ function renderCG() {
   const st = cgStats(inMonth); const n = st.leads.length;
   /* tiles */
   /* «Έκλεισαν κλήση» (όχι «Μιλήσαμε»): οι περισσότεροι κλείνουν μόνοι τους στο Calendly, δεν τους έχουμε μιλήσει ακόμη (οδηγία 6/12/2026) */
-  const booked = st.leads.filter((l) => !!l.meetingAt || cgReached(l, ['call', 'meet', 'offer', 'onb1', 'onb2', 'won'])  /* «Ραντεβού από κοντά» (9/12/2026) = booking όπως η κλήση, μπλε αντί μωβ */).length;
-  const talkedDone = st.leads.filter((l) => cgReached(l, ['talk', 'meet', 'offer', 'onb1', 'onb2', 'won'])).length;
+  const booked = st.leads.filter((l) => !!l.meetingAt || cgReached(l, ['call', 'meet', 'offer', 'onb1', 'won'])  /* «Ραντεβού από κοντά» (9/12/2026) = booking όπως η κλήση, μπλε αντί μωβ */).length;
+  const talkedDone = st.leads.filter((l) => cgReached(l, ['talk', 'meet', 'offer', 'onb1', 'won'])).length;
   const wonOfThese = st.leads.filter(cgIsWon).length;
   const tile = (lb, v, d, neg = false) => `<div class="tile"><div class="lb">${lb}</div><div class="v"${neg ? ' style="color:var(--crit)"' : ''}>${v}</div><div class="d">${d}</div></div>`;
   $('cgTiles').innerHTML = [
@@ -5414,12 +5414,12 @@ function renderCG() {
   $('cgLeadsN').textContent = n;
   const when = (d) => new Date(d).toLocaleString('el-GR', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
   $('cgLeadTable').classList.toggle('cgsheet', !!n && !isMob());
-  $('cgLeadTable').innerHTML = n && !isMob() ? cgSheetHTML(st.leads) : n ? `<table><thead><tr><th>Ήρθε</th><th>Όνομα</th><th>Επικοινωνία</th><th>Meeting</th><th>Στάδιο</th><th class="num">Αξία πώλησης €</th><th>Σημειώσεις πελάτη · δικές μας</th><th></th></tr></thead><tbody>${st.leads.map((l) => `<tr data-cg="${esc(l.id)}"${l.meetingAt ? ' class="cgbooked" title="Έκλεισε κλήση στο Calendly"' : ''}>
+  $('cgLeadTable').innerHTML = n && !isMob() ? cgSheetHTML(st.leads) : n ? `<table><thead><tr><th>Ήρθε</th><th>Όνομα</th><th>Επικοινωνία</th><th>Meeting</th><th>Στάδιο</th><th class="num">Αξία πώλησης €</th><th>Σημειώσεις πελάτη · δικές μας</th><th></th></tr></thead><tbody>${st.leads.map((l) => `<tr data-cg="${esc(l.id)}"${cgRowCls(l)}>
       <td style="white-space:nowrap">${when(l.createdAt)}</td>
       <td><b>${esc(l.name || '—')}</b>${cgSiteHTML(l)}${l.source ? `<div class="tmeta">${esc(l.source)}</div>` : ''}</td>
       <td style="white-space:nowrap">${l.phone ? `${telLink(l.phone)} <button class="copybtn" data-copy="${esc(l.phone)}" title="Αντιγραφή τηλεφώνου" aria-label="Αντιγραφή τηλεφώνου">${COPY_ICON}</button>` : ''}${l.email ? `<div class="tmeta"><a href="mailto:${esc(l.email)}">${esc(l.email)}</a> <button class="copybtn" data-copy="${esc(l.email)}" title="Αντιγραφή email" aria-label="Αντιγραφή email">${COPY_ICON}</button></div>` : ''}</td>
       <td style="white-space:nowrap"><span class="tmeta">Meeting</span><input type="datetime-local" data-cgmeetdt value="${cgLocalDT(l.meetingAt)}" aria-label="Meeting">${l.meetingAt || l.callShow ? `<div style="margin-top:6px">${cgShowSel(l)}</div>` : ''}</td>
-      <td><select data-cgst aria-label="Στάδιο">${CG_ST.map(([k, label]) => `<option value="${k}"${k === l.status ? ' selected' : ''}>${label}</option>`).join('')}</select>${cgIsWon(l) || l.onb1At ? `<div style="margin-top:6px"><span class="tmeta">Onboarding 1</span>${cgOnbInput(l, 1)}</div>` : ''}${l.status === 'onb2' || l.status === 'won' || l.onb2At ? `<div style="margin-top:6px"><span class="tmeta">Onboarding 2</span>${cgOnbInput(l, 2)}</div>` : ''}${l.status === 'onb2' ? (l.startMailAt ? `<div class="tmeta" style="margin-top:4px">✉ email έναρξης ✓ ${new Date(l.startMailAt).toLocaleDateString('el-GR', { day: 'numeric', month: 'short' })}</div>` : `<div style="margin-top:5px"><button class="btn small primary" data-cgstart title="Μετά την υπογραφή και την πληρωμή: τι να έχουν έτοιμο για το onboarding call">✉ Email έναρξης</button></div>`) : ''}${cgIsWon(l) ? cgClinicBtn(l) : ''}</td>
+      <td><select data-cgst aria-label="Στάδιο">${CG_ST.map(([k, label]) => `<option value="${k}"${k === l.status ? ' selected' : ''}>${label}</option>`).join('')}</select>${l.status === 'meet' || l.meetAt ? `<div style="margin-top:6px"><span class="tmeta">Ραντεβού από κοντά</span>${cgMeetInput(l)}</div>` : ''}${cgIsWon(l) || l.onb1At ? `<div style="margin-top:6px"><span class="tmeta">Onboarding</span>${cgOnbInput(l, 1)}</div>` : ''}${l.status === 'onb1' ? (l.startMailAt ? `<div class="tmeta" style="margin-top:4px">✉ email έναρξης ✓ ${new Date(l.startMailAt).toLocaleDateString('el-GR', { day: 'numeric', month: 'short' })}</div>` : `<div style="margin-top:5px"><button class="btn small primary" data-cgstart title="Μετά την υπογραφή και την πληρωμή: τι να έχουν έτοιμο για το onboarding call">✉ Email έναρξης</button></div>`) : ''}${cgIsWon(l) ? cgClinicBtn(l) : ''}</td>
       <td class="num"><input class="amt" data-cgamt inputmode="decimal" aria-label="Αξία πώλησης" value="${+l.amount ? String(+l.amount).replace('.', ',') : ''}" placeholder="Αξία €"></td>
       <td>${l.clientNotes ? `<div class="cgclient" title="Σημειώσεις πελάτη: ό,τι έγραψε ο ίδιος στη φόρμα και από πού ήρθε. Δεν αλλάζουν."><span>Πελάτης</span>${esc(l.clientNotes)}</div>` : ''}<input class="note" data-cgnote aria-label="Δικές μας σημειώσεις" placeholder="Δικές μας σημειώσεις…" value="${esc(l.notes || '')}"></td>
       <td><button class="btn small" data-cgdel title="Διαγραφή lead">✕</button></td></tr>`).join('')}</tbody></table>`
@@ -5454,12 +5454,13 @@ function cgMeetLabel(iso) {
    (Οι κρατήσεις που κάνει ο ίδιος ο ενδιαφερόμενος στο Calendly συνεχίζουν να έρχονται μόνες τους από τον server.) */
 const CG_CALLS = {
   strategy: { at: 'meetingAt', ev: 'meetingEventId', title: 'Strategy call', min: 30, desc: 'Κλήση παρουσίασης.' },
-  1: { at: 'onb1At', ev: 'onb1EventId', title: 'Onboarding 1', min: 60, desc: 'Με Πέτρο και Απόστολο — συζήτηση για το offer.' },
-  2: { at: 'onb2At', ev: 'onb2EventId', title: 'Onboarding 2', min: 30, desc: 'Διαδικαστικά: πρόσβαση στις διαφημίσεις, portal, ημερολόγιο.' },
+  meet: { at: 'meetAt', ev: 'meetEventId', title: 'Ραντεβού από κοντά', min: 60, desc: 'Συνάντηση από κοντά.' },
+  1: { at: 'onb1At', ev: 'onb1EventId', title: 'Onboarding', min: 60, desc: 'Onboarding: offer, πρόσβαση στις διαφημίσεις, portal, ημερολόγιο.' },
 };
 async function cgSetCall(l, kind, value) {
   const k = CG_CALLS[kind]; if (!k) return;
   const patch = { [k.at]: value ? new Date(value).toISOString() : null };
+  if (kind === 'meet' && value && ['neo', 'noans', 'talk', 'call'].includes(l.status)) patch.status = 'meet';
   if (kind === 'strategy') { patch.nextAction = value ? value.slice(0, 10) : null; if (value && ['neo', 'noans', 'talk'].includes(l.status)) patch.status = 'call'; }
   try {
     if (CONFIG.backend === 'supabase' && gcalClient()) {
@@ -5521,12 +5522,15 @@ const CG_SHOW = [['', '—', 'plain'], ['showed', 'Showed', 'won'], ['noshow', '
 /* Onboarding call (cg_leads.onb_call_at): πεδίο ημέρας/ώρας που εμφανίζεται μόλις το στάδιο γίνει «Onboarding» (ή «Πελάτης») */
 const cgLocalDT = (iso) => { if (!iso) return ''; const d = new Date(iso); const p = (n) => String(n).padStart(2, '0'); return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}T${p(d.getHours())}:${p(d.getMinutes())}`; };
 const cgOnbInput = (l, n) => `<input type="datetime-local" data-cgonb="${n}" data-col="onb${n}At" value="${cgLocalDT(l['onb' + n + 'At'])}" aria-label="Onboarding ${n}" title="Πότε είναι το Onboarding ${n} — γράφεται και στο ημερολόγιο της ομάδας">`;
+const cgMeetInput = (l) => `<input type="datetime-local" data-cgonb="meet" data-col="meetAt" value="${cgLocalDT(l.meetAt)}" aria-label="Ραντεβού από κοντά" title="Πότε είναι το ραντεβού από κοντά — γράφεται και στο ημερολόγιο της ομάδας">`;
+/* Χρώμα γραμμής: μπλε = ραντεβού από κοντά, μωβ = κλήση στο Calendly */
+const cgRowCls = (l) => (l.status === 'meet' || (l.meetAt && !cgIsWon(l) && l.status !== 'lost') ? ' class="cgmeet" title="Ραντεβού από κοντά"' : l.meetingAt ? ' class="cgbooked" title="Έκλεισε κλήση στο Calendly"' : '');
 const cgOnbNeed = (l, n) => l.status === 'onb' + n && !l['onb' + n + 'At'];
 const cgOnbText = (iso) => new Date(iso).toLocaleString('el-GR', { weekday: 'long', day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit' });
 const cgShowSel = (l, cls = '') => { const c = (CG_SHOW.find((x) => x[0] === (l.callShow || '')) || CG_SHOW[0])[2]; return `<select data-cgshow data-col="callShow" class="${cls} ${c}" aria-label="Εμφανίστηκε στην κλήση">${CG_SHOW.map(([k, lb]) => `<option value="${k}"${k === (l.callShow || '') ? ' selected' : ''}>${lb}</option>`).join('')}</select>`; };
 const cgAd = (l) => ((String(l.clientNotes || '').match(/Διαφήμιση: ([^·]+)/) || [])[1] || '').trim();
 const CG_COLS = [['createdAt', 'Ήρθε', 108], ['name', 'Όνομα', 190], ['website', 'Ιστοσελίδα', 170], ['phone', 'Τηλέφωνο', 140], ['email', 'Email', 210], ['meetingAt', 'Meeting', 150], ['callShow', 'Κλήση', 128],
-  ['status', 'Στάδιο', 168], ['onb1At', 'Onboarding 1', 190], ['onb2At', 'Onboarding 2', 190], ['amount', 'Αξία €', 86], ['ad', 'Διαφήμιση', 130], ['clientNotes', 'Σημειώσεις πελάτη', 260], ['notes', 'Δικές μας σημειώσεις', 260], ['', 'Ενέργειες', 190]];
+  ['status', 'Στάδιο', 168], ['meetAt', 'Ραντεβού από κοντά', 190], ['onb1At', 'Onboarding', 190], ['amount', 'Αξία €', 86], ['ad', 'Διαφήμιση', 130], ['clientNotes', 'Σημειώσεις πελάτη', 260], ['notes', 'Δικές μας σημειώσεις', 260], ['', 'Ενέργειες', 190]];
 function cgSheetHTML(leads) {
   const val = (l, k) => (k === 'callShow' ? CG_SHOW.findIndex((x) => x[0] === (l.callShow || '')) : k === 'ad' ? cgAd(l) : k === 'amount' ? +l.amount || 0 : k === 'status' ? CG_ST.findIndex((x) => x[0] === l.status) : String(l[k] || '').toLowerCase());
   const ls = [...leads].sort((a, b) => { const x = val(a, cgSort.k), y = val(b, cgSort.k); return (x < y ? -1 : x > y ? 1 : 0) * cgSort.dir || String(b.createdAt).localeCompare(String(a.createdAt)); });
@@ -5536,7 +5540,7 @@ function cgSheetHTML(leads) {
   const head = `<tr class="sh-letters"><th class="sh-corner"></th>${CG_COLS.map((c, i) => `<th>${String.fromCharCode(65 + i)}</th>`).join('')}</tr>
     <tr class="sh-head"><th class="sh-num">1</th>${CG_COLS.map(([k, lb, w]) => `<th style="min-width:${w}px"${k ? ` data-cgsort="${k}" title="Κλικ για ταξινόμηση"` : ''}>${lb}${k && cgSort.k === k ? `<i>${cgSort.dir > 0 ? '▲' : '▼'}</i>` : ''}</th>`).join('')}</tr>`;
   const rows = ls.map((l, i) => { const cls = (CG_ST.find((x) => x[0] === l.status) || [])[2] || 'plain'; const site = l.website && /^https?:\/\//i.test(l.website) ? l.website : ''; const g = guess(l);
-    return `<tr data-cg="${esc(l.id)}"${l.meetingAt ? ' class="cgbooked" title="Έκλεισε κλήση στο Calendly"' : ''}>
+    return `<tr data-cg="${esc(l.id)}"${cgRowCls(l)}>
       <th class="sh-num">${i + 2}</th>
       <td class="ro">${when(l.createdAt)}</td>
       <td>${inp(l, 'name')}</td>
@@ -5546,13 +5550,13 @@ function cgSheetHTML(leads) {
       <td class="lnk"><input type="datetime-local" data-cgmeetdt data-col="meetingAt" value="${cgLocalDT(l.meetingAt)}" aria-label="Meeting" title="Ώρα κλήσης παρουσίασης — ό,τι βάλεις γράφεται και στο ημερολόγιο της ομάδας">${l.meetingLink ? `<a href="${esc(l.meetingLink)}" target="_blank" rel="noopener" title="Άνοιγμα συνδέσμου κλήσης" aria-label="Άνοιγμα συνδέσμου κλήσης">↗</a>` : ''}</td>
       <td>${cgShowSel(l, 'shst')}</td>
       <td><select data-cgst data-col="status" class="shst ${cls}" aria-label="Στάδιο">${CG_ST.map(([k, label]) => `<option value="${k}"${k === l.status ? ' selected' : ''}>${label}</option>`).join('')}</select></td>
-      <td${cgOnbNeed(l, 1) ? ' class="need" title="Βάλε πότε είναι το Onboarding 1"' : ''}>${cgIsWon(l) || l.onb1At ? cgOnbInput(l, 1) : ''}</td>
-      <td${cgOnbNeed(l, 2) ? ' class="need" title="Βάλε πότε είναι το Onboarding 2"' : ''}>${l.status === 'onb2' || l.status === 'won' || l.onb2At ? cgOnbInput(l, 2) : ''}</td>
+      <td${l.status === 'meet' && !l.meetAt ? ' class="need" title="Βάλε πότε είναι το ραντεβού"' : ''}>${l.status === 'meet' || l.meetAt ? cgMeetInput(l) : ''}</td>
+      <td${cgOnbNeed(l, 1) ? ' class="need" title="Βάλε πότε είναι το Onboarding"' : ''}>${cgIsWon(l) || l.onb1At ? cgOnbInput(l, 1) : ''}</td>
       <td><input class="num" data-cgamt data-col="amount" inputmode="decimal" aria-label="Αξία πώλησης" value="${+l.amount ? String(+l.amount).replace('.', ',') : ''}"></td>
       <td class="ro" title="${esc(cgAd(l) || l.source || '')}">${esc(cgAd(l) || l.source || '')}</td>
       <td class="ro clip" data-cgwrap title="${esc(l.clientNotes || '')}">${esc(l.clientNotes || '')}</td>
       <td><input data-cgnote data-col="notes" aria-label="Δικές μας σημειώσεις" value="${esc(l.notes || '')}"></td>
-      <td class="ro btncell">${l.status === 'onb2' ? (l.startMailAt ? `<span class="shok">✉ έναρξης ✓</span>` : `<button class="shbtn pri" data-cgstart title="Μετά την υπογραφή και την πληρωμή: τι να έχουν έτοιμο για το onboarding call">✉ Email έναρξης</button>`) : ''}${cgIsWon(l) ? (cgClinicOf(l) ? '<span class="shok">Καρτέλα ✓</span>' : '<button class="shbtn" data-cgclinic title="Ανοίγει τη φόρμα νέας κλινικής με τα στοιχεία αυτού του lead">＋ Καρτέλα</button>') : ''}<button class="shbtn del" data-cgdel title="Διαγραφή lead" aria-label="Διαγραφή lead">✕</button></td>
+      <td class="ro btncell">${l.status === 'onb1' ? (l.startMailAt ? `<span class="shok">✉ έναρξης ✓</span>` : `<button class="shbtn pri" data-cgstart title="Μετά την υπογραφή και την πληρωμή: τι να έχουν έτοιμο για το onboarding call">✉ Email έναρξης</button>`) : ''}${cgIsWon(l) ? (cgClinicOf(l) ? '<span class="shok">Καρτέλα ✓</span>' : '<button class="shbtn" data-cgclinic title="Ανοίγει τη φόρμα νέας κλινικής με τα στοιχεία αυτού του lead">＋ Καρτέλα</button>') : ''}<button class="shbtn del" data-cgdel title="Διαγραφή lead" aria-label="Διαγραφή lead">✕</button></td>
     </tr>`; }).join('');
   return `<table class="sheet"><thead>${head}</thead><tbody>${rows}</tbody></table>`;
 }
@@ -5575,9 +5579,9 @@ $('tab-clinicgrowth').addEventListener('change', (e) => {
   const tr = e.target.closest('tr[data-cg]'); if (!tr) return; const id = tr.dataset.cg; const l = S.cgLeads.find((x) => x.id === id); if (!l) return;
   if (e.target.matches('[data-cgst]')) {
     const status = e.target.value;
-    cgPatchLead(id, { status, closedAt: status === 'won' || status === 'onb1' || status === 'onb2' ? (l.closedAt || new Date().toISOString()) : null });
-    if (status === 'onb1') toast(l.onb1At ? 'Onboarding 1 — call με Πέτρο και Απόστολο για το offer. Δεν φεύγει email.' : 'Onboarding 1: βάλε πότε είναι το call (στήλη «Onboarding 1»). Δεν φεύγει email σε αυτό το στάδιο.');
-    else if (status === 'onb2') toast(!l.onb2At ? 'Onboarding 2: βάλε πότε είναι το call (στήλη «Onboarding 2») και μετά στείλε το email έναρξης.' : l.startMailAt ? 'Onboarding 2 — το email έναρξης έχει ήδη σταλεί.' : l.email ? 'Onboarding 2: στείλε τώρα το email έναρξης.' : 'Onboarding 2: δεν υπάρχει email σε αυτό το lead για το email έναρξης.');
+    cgPatchLead(id, { status, closedAt: status === 'won' || status === 'onb1' ? (l.closedAt || new Date().toISOString()) : null });
+    if (status === 'meet' && !l.meetAt) toast('Ραντεβού από κοντά: βάλε ημέρα και ώρα (στήλη «Ραντεβού από κοντά»).');
+    else if (status === 'onb1') toast(!l.onb1At ? 'Onboarding: βάλε πότε είναι το call (στήλη «Onboarding») και μετά στείλε το email έναρξης.' : l.startMailAt ? 'Onboarding — το email έναρξης έχει ήδη σταλεί.' : l.email ? 'Onboarding: στείλε τώρα το email έναρξης.' : 'Onboarding: δεν υπάρχει email σε αυτό το lead για το email έναρξης.');
     else if (status === 'won' && !+l.amount) toast('Βάλε και την «Αξία πώλησης» για να μετρήσει στα έσοδα.');
   } else if (e.target.matches('[data-cgamt]')) cgPatchLead(id, { amount: parseNum(e.target.value) });
   else if (e.target.matches('[data-cgshow]')) cgPatchLead(id, { callShow: e.target.value });
@@ -5611,7 +5615,7 @@ $('tab-clinicgrowth').addEventListener('click', async (e) => {
     if (!l.email) { toast('Δεν υπάρχει email σε αυτό το lead.'); return; }
     if (b.dataset.sure !== '1') { b.dataset.sure = '1'; b.textContent = 'Σίγουρα; → ' + l.email; setTimeout(() => { b.dataset.sure = ''; b.textContent = '✉ Email έναρξης'; }, 3500); return; }
     b.disabled = true;
-    try { await sendEmail(gcalClient(), { to: l.email, ...startEmail({ clinicName: '', callAt: l.onb2At ? cgOnbText(l.onb2At) : '' }) }); await cgPatchLead(l.id, { startMailAt: new Date().toISOString() }); toast('Το email έναρξης στάλθηκε στο ' + l.email + ' ✓'); }
+    try { await sendEmail(gcalClient(), { to: l.email, ...startEmail({ clinicName: '', callAt: l.onb1At ? cgOnbText(l.onb1At) : '' }) }); await cgPatchLead(l.id, { startMailAt: new Date().toISOString() }); toast('Το email έναρξης στάλθηκε στο ' + l.email + ' ✓'); }
     catch (err) { toast('Δεν στάλθηκε: ' + err.message); b.disabled = false; b.dataset.sure = ''; b.textContent = '✉ Email έναρξης'; }
     return;
   }

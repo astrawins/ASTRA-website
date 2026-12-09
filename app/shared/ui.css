@@ -1132,9 +1132,13 @@ html[data-glass] details.tmore > summary { background: var(--lg-fill); -webkit-b
 /* astra leads: όσοι έκλεισαν κλήση στο Calendly έχουν μωβ περίγραμμα */
 #cgLeadTable tr.cgbooked { outline: 2px solid var(--chip-rv); outline-offset: -2px; border-radius: 10px; }
 #cgLeadTable tr.cgbooked td { background: var(--chip-rv-bg); }
+#cgLeadTable tr.cgmeet { outline: 2px solid #1a56db; outline-offset: -2px; border-radius: 10px; } /* Ραντεβού από κοντά = μπλε (Calendly = μωβ) */
+#cgLeadTable tr.cgmeet td { background: rgba(26, 86, 219, .10); }
 @media (max-width: 900px) {
   #cgLeadTable tr.cgbooked { outline: 0; border: 2px solid var(--chip-rv); }
   #cgLeadTable tr.cgbooked td { background: none; }
+  #cgLeadTable tr.cgmeet { outline: 0; border: 2px solid #1a56db; }
+  #cgLeadTable tr.cgmeet td { background: none; }
 }
 
 /* ---------- Leads: σειρά «SMS + ραντεβού» πάνω από τα στάδια, προβολή SMS ---------- */
@@ -1276,6 +1280,10 @@ table.sheet select.shst.lost { background: #ffcfc9; color: #b10202; }
 #cgLeadTable.cgsheet tr.cgbooked .sh-num { box-shadow: inset 3px 0 0 #7b4fd6; color: #4b2a8f; font-weight: 700; }
 table.sheet tbody tr:hover td { background: #f6f9fe; }
 #cgLeadTable.cgsheet tr.cgbooked:hover td { background: #f0e9ff; }
+#cgLeadTable.cgsheet tr.cgmeet { outline: 0; border-radius: 0; }
+#cgLeadTable.cgsheet tr.cgmeet td { background: #eef4ff; }
+#cgLeadTable.cgsheet tr.cgmeet .sh-num { box-shadow: inset 3px 0 0 #1a56db; color: #0b3d91; font-weight: 700; }
+#cgLeadTable.cgsheet tr.cgmeet:hover td { background: #e2ecff; }
 @media (hover: none) { table.sheet td.lnk > a, table.sheet td.lnk > .copybtn, table.sheet .shbtn.del { opacity: 1; } }
 table.sheet select.shst.plain { background: #f1f3f4; color: #5f6368; }
 table.sheet td input[type=datetime-local] { font-size: 12.5px; padding: 0 6px; }
