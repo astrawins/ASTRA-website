@@ -5262,7 +5262,7 @@ $('csPeriod').addEventListener('change', renderCallStats);
    μέσω του function cg-lead ή με το χέρι) και δικά της οικονομικά (cg_finance). Τίποτα από εδώ δεν μπαίνει στα KPI,
    τις εκκαθαρίσεις ή τα Οικονομικά των κλινικών.
    Έσοδα = καθαρή αξία των leads που έγιναν «Πελάτης» (τον μήνα που έκλεισαν) + χειροκίνητες εγγραφές εσόδων. */
-const CG_ST = [['neo', 'Νέο', 'neo'], ['noans', 'Δεν σήκωσε', 'noans'], ['talk', 'Μιλήσαμε', 'epik'], ['call', 'Κλήση παρουσίασης', 'rv'], ['offer', 'Προσφορά', 'think'], ['onb1', 'Onboarding 1', 'show'], ['onb2', 'Onboarding 2', 'show'], ['won', 'Πελάτης', 'won'], ['lost', 'Χαμένο', 'lost']];
+const CG_ST = [['neo', 'Νέο', 'neo'], ['noans', 'Δεν σήκωσε', 'noans'], ['talk', 'Μιλήσαμε', 'epik'], ['call', 'Κλήση παρουσίασης', 'rv'], ['meet', 'Ραντεβού από κοντά', 'meet'], ['offer', 'Προσφορά', 'think'], ['onb1', 'Onboarding 1', 'show'], ['onb2', 'Onboarding 2', 'show'], ['won', 'Πελάτης', 'won'], ['lost', 'Χαμένο', 'lost']];
 /* Onboarding σε δύο στάδια (οδηγία 7/12/2026): «Onboarding 1» = call με Πέτρο + Απόστολο για το offer, ΧΩΡΙΣ email· «Onboarding 2» = τα διαδικαστικά
    με τον Απόστολο, εκεί φεύγει το email έναρξης. Και τα δύο μετράνε ως κλεισμένη πώληση. Οι ώρες γράφονται στο ημερολόγιο της ομάδας (όχι Calendly, όχι Meet). */
 const cgIsOnb = (l) => l.status === 'onb1' || l.status === 'onb2';
@@ -5391,8 +5391,8 @@ function renderCG() {
   const st = cgStats(inMonth); const n = st.leads.length;
   /* tiles */
   /* «Έκλεισαν κλήση» (όχι «Μιλήσαμε»): οι περισσότεροι κλείνουν μόνοι τους στο Calendly, δεν τους έχουμε μιλήσει ακόμη (οδηγία 6/12/2026) */
-  const booked = st.leads.filter((l) => !!l.meetingAt || cgReached(l, ['call', 'offer', 'onb1', 'onb2', 'won'])).length;
-  const talkedDone = st.leads.filter((l) => cgReached(l, ['talk', 'offer', 'onb1', 'onb2', 'won'])).length;
+  const booked = st.leads.filter((l) => !!l.meetingAt || cgReached(l, ['call', 'meet', 'offer', 'onb1', 'onb2', 'won'])  /* «Ραντεβού από κοντά» (9/12/2026) = booking όπως η κλήση, μπλε αντί μωβ */).length;
+  const talkedDone = st.leads.filter((l) => cgReached(l, ['talk', 'meet', 'offer', 'onb1', 'onb2', 'won'])).length;
   const wonOfThese = st.leads.filter(cgIsWon).length;
   const tile = (lb, v, d, neg = false) => `<div class="tile"><div class="lb">${lb}</div><div class="v"${neg ? ' style="color:var(--crit)"' : ''}>${v}</div><div class="d">${d}</div></div>`;
   $('cgTiles').innerHTML = [
