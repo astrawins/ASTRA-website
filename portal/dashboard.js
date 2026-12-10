@@ -82,6 +82,16 @@ async function refresh() {
       const demo = new Set(S.clinics.filter((c) => /^DEMO/i.test(c.name || '')).map((c) => c.id));
       if (demo.size) { const keep = (x) => !demo.has(x.clinicId); S.leads = S.leads.filter(keep); S.camps = S.camps.filter(keep); S.ups = S.ups.filter(keep); S.stats = S.stats.filter(keep); }
     }
+    { // Κλινικές «Ολοκληρώθηκε» (π.χ. Beauticon, 10/12/2026): εκτός dashboard ΤΕΛΕΙΩΣ — ούτε κλινική, ούτε leads, ούτε οικονομικά/εκκαθαρίσεις/στατιστικά. Τα δεδομένα μένουν στη βάση.
+      const gone = new Set(S.clinics.filter((c) => c.status === 'ended').map((c) => c.id));
+      if (gone.size) {
+        const keep = (x) => !(x && gone.has(x.clinicId));
+        ['leads', 'camps', 'finAll', 'fin', 'rec', 'tasks', 'cr', 'stats', 'clog', 'billing', 'subs', 'calls', 'blocked', 'archive', 'ups', 'dlog'].forEach((k) => { if (Array.isArray(S[k])) S[k] = S[k].filter(keep); });
+        const lids = new Set(S.leads.map((l) => l.id)); S.act = S.act.filter((x) => !x.leadId || lids.has(x.leadId));
+        S.stats = S.stats.filter((x) => !gone.has(String(x.id || '').split('_')[1]));
+        S.clinics = S.clinics.filter((c) => !gone.has(c.id));
+      }
+    }
     notifyRemoteLeads();
     S.settings = (all.settings && all.settings[0]) || null;
     $('dbBanner').hidden = true;
