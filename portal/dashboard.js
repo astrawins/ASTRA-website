@@ -27,8 +27,10 @@ const $ = (id) => document.getElementById(id);
 const clinicById = (id) => S.clinics.find((c) => c.id === id);
 /* Κλινικές «μόνο leads» (π.χ. Pearl Spa): τα leads τα καλεί η γραμματεία τους — δεν εμφανίζονται στη διαχείριση της ομάδας
    (Leads, Σήμερα, ειδοποιήσεις, στατιστικά κλήσεων). Μετρούν κανονικά στα στατιστικά/αναφορές της κλινικής. */
-const teamLead = (l) => { const c = clinicById(l.clinicId); return !(c && c.billingModel === 'leads'); };
-const teamClinic = (c) => c.billingModel !== 'leads';
+/* Κλινικές «Ολοκληρώθηκε» (status ended, π.χ. Beauticon): κρυφές από Leads/Σήμερα/λίστες/επιλογές· τα οικονομικά τους μένουν. */
+const isEnded = (c) => !!c && c.status === 'ended';
+const teamLead = (l) => { const c = clinicById(l.clinicId); return !(c && (c.billingModel === 'leads' || isEnded(c))); };
+const teamClinic = (c) => c.billingModel !== 'leads' && !isEnded(c);
 const workLeads = () => S.leads.filter(teamLead);
 /* Αναζήτηση: ονόματα χωρίς τόνους/κεφαλαία· τηλέφωνα μόνο με τα ψηφία τους — «694 456 2359», «+30 6944562359», «0030694…» βρίσκουν το ίδιο νούμερο. */
 const normTxt = (v) => String(v || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/ς/g, 'σ');
@@ -1826,7 +1828,7 @@ function closeSearch() { $('searchModal').hidden = true; }
 function renderSearch(q) {
   q = q.trim().toLowerCase();
   let rows = [];
-  const cl = S.clinics.filter((c) => !q || normTxt(c.name + ' ' + (c.doctor || '')).includes(normTxt(q)))
+  const cl = S.clinics.filter((c) => !isEnded(c) && (!q || normTxt(c.name + ' ' + (c.doctor || '')).includes(normTxt(q))))
     .map((c) => ({ type: 'clinic', id: c.id, label: c.name, sub: c.specialty || '' }));
   const ld = S.leads.filter((l) => q && hitQ(q, (l.name || '') + ' ' + (l.phone || '') + ' ' + (l.email || ''), l.phone))
     .sort((a, b) => String(b.createdTime || '').localeCompare(String(a.createdTime || '')))
@@ -2175,7 +2177,7 @@ $('clinicFilters').addEventListener('click', (e) => {
 function renderClinics() {
   const counts = {};
   S.clinics.forEach((c) => { const k = c.status || 'active'; counts[k] = (counts[k] || 0) + 1; });
-  $('clinicFilters').innerHTML = [['', 'Όλες (' + S.clinics.length + ')', 'plain'], ...Object.entries(CLINIC_STATUS).map(([k, [lb, cls]]) => [k, lb + ' (' + (counts[k] || 0) + ')', cls])]
+  $('clinicFilters').innerHTML = [['', 'Όλες (' + S.clinics.filter((c) => !isEnded(c)).length + ')', 'plain'], ...Object.entries(CLINIC_STATUS).map(([k, [lb, cls]]) => [k, lb + ' (' + (counts[k] || 0) + ')', cls])]
     .map(([k, lb, cls]) => `<button class="chip ${cls}" data-cf="${k}" style="border:none;cursor:pointer;${clinicFilter === k ? 'outline:2px solid var(--bronze);outline-offset:1px' : ''}">${lb}</button>`).join('');
   const el = $('clinicList');
   if (!S.clinics.length) {
@@ -2183,7 +2185,7 @@ function renderClinics() {
     return;
   }
   const mk = nowMonth();
-  const list = clinicFilter ? S.clinics.filter((c) => (c.status || 'active') === clinicFilter) : S.clinics;
+  const list = clinicFilter ? S.clinics.filter((c) => (c.status || 'active') === clinicFilter) : S.clinics.filter((c) => !isEnded(c));
   el.innerHTML = list.map((c) => {
     const ls = S.leads.filter((l) => l.clinicId === c.id);
     const lsM = ls.filter((l) => monthKey(l.createdTime) === mk);
@@ -2689,7 +2691,7 @@ $('btnSaveLead').onclick = async () => {
 };
 function fillClinicSelect(sel, withEmpty) {
   const cur = sel.value;
-  sel.innerHTML = (withEmpty ? `<option value="">${withEmpty}</option>` : '') + S.clinics.map((c) => `<option value="${c.id}">${esc(c.name)}</option>`).join('');
+  sel.innerHTML = (withEmpty ? `<option value="">${withEmpty}</option>` : '') + S.clinics.filter((c) => !isEnded(c) || c.id === cur).map((c) => `<option value="${c.id}">${esc(c.name)}</option>`).join('');
   if (cur && [...sel.options].some((o) => o.value === cur)) sel.value = cur;
 }
 ['flClinic', 'flStatus', 'flSearch'].forEach((i) => $(i).addEventListener('input', renderLeads));
@@ -4889,7 +4891,7 @@ function renderOverview() {
     ${(() => { const um = upsOf((u) => String(u.saleDate).slice(0, 7) === mk), all = S.ups || []; return all.length ? `<div class="tile"><div class="lb">Upsells · ${mLabel(mk)}</div><div class="v">${eur(upsSum(um))}</div><div class="d">${um.length} επιπλέον αγορές · συνολικά ${eur(upsSum(all))}</div></div>` : ''; })()}
     <div class="tile"><div class="lb">Απόδοση διαφήμισης</div><div class="v ${spendM > 0 ? (roas >= 2 ? 'pos' : roas < 1 ? 'neg' : '') : ''}">${spendM > 0 ? eur(roas) : '—'}</div><div class="d">${spendM > 0 ? `πωλήσεις για κάθε 1 € διαφήμισης${roas < 1 ? ' — ακόμα κάτω από τα έξοδα' : ''}` : 'δεν υπάρχει δαπάνη ακόμα'}</div></div>
     ${(() => { const t = taxEstimate(); return `<div class="tile"><div class="lb">Κέρδος Astra · ${mLabel(mk)}</div><div class="v ${t.profitM >= 0 ? 'pos' : 'neg'}">${eur(t.profitM)}</div><div class="d">μπήκαν ${eur(t.revM)} (${t.apptM} ραντεβού) − έξοδα ${eur(t.expMn)}</div></div>`; })()}
-    <div class="tile"><div class="lb">Ενεργές κλινικές</div><div class="v">${S.clinics.length}</div><div class="d">${S.clinics.filter((c) => c.sheetId).length} φέρνουν leads αυτόματα</div></div>
+    <div class="tile"><div class="lb">Ενεργές κλινικές</div><div class="v">${S.clinics.filter((c) => !isEnded(c)).length}</div><div class="d">${S.clinics.filter((c) => !isEnded(c) && c.sheetId).length} φέρνουν leads αυτόματα</div></div>
     ${(() => {
       const g = +SET().goalQuarterRevenue || 0; if (!g) return '';
       const qk = quarterOf(new Date().toISOString());
