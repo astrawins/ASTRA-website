@@ -368,9 +368,6 @@ svg text { font-family: var(--mono); font-size: 11px; fill: var(--soft); }
 .calev.act { background: var(--card2); color: var(--soft); }
 .calev.gev { background: var(--bronze-soft); color: var(--bronze-deep); }
 .calev.gev .mono { font-size: 10px; opacity: .8; }
-.calev.gev.blue { background: #dbeafb; color: #1f5fa8; } /* ημερολόγιο «ASTRA» (μπλε στο Google) */
-.agrow.blue .mono { color: #1f5fa8; }
-.agrow.blue { box-shadow: inset 3px 0 0 #4a98e0; }
 .calday:not(.dim) { cursor: pointer; }
 .calday:not(.dim):hover { background: var(--card2); }
 .calday.today:hover { background: var(--chip-epik-bg); }
@@ -382,6 +379,9 @@ svg text { font-family: var(--mono); font-size: 11px; fill: var(--soft); }
 .agrow:last-child { border-bottom: none; }
 .agrow .mono { flex: none; min-width: 86px; font-size: 12px; color: var(--bronze-deep); }
 .agrow.past { opacity: .55; }
+#dayList { max-height: 60vh; overflow-y: auto; overscroll-behavior: contain; }
+#dayList .agrow { border-radius: 10px; }
+@media (hover: hover) and (pointer: fine) { #dayList .agrow:hover { background: var(--card2); } }
 #calAgenda .taskday.today { color: var(--bronze-deep); }
 @media (max-width: 900px) {
   .calhead div { padding: 6px 0; font-size: 9.5px; letter-spacing: .03em; }

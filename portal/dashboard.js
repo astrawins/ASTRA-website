@@ -1654,7 +1654,7 @@ function renderCalendar() {
       continue;
     }
     cells += `<div class="calday${key === today ? ' today' : ''}" data-date="${key}"><div class="dn">${d}</div>`
-      + gevs.slice(0, 5).map((ev) => `<button class="calev gev${ev.cal ? ' blue' : ''}" data-gev="${esc(ev.id)}" title="${esc(ev.title + (ev.start ? ' · ' + ev.start : ''))}">${ev.start ? `<span class="mono">${ev.start}</span> ` : ''}${esc(ev.title)}</button>`).join('')
+      + gevs.slice(0, 5).map((ev) => `<button class="calev gev" data-gev="${esc(ev.id)}" title="${esc(ev.title + (ev.start ? ' · ' + ev.start : ''))}">${ev.start ? `<span class="mono">${ev.start}</span> ` : ''}${esc(ev.title)}</button>`).join('')
       + (gevs.length > 5 ? `<div class="calmore">+${gevs.length - 5} ακόμα</div>` : '')
       + (gevs.length > 2 ? `<div class="calmore m">+${gevs.length - 2}</div>` : '')
       + '</div>';
@@ -1666,7 +1666,7 @@ function renderCalendar() {
   /* Κινητό: τα κελιά είναι στενά, οπότε κάτω από το πλέγμα μπαίνει λίστα με όλα τα συμβάντα του μήνα. */
   const days = Object.keys(gevByDate).filter((k) => k >= today).sort(); // ό,τι πέρασε φεύγει — μόνο από σήμερα και μετά
   const dayLbl = (key) => new Date(key + 'T12:00:00').toLocaleDateString('el-GR', { weekday: 'long', day: 'numeric', month: 'long' });
-  const evRow = (ev) => `<button class="agrow${ev.cal ? ' blue' : ''}" data-gev="${esc(ev.id)}"><span class="mono">${ev.start ? ev.start + (ev.end ? '–' + ev.end : '') : 'όλη μέρα'}</span><span>${esc(ev.title)}</span></button>`;
+  const evRow = (ev) => `<button class="agrow" data-gev="${esc(ev.id)}"><span class="mono">${ev.start ? ev.start + (ev.end ? '–' + ev.end : '') : 'όλη μέρα'}</span><span>${esc(ev.title)}</span></button>`;
   const dayBlock = (key) => `<div class="taskday${key === today ? ' today' : ''}">${dayLbl(key)}${key === today ? ' · σήμερα' : ''}</div>` + gevByDate[key].map(evRow).join('');
   if (mob) {
     const selEvs = gevByDate[calSel] || [], rest = days.filter((k) => k !== calSel);
@@ -1789,8 +1789,27 @@ $('calGrid').addEventListener('click', (e) => {
   if (g) { openGev(g.dataset.gev); return; }
   const day = e.target.closest('.calday:not(.dim)');
   if (day && day.dataset.date && isMob()) { calSel = day.dataset.date; renderCalendar(); return; } // κινητό: πάτημα = επιλογή μέρας
-  if (day && day.dataset.date && gcalClient()) openEventModal(null, day.dataset.date);
+  if (day && day.dataset.date) openDayModal(day.dataset.date); // υπολογιστής: πάτημα = όλα τα συμβάντα της μέρας
 });
+/* Παράθυρο ημέρας (10/12/2026): όλα τα συμβάντα της μέρας (και τα «+N ακόμα»), κλικ = επεξεργασία, κουμπί για νέο. */
+let dayModalDate = '';
+function openDayModal(date) {
+  dayModalDate = date;
+  const evs = (gcalCache[date.slice(0, 7)] || []);
+  const list = Array.isArray(evs) ? evs.filter((e) => e.date === date) : [];
+  $('dayTitle').textContent = new Date(date + 'T12:00:00').toLocaleDateString('el-GR', { weekday: 'long', day: 'numeric', month: 'long' }) + (date === todayISO() ? ' · σήμερα' : '');
+  $('dayList').innerHTML = !Array.isArray(evs) ? '<div class="empty">Φόρτωση ημερολογίου…</div>'
+    : list.length ? list.map((ev) => `<button class="agrow" data-gev="${esc(ev.id)}"><span class="mono">${ev.start ? ev.start + (ev.end ? '–' + ev.end : '') : 'όλη μέρα'}</span><span>${esc(ev.title)}</span></button>`).join('')
+    : '<div class="empty">Κανένα συμβάν αυτή τη μέρα.</div>';
+  $('dayNew').hidden = !gcalClient();
+  $('dayModal').hidden = false;
+}
+$('dayClose').onclick = () => { $('dayModal').hidden = true; };
+$('dayModal').addEventListener('click', (e) => {
+  if (e.target === $('dayModal')) { $('dayModal').hidden = true; return; }
+  const g = e.target.closest('[data-gev]'); if (g) { $('dayModal').hidden = true; openGev(g.dataset.gev); }
+});
+$('dayNew').onclick = () => { $('dayModal').hidden = true; if (gcalClient()) openEventModal(null, dayModalDate); };
 
 /* ============ ONBOARDING ============ */
 const OB_STEPS = [
@@ -1905,7 +1924,7 @@ $('searchResults').addEventListener('click', (e) => { const b = e.target.closest
 $('searchModal').addEventListener('click', (e) => { if (e.target === $('searchModal')) closeSearch(); });
 document.addEventListener('keydown', (e) => {
   if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') { e.preventDefault(); openSearch(); return; }
-  if (e.key === 'Escape') ['searchModal', 'leadModal', 'evModal', 'obModal', 'moreSheet'].forEach((m) => { $(m).hidden = true; });
+  if (e.key === 'Escape') ['searchModal', 'leadModal', 'evModal', 'dayModal', 'obModal', 'moreSheet'].forEach((m) => { $(m).hidden = true; });
 });
 
 /* ============ CLINICS ============ */

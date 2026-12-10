@@ -84,7 +84,7 @@
           <button class="btn primary small" id="btnNewEvent">+ Συμβάν</button>
         </div>
       </div>
-      <div class="filters"><span class="fhint">Κλικ σε μέρα = νέο συμβάν · κλικ σε συμβάν = επεξεργασία</span>
+      <div class="filters"><span class="fhint">Κλικ σε μέρα = όλα τα συμβάντα της · κλικ σε συμβάν = επεξεργασία</span>
         <span class="fhint" id="gcalState" style="margin-left:auto"></span></div>
       <div class="card" id="calGrid" style="overflow:hidden"></div>
       <div class="card" id="calAgenda"></div>
@@ -641,6 +641,13 @@
 </div>
 
 <!-- Event modal (Google Calendar) -->
+<div class="modalback" id="dayModal" hidden>
+  <div class="modal" role="dialog" aria-modal="true" aria-labelledby="dayTitle" style="max-width:520px">
+    <div class="mhead"><h3 id="dayTitle">Ημέρα</h3><button class="x" id="dayClose" aria-label="Κλείσιμο">✕</button></div>
+    <div id="dayList"></div>
+    <div style="margin-top:12px"><button type="button" class="btn primary" id="dayNew">+ Συμβάν αυτή τη μέρα</button></div>
+  </div>
+</div>
 <div class="modalback" id="evModal" hidden>
   <div class="modal" role="dialog" aria-modal="true" aria-labelledby="evTitle" style="max-width:480px">
     <div class="mhead"><h3 id="evTitle">Νέο συμβάν</h3><button class="x" id="evClose" aria-label="Κλείσιμο">✕</button></div>
