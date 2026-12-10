@@ -1596,7 +1596,13 @@ function loadGcalMonth(mk) {
   if (gcalCache[mk]) return;
   if (!gcalKey() && !gcalClient()) return;
   gcalCache[mk] = 'loading';
-  gcal.listEvents({ apiKey: gcalKey(), clientId: gcalClient() }, gcalId(), mk).then((evs) => {
+  /* Δύο ημερολόγια (10/12/2026): «ASTRA Marketing» (καφέ, gcalId) + «ASTRA» (μπλε, το primary του συνδεδεμένου λογαριασμού). */
+  const main = gcal.listEvents({ apiKey: gcalKey(), clientId: gcalClient() }, gcalId(), mk);
+  const blue = gcalClient() && gcalId() !== 'primary' ? gcal.listEvents({ clientId: gcalClient() }, 'primary', mk).catch(() => []) : Promise.resolve([]);
+  Promise.all([main, blue]).then(([a, b]) => {
+    const seen = new Set(a.map((e) => e.id));
+    const evs = [...a, ...b.filter((e) => !seen.has(e.id)).map((e) => ({ ...e, cal: 'primary' }))]
+      .sort((x, y) => (x.date + (x.start || '')).localeCompare(y.date + (y.start || '')));
     gcalCache[mk] = evs;
     if (!$('briefModal').hidden) renderBrief();
     if (activeTab === 'calendar') renderCalendar();
@@ -1648,7 +1654,7 @@ function renderCalendar() {
       continue;
     }
     cells += `<div class="calday${key === today ? ' today' : ''}" data-date="${key}"><div class="dn">${d}</div>`
-      + gevs.slice(0, 5).map((ev) => `<button class="calev gev" data-gev="${esc(ev.id)}" title="${esc(ev.title + (ev.start ? ' · ' + ev.start : ''))}">${ev.start ? `<span class="mono">${ev.start}</span> ` : ''}${esc(ev.title)}</button>`).join('')
+      + gevs.slice(0, 5).map((ev) => `<button class="calev gev${ev.cal ? ' blue' : ''}" data-gev="${esc(ev.id)}" title="${esc(ev.title + (ev.start ? ' · ' + ev.start : ''))}">${ev.start ? `<span class="mono">${ev.start}</span> ` : ''}${esc(ev.title)}</button>`).join('')
       + (gevs.length > 5 ? `<div class="calmore">+${gevs.length - 5} ακόμα</div>` : '')
       + (gevs.length > 2 ? `<div class="calmore m">+${gevs.length - 2}</div>` : '')
       + '</div>';
@@ -1660,7 +1666,7 @@ function renderCalendar() {
   /* Κινητό: τα κελιά είναι στενά, οπότε κάτω από το πλέγμα μπαίνει λίστα με όλα τα συμβάντα του μήνα. */
   const days = Object.keys(gevByDate).filter((k) => k >= today).sort(); // ό,τι πέρασε φεύγει — μόνο από σήμερα και μετά
   const dayLbl = (key) => new Date(key + 'T12:00:00').toLocaleDateString('el-GR', { weekday: 'long', day: 'numeric', month: 'long' });
-  const evRow = (ev) => `<button class="agrow" data-gev="${esc(ev.id)}"><span class="mono">${ev.start ? ev.start + (ev.end ? '–' + ev.end : '') : 'όλη μέρα'}</span><span>${esc(ev.title)}</span></button>`;
+  const evRow = (ev) => `<button class="agrow${ev.cal ? ' blue' : ''}" data-gev="${esc(ev.id)}"><span class="mono">${ev.start ? ev.start + (ev.end ? '–' + ev.end : '') : 'όλη μέρα'}</span><span>${esc(ev.title)}</span></button>`;
   const dayBlock = (key) => `<div class="taskday${key === today ? ' today' : ''}">${dayLbl(key)}${key === today ? ' · σήμερα' : ''}</div>` + gevByDate[key].map(evRow).join('');
   if (mob) {
     const selEvs = gevByDate[calSel] || [], rest = days.filter((k) => k !== calSel);
@@ -1698,12 +1704,14 @@ $('ev_start').addEventListener('change', () => {
   }
 });
 let editEventId = null;
+let editEventCal = ''; // '' = ASTRA Marketing (gcalId) · 'primary' = ASTRA (μπλε)
+const evCal = () => editEventCal || gcalId();
 let cgMeetLead = null; // lead της clinicgrowth για το οποίο κλείνεται meeting από το ανοιχτό modal
 function openEventModal(ev, presetDate, preset) {
   cgMeetLead = preset && preset.cgLead ? preset.cgLead : null;
   if (!gcalKey()) { toast('Σύνδεσε πρώτα το Google Calendar στις Ρυθμίσεις (API key).'); return; }
   if (!gcalClient()) { toast('Για δημιουργία/αλλαγή συμβάντων χρειάζεται OAuth Client ID στις Ρυθμίσεις.'); return; }
-  editEventId = ev ? ev.id : null;
+  editEventId = ev ? ev.id : null; editEventCal = (ev && ev.cal) || '';
   $('evTitle').textContent = ev ? 'Επεξεργασία συμβάντος' : preset ? 'Νέο meeting' : 'Νέο συμβάν';
   $('ev_title').value = ev ? ev.title : preset ? preset.title : '';
   $('ev_date').value = ev ? ev.date : (presetDate || todayISO());
@@ -1745,7 +1753,7 @@ $('evSave').onclick = async () => {
   };
   $('evSave').disabled = true;
   try {
-    const saved = editEventId ? await gcal.patchEvent(gcalClient(), gcalId(), editEventId, ev) : await gcal.createEvent(gcalClient(), gcalId(), ev);
+    const saved = editEventId ? await gcal.patchEvent(gcalClient(), evCal(), editEventId, ev) : await gcal.createEvent(gcalClient(), gcalId(), ev);
     invalidateGcal(monthKey(ev.date)); invalidateGcal(calMonthKey());
     $('evModal').hidden = true;
     await cgMeetingSaved(ev, saved);
@@ -1761,7 +1769,7 @@ $('evDelete').onclick = async () => {
   if (b.textContent !== 'Σίγουρα διαγραφή;') { b.textContent = 'Σίγουρα διαγραφή;'; setTimeout(() => { b.textContent = 'Διαγραφή'; }, 2500); return; }
   b.disabled = true;
   try {
-    await gcal.deleteEvent(gcalClient(), gcalId(), editEventId);
+    await gcal.deleteEvent(gcalClient(), evCal(), editEventId);
     await cgMeetingDeleted(editEventId);
     invalidateGcal(calMonthKey()); invalidateGcal(nowMonth()); invalidateGcal(monthKey(addDays(1)));
     $('evModal').hidden = true;

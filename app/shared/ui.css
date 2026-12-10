@@ -368,6 +368,9 @@ svg text { font-family: var(--mono); font-size: 11px; fill: var(--soft); }
 .calev.act { background: var(--card2); color: var(--soft); }
 .calev.gev { background: var(--bronze-soft); color: var(--bronze-deep); }
 .calev.gev .mono { font-size: 10px; opacity: .8; }
+.calev.gev.blue { background: #dbeafb; color: #1f5fa8; } /* ημερολόγιο «ASTRA» (μπλε στο Google) */
+.agrow.blue .mono { color: #1f5fa8; }
+.agrow.blue { box-shadow: inset 3px 0 0 #4a98e0; }
 .calday:not(.dim) { cursor: pointer; }
 .calday:not(.dim):hover { background: var(--card2); }
 .calday.today:hover { background: var(--chip-epik-bg); }
