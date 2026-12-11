@@ -5846,7 +5846,7 @@ $('goalsBody').addEventListener('change', async (e) => {
 /* Επιλογές στο settings.video_vault (JSON {clinicId: [ideaId,…]}), κοινές για όλη την ομάδα. */
 let videoFilter = { clinic: '', q: '', onlyPicked: false };
 function videoPicks() { try { return JSON.parse(SET().videoVault || '{}') || {}; } catch { return {}; } }
-function videoClinics() { return (S.clinics || []).filter((c) => c.status === 'active').sort((a, b) => String(a.name).localeCompare(String(b.name), 'el')); }
+function videoClinics() { return (S.clinics || []).filter((c) => c.status === 'active' && !/^demo\b/i.test(String(c.name || ''))).sort((a, b) => String(a.name).localeCompare(String(b.name), 'el')); }
 function renderVideoAds() {
   const el = $('videoBody'); if (!el) return;
   const picks = videoPicks(), cl = videoClinics();
@@ -5868,8 +5868,8 @@ function renderVideoAds() {
     <label style="font-size:13.5px"><input type="checkbox" id="vOnly"${f.onlyPicked ? ' checked' : ''}${f.clinic ? '' : ' disabled'}> μόνο τα επιλεγμένα</label>
     <input type="search" id="vQ" placeholder="Αναζήτηση (π.χ. πόνος, φοιτήτριες)" value="${esc(f.q)}" style="flex:1;min-width:200px">
     <span class="soft" style="font-size:13px">${shown.length} / ${VIDEO_IDEAS.length} ιδέες</span></div>`;
-  const sumRows = cl.map((c) => { const ids = (picks[c.id] || []).filter((x) => byId[x]); return `<tr><td><b>${esc(c.name)}</b></td><td>${ids.length ? ids.map((x) => `${esc(x)} ${esc(byId[x].title)}`).join('<br>') : '<span class="soft">—</span>'}</td></tr>`; }).join('');
-  const sum = `<h3 class="sectionhead">Επιλογές ανά κλινική</h3><div class="card tablewrap"><table class="vsum">${sumRows}</table></div>`;
+  const sumRows = cl.filter((c) => (picks[c.id] || []).some((x) => byId[x])).map((c) => { const ids = (picks[c.id] || []).filter((x) => byId[x]); return `<tr><td><b>${esc(c.name)}</b></td><td>${ids.length ? ids.map((x) => `${esc(x)} ${esc(byId[x].title)}`).join('<br>') : '<span class="soft">—</span>'}</td></tr>`; }).join('');
+  const sum = `<h3 class="sectionhead">Επιλογές ανά κλινική</h3><div class="card tablewrap">${sumRows ? `<table class="vsum">${sumRows}</table>` : '<p class="soft" style="padding:12px 16px;margin:0">Δεν έχει επιλεγεί ακόμη τίποτα· πάτα το όνομα μιας κλινικής κάτω από μια ιδέα.</p>'}</div>`;
   let lastCat = '', cards = '';
   for (const i of shown) {
     if (i.cat !== lastCat) { cards += `<h3 class="vcat">${esc(i.cat)}</h3><p class="vcatd">${esc(VIDEO_CATS[i.cat] || '')}</p>`; lastCat = i.cat; }
