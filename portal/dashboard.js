@@ -10,6 +10,7 @@ import { buildXlsx, makeZip, downloadBlob } from '/app/shared/xlsx.js';
 import { sendEmail, welcomeEmail, billingEmail, reportEmail, startEmail, videoEmail, onboardingFormEmail } from '/app/shared/gmail.js';
 import { metaInsights } from '/app/shared/integrations.js';
 import * as gcal from '/app/shared/gcal.js';
+import { VIDEO_CATS, VIDEO_IDEAS } from './video-ideas.js';
 import {
   esc, eur, num, parseNum, todayISO, monthKey, nowMonth, mLabel, lastMonths,
   STATUS, CATS, uid, toast, quarterOf, addDays, downloadCSV, ACC_CATEGORIES, accCategory, PAY_METHODS, FX_RATES, DOC_TYPES, deductibleVat,
@@ -245,8 +246,8 @@ function applyRoles() {
 }
 
 /* ============ tabs ============ */
-const TABS = ['leads', 'today', 'tasks', 'calendar', 'overview', 'clinics', 'calls', 'campaigns', 'finance', 'clinicgrowth', 'goals', 'reports', 'settings'];
-const TAB_LABELS = { today: 'Σήμερα', tasks: 'Tasks', calendar: 'Ημερολόγιο', overview: 'Επισκόπηση', clinics: 'Κλινικές', leads: 'Leads', calls: 'Στατιστικά κλήσεων', campaigns: 'Campaigns', finance: 'Οικονομικά', clinicgrowth: 'astra leads', goals: 'GOALS', reports: 'Αναφορές', settings: 'Ρυθμίσεις' };
+const TABS = ['leads', 'today', 'tasks', 'calendar', 'overview', 'clinics', 'calls', 'campaigns', 'finance', 'clinicgrowth', 'goals', 'videoads', 'reports', 'settings'];
+const TAB_LABELS = { today: 'Σήμερα', tasks: 'Tasks', calendar: 'Ημερολόγιο', overview: 'Επισκόπηση', clinics: 'Κλινικές', leads: 'Leads', calls: 'Στατιστικά κλήσεων', campaigns: 'Campaigns', finance: 'Οικονομικά', clinicgrowth: 'astra leads', goals: 'GOALS', videoads: 'Video ads', reports: 'Αναφορές', settings: 'Ρυθμίσεις' };
 /* Οι καρτέλες Tasks και Campaigns βγήκαν από το μενού (οδηγία 4/12/2026)· παλιά links (#tasks, #campaigns) πάνε αλλού. */
 const GONE_TABS = { today: 'leads', tasks: 'leads', campaigns: 'finance', overview: 'leads' }; // + Σήμερα (4/12/2026): τα meetings της ημέρας έρχονται με email 07:30 // + Επισκόπηση (4/12/2026): τα γραφήματά της πήγαν στα Οικονομικά
 function showTab(t) {
@@ -5841,6 +5842,64 @@ $('goalsBody').addEventListener('change', async (e) => {
     renderGoals();
   }
 });
+/* ============ Video ads: vault ιδεών + επιλογή ανά κλινική (11/12/2026) ============ */
+/* Επιλογές στο settings.video_vault (JSON {clinicId: [ideaId,…]}), κοινές για όλη την ομάδα. */
+let videoFilter = { clinic: '', q: '', onlyPicked: false };
+function videoPicks() { try { return JSON.parse(SET().videoVault || '{}') || {}; } catch { return {}; } }
+function videoClinics() { return (S.clinics || []).filter((c) => c.status === 'active').sort((a, b) => String(a.name).localeCompare(String(b.name), 'el')); }
+function renderVideoAds() {
+  const el = $('videoBody'); if (!el) return;
+  const picks = videoPicks(), cl = videoClinics();
+  const byId = Object.fromEntries(VIDEO_IDEAS.map((i) => [i.id, i]));
+  const f = videoFilter, q = f.q.trim().toLowerCase();
+  const shown = VIDEO_IDEAS.filter((i) => {
+    if (q && !(i.id + ' ' + i.title + ' ' + i.line + ' ' + i.fit + ' ' + i.who).toLowerCase().includes(q)) return false;
+    if (f.onlyPicked && f.clinic && !(picks[f.clinic] || []).includes(i.id)) return false;
+    return true;
+  });
+  const rules = `<div class="card vrules"><b>Κανόνες για κάθε video</b><ul>
+    <li>Hook στα πρώτα 2″· κείμενα μέσα στις ασφαλείς ζώνες της Meta (9:16: y 270–1250 px), ποτέ πάνω σε πρόσωπα.</li>
+    <li>Πάντα 9:16 και 4:5· στατική εκδοχή όπου γράφει «στατικό».</li>
+    <li>Όχι «ιατρείο» στις διαφημίσεις. Ιδέες μηχανημάτων (Δ) και σκούρου δέρματος (Α5) μόνο αν το επιβεβαιώσει η κλινική.</li>
+    <li>Testimonials / before-after μόνο με γραπτή άδεια· όλα εγκρίνονται από την κλινική πριν ανέβουν.</li>
+    <li>Ανά ad set 8–12 δημιουργικά (~60 % στατικά / 40 % video), νέο πακέτο κάθε 2–3 εβδομάδες.</li></ul></div>`;
+  const bar = `<div class="vbar">
+    <select id="vClinic" aria-label="Κλινική"><option value="">Όλες οι κλινικές</option>${cl.map((c) => `<option value="${esc(c.id)}"${c.id === f.clinic ? ' selected' : ''}>${esc(c.name)}</option>`).join('')}</select>
+    <label style="font-size:13.5px"><input type="checkbox" id="vOnly"${f.onlyPicked ? ' checked' : ''}${f.clinic ? '' : ' disabled'}> μόνο τα επιλεγμένα</label>
+    <input type="search" id="vQ" placeholder="Αναζήτηση (π.χ. πόνος, φοιτήτριες)" value="${esc(f.q)}" style="flex:1;min-width:200px">
+    <span class="soft" style="font-size:13px">${shown.length} / ${VIDEO_IDEAS.length} ιδέες</span></div>`;
+  const sumRows = cl.map((c) => { const ids = (picks[c.id] || []).filter((x) => byId[x]); return `<tr><td><b>${esc(c.name)}</b></td><td>${ids.length ? ids.map((x) => `${esc(x)} ${esc(byId[x].title)}`).join('<br>') : '<span class="soft">—</span>'}</td></tr>`; }).join('');
+  const sum = `<h3 class="sectionhead">Επιλογές ανά κλινική</h3><div class="card tablewrap"><table class="vsum">${sumRows}</table></div>`;
+  let lastCat = '', cards = '';
+  for (const i of shown) {
+    if (i.cat !== lastCat) { cards += `<h3 class="vcat">${esc(i.cat)}</h3><p class="vcatd">${esc(VIDEO_CATS[i.cat] || '')}</p>`; lastCat = i.cat; }
+    const who = f.clinic ? cl.filter((c) => c.id === f.clinic) : cl;
+    cards += `<div class="card vcard"><div class="vhd"><span class="vid">${esc(i.id)}</span><h3>${esc(i.title)}</h3></div>
+      <p class="vhook">${esc(i.line)}</p>
+      <div class="vgrid"><div><b>Δομή</b><ol>${i.beats.map((b) => `<li>${esc(b)}</li>`).join('')}</ol></div>
+      <div><p><b>Στην κάμερα:</b> ${esc(i.who)}</p><p><b>Μορφή:</b> ${esc(i.fmt)}</p><p><b>Τι χρειάζεται:</b> ${esc(i.needs)}</p><p><b>Ταιριάζει σε:</b> ${esc(i.fit)}</p><p><b>Εποχή:</b> ${esc(i.season)}</p></div></div>
+      <div class="vpick"><b>Για:</b> ${who.map((c) => `<button type="button" data-vpick="${esc(c.id)}|${esc(i.id)}" class="${(picks[c.id] || []).includes(i.id) ? 'on' : ''}">${esc(c.name)}</button>`).join('')}</div></div>`;
+  }
+  el.innerHTML = rules + bar + sum + (cards || '<p class="soft">Καμία ιδέα με αυτά τα φίλτρα.</p>');
+}
+$('videoBody').addEventListener('click', async (e) => {
+  const b = e.target.closest('[data-vpick]'); if (!b) return;
+  const [cid, iid] = b.dataset.vpick.split('|');
+  const picks = videoPicks(), cur = new Set(picks[cid] || []);
+  cur.has(iid) ? cur.delete(iid) : cur.add(iid);
+  if (cur.size) picks[cid] = [...cur].sort((a, z) => VIDEO_IDEAS.findIndex((x) => x.id === a) - VIDEO_IDEAS.findIndex((x) => x.id === z)); else delete picks[cid];
+  await saveSetting({ videoVault: JSON.stringify(picks) });
+  renderVideoAds();
+});
+$('videoBody').addEventListener('change', (e) => {
+  if (e.target.id === 'vClinic') { videoFilter.clinic = e.target.value; if (!videoFilter.clinic) videoFilter.onlyPicked = false; renderVideoAds(); }
+  if (e.target.id === 'vOnly') { videoFilter.onlyPicked = e.target.checked; renderVideoAds(); }
+});
+$('videoBody').addEventListener('input', (e) => {
+  if (e.target.id !== 'vQ') return;
+  videoFilter.q = e.target.value; const pos = e.target.selectionStart;
+  renderVideoAds(); const n = $('vQ'); if (n) { n.focus(); n.setSelectionRange(pos, pos); }
+});
 function renderAll() {
   updateTodayBadge(); updateCGBadge();
   if (activeTab === 'clinic') { renderClinicView(); return; }
@@ -5855,6 +5914,7 @@ function renderAll() {
   if (activeTab === 'finance') renderFin();
   if (activeTab === 'clinicgrowth') renderCG();
   if (activeTab === 'goals') renderGoals();
+  if (activeTab === 'videoads') renderVideoAds();
   if (activeTab === 'reports') { renderReport(); renderStatsArchive(); }
   if (activeTab === 'settings') renderSettings();
 }
