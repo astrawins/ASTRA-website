@@ -375,6 +375,24 @@ svg text { font-family: var(--mono); font-size: 11px; fill: var(--soft); }
 .calday { min-width: 0; }
 .calmore { font-size: 10px; color: var(--soft); }
 .calmore.m, #calAgenda { display: none; }
+/* Προβολή εβδομάδας */
+#calViewSeg { display: inline-flex; gap: 4px; margin-right: 6px; }
+#calViewSeg[hidden] { display: none; }
+.wkhead, .wkallday, .wkbody { display: grid; grid-template-columns: 56px repeat(7, minmax(0, 1fr)); }
+.wkhead > div { padding: 10px 6px; text-align: center; font-size: 12px; color: var(--soft); border-bottom: 1px solid var(--hair2); cursor: pointer; }
+.wkhead > div b { font-family: var(--mono); font-size: 15px; color: var(--ink); margin-left: 3px; }
+.wkhead > div.today b { color: var(--bronze-deep); }
+.wkhead > div:first-child { cursor: default; }
+.wkallday { border-bottom: 1px solid var(--hair2); }
+.wkallday > div { padding: 4px; border-right: 1px solid var(--hair2); min-width: 0; }
+.wkhours { border-right: 1px solid var(--hair2); }
+.wkhr { font-family: var(--mono); font-size: 10px; color: var(--soft); text-align: right; padding: 2px 6px 0 0; box-sizing: border-box; }
+.wkcol { position: relative; border-right: 1px solid var(--hair2); min-width: 0; cursor: pointer;
+  background-image: linear-gradient(to bottom, var(--hair2) 1px, transparent 1px); }
+.wkcol:last-child { border-right: none; }
+.wkcol.today { background-color: var(--chip-epik-bg); }
+.wkev { position: absolute; margin: 0; white-space: normal; overflow: hidden; line-height: 1.25; padding: 3px 5px; box-sizing: border-box; }
+.wknow { position: absolute; left: 0; right: 0; height: 2px; background: #C0392B; z-index: 2; pointer-events: none; }
 /* Πλήρης οθόνη ημερολογίου */
 #tab-calendar.calfull { position: fixed; inset: 0; z-index: 80; background: var(--bg, #EDDBC4); overflow: auto; padding: 18px 22px; margin: 0; max-width: none; }
 #tab-calendar.calfull .pagehead .sub { display: none; }

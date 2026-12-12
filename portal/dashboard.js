@@ -1469,9 +1469,12 @@ $('lm_gdpr').onclick = async () => {
 
 /* ============ CALENDAR ============ */
 let calOffset = 0;
-$('calPrev').onclick = () => { calOffset--; renderCalendar(); };
-$('calNext').onclick = () => { calOffset++; renderCalendar(); };
-$('calToday').onclick = () => { calOffset = 0; renderCalendar(); };
+/* Προβολή μήνα / εβδομάδας (12/12/2026). Η εβδομάδα έχει δικό της offset από την τρέχουσα. */
+let calView = localStorage.getItem('calView') === 'week' ? 'week' : 'month', calWeekOff = 0;
+$('calPrev').onclick = () => { if (calView === 'week' && !isMob()) calWeekOff--; else calOffset--; renderCalendar(); };
+$('calNext').onclick = () => { if (calView === 'week' && !isMob()) calWeekOff++; else calOffset++; renderCalendar(); };
+$('calToday').onclick = () => { calOffset = 0; calWeekOff = 0; renderCalendar(); };
+$('calViewSeg').onclick = (e) => { const b = e.target.closest('[data-calview]'); if (!b) return; calView = b.dataset.calview; localStorage.setItem('calView', calView); calWeekOff = 0; calOffset = 0; renderCalendar(); };
 
 /* ---- Google Calendar σύνδεση ---- */
 const gcalKey = () => SET().gcalApiKey || '';
@@ -1658,6 +1661,9 @@ function renderCalendar() {
   };
   $('gcalFallback').hidden = true;
   const mob = isMob();
+  $('calViewSeg').querySelectorAll('[data-calview]').forEach((b) => b.classList.toggle('primary', b.dataset.calview === calView));
+  $('calViewSeg').hidden = mob;
+  if (calView === 'week' && !mob) { renderWeek(); return; }
   if (mob && (!calSel || calSel.slice(0, 7) !== mk)) calSel = today.slice(0, 7) === mk ? today : mk + '-01';
   let cells = '';
   for (let i = 0; i < startDow; i++) cells += '<div class="calday dim"></div>';
@@ -1692,6 +1698,49 @@ function renderCalendar() {
     return;
   }
   $('calAgenda').innerHTML = days.length ? days.map(dayBlock).join('') : '<div class="empty">Κανένα επόμενο συμβάν αυτόν τον μήνα.</div>';
+}
+
+/* Εβδομάδα: 7 στήλες με ώρες· τα συμβάντα μπαίνουν στη θέση της ώρας τους, όσα επικαλύπτονται μπαίνουν δίπλα-δίπλα. */
+function renderWeek() {
+  const now = new Date(); now.setHours(12, 0, 0, 0);
+  const mon = new Date(now); mon.setDate(now.getDate() - ((now.getDay() + 6) % 7) + calWeekOff * 7);
+  const days = Array.from({ length: 7 }, (_, i) => { const d = new Date(mon); d.setDate(mon.getDate() + i); return d; });
+  const iso = (d) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+  const keys = days.map(iso), today = todayISO();
+  [...new Set(keys.map((k) => k.slice(0, 7)))].forEach(loadGcalMonth);
+  const f = days[0], l = days[6], mo = (d) => d.toLocaleDateString('el-GR', { month: 'short' }).replace('.', '');
+  $('calTitle').textContent = `${f.getDate()}${f.getMonth() !== l.getMonth() ? ' ' + mo(f) : ''} – ${l.getDate()} ${mo(l)} ’${String(l.getFullYear()).slice(2)}`;
+  const byDate = {};
+  keys.forEach((k) => { const c = gcalCache[k.slice(0, 7)]; byDate[k] = Array.isArray(c) ? c.filter((e) => e.date === k) : []; });
+  const toMin = (t) => { const [h, m] = String(t).split(':').map(Number); return h * 60 + (m || 0); };
+  let h0 = 8, h1 = 21;
+  keys.forEach((k) => byDate[k].forEach((e) => { if (e.start) { h0 = Math.min(h0, Math.floor(toMin(e.start) / 60)); h1 = Math.max(h1, Math.ceil(toMin(e.end || e.start) / 60) + (e.end ? 0 : 1)); } }));
+  h1 = Math.min(24, Math.max(h1, h0 + 1));
+  const PX = calFull ? 64 : 52, H = (h1 - h0) * PX;
+  const dn = ['Δευ', 'Τρί', 'Τετ', 'Πέμ', 'Παρ', 'Σάβ', 'Κυρ'];
+  const head = '<div class="wkhead"><div></div>' + keys.map((k, i) => `<div class="${k === today ? 'today' : ''}" data-wdate="${k}">${dn[i]} <b>${days[i].getDate()}</b></div>`).join('') + '</div>';
+  const allday = keys.map((k) => byDate[k].filter((e) => !e.start));
+  const adRow = allday.some((a) => a.length) ? '<div class="wkallday"><div class="wkhr">όλη μέρα</div>' + allday.map((a, i) => `<div data-wdate="${keys[i]}">${a.map((e) => `<button class="calev gev" data-gev="${esc(e.id)}" title="${esc(e.title)}">${esc(e.title)}</button>`).join('')}</div>`).join('') + '</div>' : '';
+  const hours = Array.from({ length: h1 - h0 }, (_, i) => `<div class="wkhr" style="height:${PX}px">${String(h0 + i).padStart(2, '0')}:00</div>`).join('');
+  const cols = keys.map((k) => {
+    const evs = byDate[k].filter((e) => e.start).map((e) => ({ e, s: toMin(e.start), t: Math.max(toMin(e.end || e.start) || 0, toMin(e.start) + 30) })).sort((a, b) => a.s - b.s || b.t - a.t);
+    const laneEnd = []; let groupEnd = -1, group = [];
+    const flush = () => { const n = Math.max(1, ...group.map((x) => x.lane + 1)); group.forEach((x) => { x.n = n; }); group = []; laneEnd.length = 0; };
+    evs.forEach((x) => {
+      if (x.s >= groupEnd && group.length) flush();
+      let li = laneEnd.findIndex((t) => t <= x.s); if (li < 0) { li = laneEnd.length; laneEnd.push(0); }
+      laneEnd[li] = x.t; x.lane = li; group.push(x); groupEnd = Math.max(groupEnd, x.t);
+    });
+    if (group.length) flush();
+    const now = new Date(), nowMin = now.getHours() * 60 + now.getMinutes();
+    const line = k === today && nowMin >= h0 * 60 && nowMin <= h1 * 60 ? `<div class="wknow" style="top:${(nowMin - h0 * 60) / 60 * PX}px"></div>` : '';
+    return `<div class="wkcol${k === today ? ' today' : ''}" data-wdate="${k}" style="height:${H}px;background-size:100% ${PX}px">${line}` + evs.map((x) => {
+      const top = (x.s - h0 * 60) / 60 * PX, ht = Math.max(20, (x.t - x.s) / 60 * PX - 2);
+      return `<button class="calev gev wkev" data-gev="${esc(x.e.id)}" title="${esc(x.e.title + ' · ' + x.e.start + (x.e.end ? '–' + x.e.end : ''))}" style="top:${top}px;height:${ht}px;left:calc(${x.lane / x.n * 100}% + 2px);width:calc(${100 / x.n}% - 4px)"><span class="mono">${x.e.start}${x.e.end ? '–' + x.e.end : ''}</span> ${esc(x.e.title)}</button>`;
+    }).join('') + '</div>';
+  }).join('');
+  $('calGrid').innerHTML = head + adRow + `<div class="wkbody"><div class="wkhours">${hours}</div>${cols}</div>`;
+  $('calAgenda').innerHTML = '';
 }
 
 /* ---- event modal (δημιουργία/επεξεργασία στο πραγματικό Google Calendar) ---- */
@@ -1802,6 +1851,8 @@ $('calAgenda').addEventListener('click', (e) => { const g = e.target.closest('[d
 $('calGrid').addEventListener('click', (e) => {
   const g = e.target.closest('[data-gev]');
   if (g) { openGev(g.dataset.gev); return; }
+  const wd = e.target.closest('[data-wdate]');
+  if (wd) { openDayModal(wd.dataset.wdate); return; }
   const day = e.target.closest('.calday:not(.dim)');
   if (day && day.dataset.date && isMob()) { calSel = day.dataset.date; renderCalendar(); return; } // κινητό: πάτημα = επιλογή μέρας
   if (day && day.dataset.date) openDayModal(day.dataset.date); // υπολογιστής: πάτημα = όλα τα συμβάντα της μέρας
