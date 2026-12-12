@@ -5815,6 +5815,7 @@ function goal2HTML(g1) {
 function goalBarHTML(g) { return `<div class="goalbar"><i style="width:${g.pct.toFixed(1)}%"></i></div>`; }
 /* --- πρωινό παράθυρο --- */
 function maybeBrief() {
+  return; // 12/12/2026: το πρωινό παράθυρο καταργήθηκε (οδηγία χρήστη)
   if (isCaller()) return;
   if (!whoAmI) { // άγνωστη συσκευή: αν έχουν ήδη ανοίξει το document και οι δύο σήμερα, δεν ανοίγει τίποτα (ούτε η ερώτηση «ποιος είσαι»)
     if (Object.keys(PEOPLE).every((w) => (dlogRow(todayISO(), w) || {}).docReadAt)) return;
