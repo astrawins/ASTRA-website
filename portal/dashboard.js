@@ -5880,6 +5880,8 @@ function renderGoals() {
     ${goalBarHTML(g)}
     <div class="gmeta">${g.left ? '' : '<b>Βγήκε! 🎉</b> '}Μένουν <b>${eur(g.left)}</b>${g.daysLeft ? ` σε <b>${g.daysLeft}</b> ${g.daysLeft === 1 ? 'μέρα' : 'μέρες'} · χρειάζονται <b>${eur(g.left / g.daysLeft)}</b> τη μέρα` : ''}</div>
     <div class="gmeta soft">Μετράει: ${dealsClosedIn(GOAL1.month).length + cgDealsIn(GOAL1.month).length} κλεισμένες συμφωνίες ${eur(g.cg)} (ολόκληρη η αξία, όπως κι αν πληρωθεί) + αμοιβές ανά ραντεβού ${eur(g.cl)}.</div></div>`;
+  el.innerHTML = goal + goal2HTML(g); // 12/12/2026: μόνο οι χρηματικοί στόχοι· χωρίς check-in/ιστορικό (οδηγία χρήστη)
+  return;
   if (!whoAmI) {
     el.innerHTML = goal + goal2HTML(g) + `<div class="card gcheck"><h3>Ποιος είσαι;</h3><div class="bwho">${Object.entries(PEOPLE).map(([k, v]) => `<button type="button" class="lcbtn call" data-who="${k}">${v[0]}</button>`).join('')}</div></div>`;
     return;
