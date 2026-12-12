@@ -1618,6 +1618,20 @@ function loadGcalMonth(mk) {
 function invalidateGcal(mk) { delete gcalCache[mk]; }
 
 let calSel = ''; // κινητό: η μέρα που έχει πατηθεί στο πλέγμα (τα συμβάντα της φαίνονται από κάτω)
+/* Πλήρης οθόνη ημερολογίου (12/12/2026): το section γεμίζει την οθόνη (κάτω από τα modals, z 80 < 90) και κάθε μέρα δείχνει όλα τα συμβάντα (χωρίς «+N ακόμα»). Esc = έξοδος. */
+let calFull = false;
+function setCalFull(on) {
+  calFull = on;
+  const sec = $('tab-calendar');
+  sec.classList.toggle('calfull', on);
+  $('calFull').textContent = on ? '✕ Έξοδος' : '⤢ Πλήρης οθόνη';
+  if (on && !document.fullscreenElement && document.documentElement.requestFullscreen) document.documentElement.requestFullscreen().catch(() => {}); // όλη η σελίδα, για να φαίνονται και τα παράθυρα συμβάντων
+  if (!on && document.fullscreenElement) document.exitFullscreen().catch(() => {});
+  renderCalendar();
+}
+$('calFull').onclick = () => setCalFull(!calFull);
+document.addEventListener('fullscreenchange', () => { if (!document.fullscreenElement && calFull) setCalFull(false); });
+document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && calFull && !document.fullscreenElement && !document.querySelector('dialog[open], .modal.open')) setCalFull(false); });
 function renderCalendar() {
   const now = new Date();
   const first = new Date(now.getFullYear(), now.getMonth() + calOffset, 1);
@@ -1655,8 +1669,8 @@ function renderCalendar() {
       continue;
     }
     cells += `<div class="calday${key === today ? ' today' : ''}" data-date="${key}"><div class="dn">${d}</div>`
-      + gevs.slice(0, 5).map((ev) => `<button class="calev gev" data-gev="${esc(ev.id)}" title="${esc(ev.title + (ev.start ? ' · ' + ev.start : ''))}">${ev.start ? `<span class="mono">${ev.start}</span> ` : ''}${esc(ev.title)}</button>`).join('')
-      + (gevs.length > 5 ? `<div class="calmore">+${gevs.length - 5} ακόμα</div>` : '')
+      + gevs.slice(0, calFull ? gevs.length : 5).map((ev) => `<button class="calev gev" data-gev="${esc(ev.id)}" title="${esc(ev.title + (ev.start ? ' · ' + ev.start : ''))}">${ev.start ? `<span class="mono">${ev.start}</span> ` : ''}${esc(ev.title)}</button>`).join('')
+      + (!calFull && gevs.length > 5 ? `<div class="calmore">+${gevs.length - 5} ακόμα</div>` : '')
       + (gevs.length > 2 ? `<div class="calmore m">+${gevs.length - 2}</div>` : '')
       + '</div>';
   }
