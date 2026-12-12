@@ -1716,7 +1716,7 @@ function renderWeek() {
   let h0 = 8, h1 = 21;
   keys.forEach((k) => byDate[k].forEach((e) => { if (e.start) { h0 = Math.min(h0, Math.floor(toMin(e.start) / 60)); h1 = Math.max(h1, Math.ceil(toMin(e.end || e.start) / 60) + (e.end ? 0 : 1)); } }));
   h1 = Math.min(24, Math.max(h1, h0 + 1));
-  const PX = calFull ? 64 : 52, H = (h1 - h0) * PX;
+  const PX = calFull ? 96 : 76, H = (h1 - h0) * PX;
   const dn = ['Δευ', 'Τρί', 'Τετ', 'Πέμ', 'Παρ', 'Σάβ', 'Κυρ'];
   const head = '<div class="wkhead"><div></div>' + keys.map((k, i) => `<div class="${k === today ? 'today' : ''}" data-wdate="${k}">${dn[i]} <b>${days[i].getDate()}</b></div>`).join('') + '</div>';
   const allday = keys.map((k) => byDate[k].filter((e) => !e.start));
@@ -1736,7 +1736,8 @@ function renderWeek() {
     const line = k === today && nowMin >= h0 * 60 && nowMin <= h1 * 60 ? `<div class="wknow" style="top:${(nowMin - h0 * 60) / 60 * PX}px"></div>` : '';
     return `<div class="wkcol${k === today ? ' today' : ''}" data-wdate="${k}" style="height:${H}px;background-size:100% ${PX}px">${line}` + evs.map((x) => {
       const top = (x.s - h0 * 60) / 60 * PX, ht = Math.max(20, (x.t - x.s) / 60 * PX - 2);
-      return `<button class="calev gev wkev" data-gev="${esc(x.e.id)}" title="${esc(x.e.title + ' · ' + x.e.start + (x.e.end ? '–' + x.e.end : ''))}" style="top:${top}px;height:${ht}px;left:calc(${x.lane / x.n * 100}% + 2px);width:calc(${100 / x.n}% - 4px)"><span class="mono">${x.e.start}${x.e.end ? '–' + x.e.end : ''}</span> ${esc(x.e.title)}</button>`;
+      const short = (x.t - x.s) < 45;
+      return `<button class="calev gev wkev${short ? ' short' : ''}" data-gev="${esc(x.e.id)}" title="${esc(x.e.title + ' · ' + x.e.start + (x.e.end ? '–' + x.e.end : ''))}" style="top:${top}px;height:${ht}px;left:calc(${x.lane / x.n * 100}% + 2px);width:calc(${100 / x.n}% - 4px)"><span class="mono">${x.e.start}${!short && x.e.end ? '–' + x.e.end : ''}</span> ${esc(x.e.title)}</button>`;
     }).join('') + '</div>';
   }).join('');
   $('calGrid').innerHTML = head + adRow + `<div class="wkbody"><div class="wkhours">${hours}</div>${cols}</div>`;

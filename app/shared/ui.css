@@ -392,6 +392,8 @@ svg text { font-family: var(--mono); font-size: 11px; fill: var(--soft); }
 .wkcol:last-child { border-right: none; }
 .wkcol.today { background-color: var(--chip-epik-bg); }
 .wkev { position: absolute; margin: 0; white-space: normal; overflow: hidden; line-height: 1.25; padding: 3px 5px; box-sizing: border-box; }
+.wkev.short { white-space: nowrap; text-overflow: ellipsis; padding: 2px 5px; }
+.wkev:hover { z-index: 3; overflow: visible; white-space: normal; height: auto !important; min-height: inherit; box-shadow: 0 4px 14px rgba(0,0,0,.18); }
 .wknow { position: absolute; left: 0; right: 0; height: 2px; background: #C0392B; z-index: 2; pointer-events: none; }
 /* Πλήρης οθόνη ημερολογίου */
 #tab-calendar.calfull { position: fixed; inset: 0; z-index: 80; background: var(--bg, #EDDBC4); overflow: auto; padding: 18px 22px; margin: 0; max-width: none; }
