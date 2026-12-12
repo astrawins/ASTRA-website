@@ -398,6 +398,11 @@ svg text { font-family: var(--mono); font-size: 11px; fill: var(--soft); }
 /* Πλήρης οθόνη ημερολογίου */
 #tab-calendar.calfull { position: fixed; inset: 0; z-index: 80; background: var(--bg, #EDDBC4); overflow: auto; padding: 18px 22px; margin: 0; max-width: none; }
 #tab-calendar.calfull .pagehead .sub { display: none; }
+#tab-calendar.calfull > * { max-width: none; }
+/* Απόκρυψη συμβάντων */
+#tab-calendar.calhide .calev, #tab-calendar.calhide .agrow, #tab-calendar.calhide .cdots { filter: blur(6px); }
+#tab-calendar.calhide .wkev:hover { filter: blur(6px); }
+body:has(#tab-calendar.calhide:not([hidden])) #dayModal .agrow, body:has(#tab-calendar.calhide:not([hidden])) #briefModal .agrow { filter: blur(6px); }
 #tab-calendar.calfull #calGrid { overflow: visible !important; }
 #tab-calendar.calfull .calday { min-height: 120px; }
 #tab-calendar.calfull .calev { white-space: normal; }

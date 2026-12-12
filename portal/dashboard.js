@@ -1633,6 +1633,15 @@ function setCalFull(on) {
   renderCalendar();
 }
 $('calFull').onclick = () => setCalFull(!calFull);
+/* Απόκρυψη (12/12/2026): θολώνει όλα τα συμβάντα του ημερολογίου, π.χ. σε κοινή χρήση οθόνης. Το HQ το θυμάται. */
+function setCalHide(on) {
+  $('tab-calendar').classList.toggle('calhide', on);
+  $('calHide').textContent = on ? '◑ Εμφάνιση' : '◐ Απόκρυψη';
+  $('calHide').classList.toggle('primary', on);
+  localStorage.setItem('calHide', on ? '1' : '');
+}
+$('calHide').onclick = () => setCalHide(!$('tab-calendar').classList.contains('calhide'));
+setCalHide(localStorage.getItem('calHide') === '1');
 document.addEventListener('fullscreenchange', () => { if (!document.fullscreenElement && calFull) setCalFull(false); });
 document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && calFull && !document.fullscreenElement && !document.querySelector('dialog[open], .modal.open')) setCalFull(false); });
 function renderCalendar() {
