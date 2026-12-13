@@ -378,7 +378,7 @@ svg text { font-family: var(--mono); font-size: 11px; fill: var(--soft); }
 /* Προβολή εβδομάδας */
 #calViewSeg { display: inline-flex; gap: 4px; margin-right: 6px; }
 #calViewSeg[hidden] { display: none; }
-.wkhead, .wkallday, .wkbody { display: grid; grid-template-columns: 56px repeat(7, minmax(0, 1fr)); }
+.wkhead, .wkallday, #calGrid .wkbody { display: grid; grid-template-columns: 56px repeat(7, minmax(0, 1fr)); }
 .wkhead > div { padding: 10px 6px; text-align: center; font-size: 12px; color: var(--soft); border-bottom: 1px solid var(--hair2); cursor: pointer; }
 .wkhead > div b { font-family: var(--mono); font-size: 15px; color: var(--ink); margin-left: 3px; }
 .wkhead > div.today b { color: var(--bronze-deep); }
