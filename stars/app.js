@@ -826,25 +826,25 @@ async function makeStory(m, btn) {
   const spark = (cx, cy, s, a) => { x.globalAlpha = a; x.beginPath(); x.moveTo(cx, cy - s); x.quadraticCurveTo(cx + s * 0.08, cy - s * 0.08, cx + s, cy); x.quadraticCurveTo(cx + s * 0.08, cy + s * 0.08, cx, cy + s); x.quadraticCurveTo(cx - s * 0.08, cy + s * 0.08, cx - s, cy); x.quadraticCurveTo(cx - s * 0.08, cy - s * 0.08, cx, cy - s); x.fill(); x.globalAlpha = 1; };
   x.fillStyle = '#FBF4EA'; for (let i = 0; i < 34; i++) spark(rnd() * W, rnd() * H, 4 + rnd() * 12, 0.15 + rnd() * 0.45);
   const star = (cx, cy, R) => { x.beginPath(); for (let i = 0; i < 10; i++) { const a = -Math.PI / 2 + (i * Math.PI) / 5, r = i % 2 ? R * 0.46 : R; x.lineTo(cx + r * Math.cos(a), cy + r * Math.sin(a)); } x.closePath(); x.fill(); };
-  // κεφαλίδα κλινικής
-  const top = 170;
+  // κεφαλίδα κλινικής (όλα τα κείμενα μέσα στην ασφαλή ζώνη του story: y 270–1250)
+  const top = 280;
   x.fillStyle = c.brand_color || '#241B14'; x.beginPath(); x.roundRect(90, top, 110, 110, 30); x.fill();
   if (c.logo_data) { const im = new Image(); im.src = c.logo_data; await im.decode().catch(() => {}); x.save(); x.beginPath(); x.roundRect(90, top, 110, 110, 30); x.clip(); x.drawImage(im, 90, top, 110, 110); x.restore(); }
   else { x.fillStyle = '#fff'; x.font = '700 44px Commissioner'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText(initials(c.name), 145, top + 57); }
   x.textAlign = 'left'; x.textBaseline = 'alphabetic'; x.fillStyle = '#FBF4EA'; x.font = '600 42px Commissioner'; x.fillText(c.name, 230, top + 70);
   // αστέρια
   x.fillStyle = '#EDB04A'; x.shadowColor = 'rgba(237,176,74,.55)'; x.shadowBlur = 40;
-  for (let i = 0; i < 5; i++) star(90 + 62 + i * 150, 560, 62);
-  x.shadowBlur = 0;
+  for (let i = 0; i < 5; i++) { x.globalAlpha = i < m.rating ? 1 : 0.18; star(90 + 52 + i * 128, 520, 52); }
+  x.globalAlpha = 1; x.shadowBlur = 0;
   // το σχόλιο
   let size = 92, lines;
-  for (; size >= 54; size -= 4) { x.font = `700 ${size}px Commissioner`; lines = wrapLines(x, `«${m.comment.trim()}»`, W - 180); if (lines.length * size * 1.12 <= 820) break; }
-  if (lines.length * size * 1.12 > 820) { lines = lines.slice(0, Math.floor(820 / (size * 1.12))); lines[lines.length - 1] = lines[lines.length - 1].replace(/\s*\S*$/, '…»'); }
-  x.fillStyle = '#FBF4EA'; let y = 760;
+  const MAXH = 520;
+  for (; size >= 46; size -= 4) { x.font = `700 ${size}px Commissioner`; lines = wrapLines(x, `«${m.comment.trim()}»`, W - 180); if (lines.length * size * 1.12 <= MAXH) break; }
+  if (lines.length * size * 1.12 > MAXH) { lines = lines.slice(0, Math.floor(MAXH / (size * 1.12))); lines[lines.length - 1] = lines[lines.length - 1].replace(/\s*\S*$/, '…»'); }
+  x.fillStyle = '#FBF4EA'; let y = 640;
   for (const l of lines) { x.fillText(l, 90, y + size * 0.85); y += size * 1.12; }
   const nm = (m.contacts?.name || '').trim().split(/\s+/); const who = nm[0] ? nm[0] + (nm[1] ? ' ' + nm[1][0] + '.' : '') : 'Πελάτης μας';
-  x.font = '500 44px Commissioner'; x.fillStyle = 'rgba(251,244,234,.72)'; x.fillText('— ' + who, 90, y + 90);
-  x.font = '600 34px Commissioner'; x.fillStyle = 'rgba(251,244,234,.5)'; x.fillText('Πραγματική κριτική πελάτη', 90, H - 170);
+  x.font = '500 40px Commissioner'; x.fillStyle = 'rgba(251,244,234,.72)'; x.fillText(`— ${who} · πραγματική κριτική`, 90, Math.min(y + 70, 1240));
   const blob = await new Promise((r) => cv.toBlob(r, 'image/png'));
   const file = new File([blob], `kritiki-${who.replace(/[\s.]+/g, '-')}.png`, { type: 'image/png' });
   if (btn) btn.disabled = false;
