@@ -34,6 +34,7 @@ const P = {
   sms: '<path d="M4 5.5h16a1.5 1.5 0 0 1 1.5 1.5v9a1.5 1.5 0 0 1-1.5 1.5H9l-4.5 3.5V17.5H4A1.5 1.5 0 0 1 2.5 16V7A1.5 1.5 0 0 1 4 5.5z"/><path d="M7.5 11.5h.01M12 11.5h.01M16.5 11.5h.01"/>',
   wa: '<path d="M3.5 20.5l1.3-4.2A8.5 8.5 0 1 1 8 19.4z"/><path d="M9 8.5c0 3.6 2.9 6.5 6.5 6.5l1-1.6-2-1-1 1c-1.2-.5-2.4-1.7-2.9-2.9l1-1-1-2z"/>',
   phone: '<path d="M5 3.5h3.2l1.6 4.3-2.3 1.4a11 11 0 0 0 5.3 5.3l1.4-2.3 4.3 1.6V17a2.5 2.5 0 0 1-2.7 2.5C9.9 19 5 14.1 4.5 6.2A2.5 2.5 0 0 1 5 3.5z"/>',
+  chev: '<path d="M9.5 6l6 6-6 6"/>',
   check: '<path d="M4.5 12.5l4.5 4.5L19.5 6.5"/>',
   alert: '<path d="M12 3.5 2.5 20h19z"/><path d="M12 10v4M12 17h.01"/>',
   upload: '<path d="M12 15V4M7.5 8.5 12 4l4.5 4.5"/><path d="M4 15v3.5A1.5 1.5 0 0 0 5.5 20h13a1.5 1.5 0 0 0 1.5-1.5V15"/>',
@@ -298,7 +299,7 @@ function wireRedeem() {
       const { error: e2 } = await sb.from('messages').update({ reward_redeemed_at: now }).eq('id', data.id).is('reward_redeemed_at', null);
       if (e2) { toast(e2.message, 'alert'); ok.disabled = false; return; }
       const m = state.reviews?.find((x) => x.id === data.id); if (m) m.reward_redeemed_at = now;
-      toast('Το δώρο εξαργυρώθηκε.', 'gift'); inp.value = ''; render();
+      toast('Το δώρο εξαργυρώθηκε.', 'gift'); $('sheet').close(); render();
     };
   };
   $('rbtn').onclick = go; inp.onkeydown = (e) => { if (e.key === 'Enter') go(); };
@@ -323,101 +324,151 @@ function inPeriod(list, days, offset = 0) {
 
 // ---------- Σύνοψη ----------
 async function viewOverview() {
-  $('skyBody').innerHTML = `<section class="hero"><div><div class="skel" style="height:120px;max-width:340px;opacity:.12"></div></div><div class="skel" style="height:120px;opacity:.12"></div></section>`;
-  $('view').innerHTML = `<div class="panel"><div class="skel" style="height:90px"></div></div><div class="panel"><div class="skel" style="height:210px"></div></div>`;
+  const c = state.clinic, days = state.period;
+  const h = new Date().getHours(), hello = h < 12 ? 'Καλημέρα' : h < 18 ? 'Καλό απόγευμα' : 'Καλησπέρα';
+  $('skyBody').innerHTML = `<div class="ov-head">
+    <div><p class="ov-date">${new Date().toLocaleDateString('el-GR', { weekday: 'long', day: 'numeric', month: 'long' })}</p><h1 class="ov-title">${hello}.</h1></div>
+    <div class="ov-tools">
+      <div class="seg" id="periods">${[[7, '7 μέρες'], [30, '30 μέρες'], [90, '3 μήνες'], [365, 'Έτος'], [0, 'Όλα']].map(([d, l]) => `<button data-d="${d}" class="${d === days ? 'on' : ''}">${l}</button>`).join('')}</div>
+      ${c.reward_enabled ? `<button class="ghost" id="oRedeem">${ic('gift')}<span>Εξαργύρωση</span></button>` : ''}
+      <button class="ghost" id="oQr">${ic('qr')}<span>QR γκισέ</span></button>
+    </div>
+  </div>`;
+  $('periods').onclick = (e) => { const b = e.target.closest('button[data-d]'); if (!b) return; state.period = +b.dataset.d; viewOverview(); };
+  $('oQr').onclick = openQrSheet;
+  $('oRedeem') && ($('oRedeem').onclick = openRedeemSheet);
+  $('view').innerHTML = `<div class="bento"><div class="tile t-rate"><div class="skel" style="height:260px"></div></div><div class="tile t-goal"><div class="skel" style="height:260px"></div></div></div>`;
   let all;
   try { all = await loadReviews(); } catch (e) { $('view').innerHTML = `<div class="panel">${esc(e.message)}</div>`; return; }
   if (state.tab !== 'overview') return;
-  const days = state.period;
+
   const cur = inPeriod(all, days), prev = inPeriod(all, days, 1);
   const rated = cur.filter((m) => m.rating), prevRated = prev.filter((m) => m.rating);
   const avg = rated.length ? rated.reduce((a, m) => a + m.rating, 0) / rated.length : 0;
   const pavg = prevRated.length ? prevRated.reduce((a, m) => a + m.rating, 0) / prevRated.length : 0;
   const dist = [5, 4, 3, 2, 1].map((s) => [s, rated.filter((m) => m.rating === s).length]);
   const maxd = Math.max(1, ...dist.map((d) => d[1]));
-  const pLabel = { 7: '7 μέρες', 30: '30 μέρες', 90: '3 μήνες', 365: 'έτος', 0: 'από την αρχή' }[days];
+  const pLabel = { 7: 'τελευταίες 7 μέρες', 30: 'τελευταίες 30 μέρες', 90: 'τελευταίοι 3 μήνες', 365: 'τελευταίο έτος', 0: 'από την αρχή' }[days];
   const delta = rated.length && prevRated.length ? avg - pavg : null;
-
-  $('skyBody').innerHTML = `<section class="hero">
-    <div>
-      <div class="score">
-        <b class="num" id="avgNum" ${rated.length ? '' : 'style="opacity:.28"'}>${rated.length ? nf1(reduced ? avg : 0) : '0,0'}</b>
-        <div class="of">
-          <div class="starrow" aria-label="${rated.length ? nf1(avg) : 'Καμία'} στα 5"><span class="base" style="display:flex;gap:4px">${[1, 2, 3, 4, 5].map(() => starSvg()).join('')}</span><span class="fillr" id="fillr" style="width:0">${[1, 2, 3, 4, 5].map(() => starSvg()).join('')}</span></div>
-          <span>${rated.length ? `${rated.length} ${rated.length === 1 ? 'βαθμολογία' : 'βαθμολογίες'} · ${pLabel}` : `Καμία βαθμολογία · ${pLabel}`}</span>
-        </div>
-      </div>
-      ${delta != null ? `<span class="delta ${delta > 0.05 ? 'up' : delta < -0.05 ? 'down' : ''}">${delta > 0.05 ? '▲' : delta < -0.05 ? '▼' : '='} ${nf1(Math.abs(delta))} από το προηγούμενο διάστημα</span>` : ''}
-      <div class="periods" id="periods">${[[7, '7 μέρες'], [30, '30 μέρες'], [90, '3 μήνες'], [365, 'Έτος'], [0, 'Όλα']].map(([d, l]) => `<button data-d="${d}" class="${d === days ? 'on' : ''}">${l}</button>`).join('')}</div>
-    </div>
-    <div class="dist">${dist.map(([s, n]) => `<div class="r ${s <= 2 ? 'low' : ''}"><span>${s} ${starSvg()}</span><span class="track"><i data-w="${(100 * n) / maxd}"></i></span><b class="num">${n}</b></div>`).join('')}</div>
-  </section>`;
-  $('periods').onclick = (e) => { const b = e.target.closest('button[data-d]'); if (!b) return; state.period = +b.dataset.d; viewOverview(); };
-
-  // Χωνί
   const reqs = cur.filter((m) => m.channel !== 'qr' && isSent(m));
   const opened = reqs.filter((m) => m.opened_at), ratedReq = reqs.filter((m) => m.rating), g = cur.filter((m) => m.google_clicked_at);
   const qr = cur.filter((m) => m.channel === 'qr');
-  const conv = (a, b) => (b ? `<span class="conv">${Math.round((100 * a) / b)}%</span>` : '<span class="conv none">–</span>');
+  const pct = (a, b) => (b ? Math.round((100 * a) / b) + '%' : '–');
   const open = all.filter((m) => m.rating && m.rating <= 3 && !m.handled_at);
   const remind = all.filter(needsReminder);
-  const praise = all.filter((m) => m.rating >= 4 && m.comment).slice(0, 5);
+  const praise = all.filter((m) => m.rating >= 4 && m.comment).slice(0, 3);
 
-  $('view').innerHTML = `
-  ${goalBlock(all)}
-  ${remind.length ? `<button class="nudge" id="nudge">${ic('bell')}<span><b>${remind.length} ${remind.length === 1 ? 'πελάτης δεν έχει απαντήσει' : 'πελάτες δεν έχουν απαντήσει'}</b> εδώ και πάνω από μία μέρα. Μια φιλική υπενθύμιση φέρνει συνήθως κι άλλες κριτικές.</span><span class="go">Υπενθύμιση →</span></button>` : ''}
-  <section class="panel">
-    <div class="funnel">
-      <div><span class="label">Αιτήματα</span><b class="num">${reqs.length}</b>${qr.length ? `<span class="conv">+ ${qr.length} από QR</span>` : '<span class="conv none">στάλθηκαν</span>'}</div>
-      <div><span class="label">Άνοιξαν</span><b class="num">${opened.length}</b>${conv(opened.length, reqs.length)}</div>
-      <div><span class="label">Βαθμολόγησαν</span><b class="num">${ratedReq.length}</b>${conv(ratedReq.length, reqs.length)}</div>
-      <div><span class="label">Πήγαν στη Google</span><b class="num">${g.length}</b>${conv(g.length, rated.length)}</div>
-    </div>
-  </section>
-  <section class="panel">
-    <div class="panel-head"><h2>Ρυθμός</h2><div class="legend"><span><i style="background:#E7D9C6"></i>Αιτήματα</span><span><i style="background:var(--gold)"></i>Μέσος όρος ★</span></div></div>
-    ${chartSvg(all, days)}
-  </section>
-  <div class="split">
-    <section class="panel">
-      <div class="panel-head"><h2>Χρειάζονται προσοχή</h2>${open.length ? `<span class="chip bad">${open.length} ανοιχτά</span>` : ''}</div>
-      <div class="feed" id="alarms">${open.length ? open.slice(0, 6).map(reviewItem).join('') : `<div class="empty">${starSvg()}<b>Κανένα ανοιχτό παράπονο.</b><p>Όταν κάποιος βάλει 1 έως 3 αστέρια, θα εμφανιστεί εδώ για να τον πάρετε τηλέφωνο.</p></div>`}</div>
+  // Στόχος εβδομάδας
+  const goal = Math.max(1, c.weekly_goal || 10);
+  const asked = (from, to) => all.filter((m) => (isSent(m) || m.channel === 'qr') && new Date(m.created_at) >= from && new Date(m.created_at) < to).length;
+  const wNow = asked(weekStart(), new Date(Date.now() + 864e5));
+  let streak = 0; for (let w = 1; w < 52; w++) { if (asked(weekStart(new Date(), w), weekStart(new Date(), w - 1)) >= goal) streak++; else break; }
+  if (wNow >= goal) streak++;
+  const gp = Math.min(1, wNow / goal), R = 54, C = 2 * Math.PI * R;
+  const dayLeft = 7 - ((new Date().getDay() + 6) % 7);
+
+  $('view').innerHTML = `<div class="bento">
+    <section class="tile t-rate">
+      <div class="tile-lab">Μέση βαθμολογία · ${pLabel}</div>
+      <div class="big"><b class="num" id="avgNum" ${rated.length ? '' : 'style="opacity:.25"'}>${rated.length ? nf1(reduced ? avg : 0) : '0,0'}</b><span class="outof">/5</span></div>
+      <div class="starrow lg" aria-label="${rated.length ? nf1(avg) : 'Καμία'} στα 5"><span class="base" style="display:flex;gap:6px">${[1, 2, 3, 4, 5].map(() => starSvg()).join('')}</span><span class="fillr" id="fillr" style="width:0">${[1, 2, 3, 4, 5].map(() => starSvg()).join('')}</span></div>
+      <p class="rate-meta">${rated.length ? `<b>${rated.length}</b> ${rated.length === 1 ? 'βαθμολογία' : 'βαθμολογίες'}` : 'Καμία βαθμολογία ακόμα'}${delta != null ? ` <span class="delta ${delta > 0.05 ? 'up' : delta < -0.05 ? 'down' : ''}">${delta > 0.05 ? '▲' : delta < -0.05 ? '▼' : '='} ${nf1(Math.abs(delta))}</span>` : ''}</p>
+      <div class="dist">${dist.map(([s, n]) => `<div class="r ${s <= 2 ? 'low' : ''}"><span>${s}</span><span class="track"><i data-w="${(100 * n) / maxd}"></i></span><b class="num">${n}</b></div>`).join('')}</div>
     </section>
-    <section class="panel">
-      <div class="panel-head"><h2>Τι λένε</h2></div>
-      <div id="praise">${praise.length ? praise.map((m) => `<div class="quote"><p>${esc(m.comment)}</p><div class="meta">${miniStars(m.rating)}<span>${esc(m.contacts?.name?.split(' ')[0] || (m.channel === 'qr' ? 'Πελάτης στο γκισέ' : 'Πελάτης'))} · ${ago(m.rated_at)}</span><button class="quiet sm story" data-story="${m.id}" title="Εικόνα για Instagram story">${ic('share')}Story</button></div></div>`).join('') : `<div class="empty">${starSvg()}<b>Τα καλά λόγια θα μαζεύονται εδώ.</b><p>Ζητήστε την πρώτη σας κριτική με το κουμπί «Ζήτα κριτική».</p></div>`}</div>
-    </section>
-  </div>
-  ${state.clinic.reward_enabled ? redeemBlock(all) : ''}
-  ${themesBlock(all)}
-  <section class="panel">
-    <div class="qr-card">
-      <div class="qr-box" id="qrMini"></div>
-      <div>
-        <h2>QR για το γκισέ</h2>
-        <p class="soft" style="margin:8px 0 16px;max-width:52ch">Ο πελάτης σκανάρει με την κάμερα, βάζει αστέρια και σχόλιο. Χωρίς SMS, χωρίς κόστος. Τυπώστε την αφίσα και βάλτε τη δίπλα στο ταμείο.</p>
-        <div class="row"><button class="pri" id="qrPrint">${ic('print')}Αφίσα για εκτύπωση</button><button class="ghost" id="qrCopy">${ic('link')}Αντιγραφή link</button></div>
+
+    <section class="tile t-goal">
+      <div class="goal-row">
+        <svg class="ring" viewBox="0 0 128 128" aria-hidden="true"><circle cx="64" cy="64" r="${R}" class="ring-bg"/><circle cx="64" cy="64" r="${R}" class="ring-fg" id="ringFg" style="stroke-dasharray:${C};stroke-dashoffset:${C}" data-off="${C * (1 - gp)}"/></svg>
+        <div class="ring-num"><b class="num">${wNow}</b><span>από ${goal}</span></div>
+        <div class="goal-txt">
+          <div class="tile-lab">Στόχος εβδομάδας</div>
+          <h2>${wNow >= goal ? 'Ο στόχος πιάστηκε!' : `Λείπουν ${goal - wNow} αιτήματα`}</h2>
+          <p class="soft">${wNow >= goal ? 'Μπράβο σε όλη την ομάδα.' : dayLeft === 1 ? 'Σήμερα είναι η τελευταία μέρα της εβδομάδας.' : `Έχετε ${dayLeft} μέρες ακόμα.`}</p>
+          ${streak ? `<span class="streak">${ic('flame')}${streak} ${streak === 1 ? 'εβδομάδα' : 'εβδομάδες'} στη σειρά</span>` : ''}
+        </div>
       </div>
-    </div>
-  </section>`;
+      <div class="flow">
+        <div><b class="num">${reqs.length + qr.length}</b><span>Αιτήματα${qr.length ? ` <em>${qr.length} QR</em>` : ''}</span></div>
+        <i>${ic('chev')}</i>
+        <div><b class="num">${opened.length + qr.length}</b><span>Άνοιξαν <em>${pct(opened.length + qr.length, reqs.length + qr.length)}</em></span></div>
+        <i>${ic('chev')}</i>
+        <div><b class="num">${ratedReq.length + qr.filter((m) => m.rating).length}</b><span>Βαθμολόγησαν <em>${pct(ratedReq.length + qr.filter((m) => m.rating).length, reqs.length + qr.length)}</em></span></div>
+        <i>${ic('chev')}</i>
+        <div><b class="num">${g.length}</b><span>Google <em>${pct(g.length, rated.length)}</em></span></div>
+      </div>
+      ${remind.length ? `<button class="nudge" id="nudge">${ic('bell')}<span><b>${remind.length}</b> ${remind.length === 1 ? 'πελάτης δεν απάντησε' : 'πελάτες δεν απάντησαν'} · στείλτε υπενθύμιση</span>${ic('chev')}</button>` : ''}
+    </section>
+
+    <section class="tile t-attn ${open.length ? 'hot' : ''}">
+      <div class="tile-head"><h2>Χρειάζονται προσοχή</h2>${open.length ? `<span class="count">${open.length}</span>` : ''}</div>
+      <div class="feed" id="alarms">${open.length ? open.slice(0, 4).map(reviewItem).join('') : `<div class="calm">${ic('check')}<b>Κανένα ανοιχτό παράπονο.</b><p>Όποιος βάλει 1–3 αστέρια εμφανίζεται εδώ, για να τον πάρετε τηλέφωνο πριν γράψει αλλού.</p></div>`}</div>
+      ${open.length > 4 ? `<button class="quiet sm" id="allAlarms">Όλα τα παράπονα (${open.length})</button>` : ''}
+    </section>
+
+    <section class="tile t-chart">
+      <div class="tile-head"><h2>Ρυθμός</h2><div class="legend"><span><i style="background:#E9DDCC"></i>Αιτήματα</span><span><i style="background:var(--gold)"></i>Μέσος όρος</span></div></div>
+      ${chartSvg(all, days)}
+    </section>
+
+    <section class="tile t-voice">
+      <div class="voice-grid">
+        <div>
+          <div class="tile-head"><h2>Τι λένε</h2></div>
+          <div id="praise">${praise.length ? praise.map((m) => `<figure class="say-card"><div class="mini-stars-wrap">${miniStars(m.rating)}</div><blockquote>${esc(m.comment)}</blockquote><figcaption><span>${esc(m.contacts?.name?.split(' ')[0] || (m.channel === 'qr' ? 'Πελάτης στο γκισέ' : 'Πελάτης'))} · ${ago(m.rated_at)}</span><button class="quiet sm story" data-story="${m.id}">${ic('share')}Story</button></figcaption></figure>`).join('') : `<div class="calm">${starSvg()}<b>Τα καλά λόγια θα μαζεύονται εδώ.</b><p>Πατήστε «Ζήτα κριτική» μόλις φύγει ένας ευχαριστημένος πελάτης.</p></div>`}</div>
+        </div>
+        <div>${themesInner(all)}</div>
+      </div>
+    </section>
+  </div>`;
+
   wireItems($('alarms'));
-  wireRedeem();
+  $('allAlarms') && ($('allAlarms').onclick = () => { state.filter = 'open'; state.tab = 'reviews'; render(); });
   $('praise').onclick = (e) => { const b = e.target.closest('[data-story]'); if (b) makeStory(all.find((m) => m.id === b.dataset.story), b); };
   $('nudge') && ($('nudge').onclick = () => { state.filter = 'remind'; state.tab = 'reviews'; render(); });
-  renderQr($('qrMini'));
-  $('qrPrint').onclick = printPoster;
-  $('qrCopy').onclick = async () => { await navigator.clipboard.writeText(walkinUrl()); toast('Το link αντιγράφηκε.'); };
 
-  // Η μία «στιγμή» κίνησης: ο αριθμός μετράει, τα αστέρια γεμίζουν, οι μπάρες μεγαλώνουν
-  requestAnimationFrame(() => {
+  // Η μία «στιγμή» κίνησης: ο αριθμός μετράει, τα αστέρια γεμίζουν, ο δακτύλιος κλείνει
+  requestAnimationFrame(() => requestAnimationFrame(() => {
     $('fillr') && ($('fillr').style.width = `${(avg / 5) * 100}%`);
+    $('ringFg') && ($('ringFg').style.strokeDashoffset = $('ringFg').dataset.off);
     document.querySelectorAll('.dist i').forEach((i) => (i.style.width = i.dataset.w + '%'));
     if (!reduced && rated.length) {
       const t0 = performance.now(), el = $('avgNum');
       const step = (t) => { const k = Math.min(1, (t - t0) / 1100), e = 1 - Math.pow(2, -10 * k); el.textContent = nf1(avg * (k === 1 ? 1 : e)); if (k < 1) requestAnimationFrame(step); };
       requestAnimationFrame(step);
     }
-  });
+  }));
+}
+
+function themesInner(all) {
+  const cm = all.filter((m) => m.rating && m.comment);
+  const rows = THEMES.map(([name, keys]) => { const hit = cm.filter((m) => keys.some((k) => deacc(m.comment).includes(k))); return { name, n: hit.length, avg: hit.length ? hit.reduce((a, m) => a + m.rating, 0) / hit.length : 0 }; }).filter((r) => r.n).sort((a, b) => b.n - a.n).slice(0, 6);
+  return `<div class="tile-head"><h2>Τι σχολιάζουν</h2></div>${rows.length ? `<div class="themes">${rows.map((r) => `<div class="theme ${r.avg <= 3 ? 'bad' : r.avg >= 4.3 ? 'good' : ''}"><span>${r.name}</span><span class="t-bar"><i style="width:${(r.avg / 5) * 100}%"></i></span><b class="num">${nf1(r.avg)}</b></div>`).join('')}</div><p class="hint" style="margin-top:12px">Από λέξεις στα σχόλια. Πράσινο: επαινούν. Κόκκινο: εκεί είναι το παράπονο.</p>`
+    : `<div class="calm">${ic('reviews')}<b>Εδώ θα φανεί τι επαινούν και τι τους ενοχλεί.</b><p>Προσωπικό, αναμονή, πόνος, τιμή, αποτέλεσμα.</p></div>`}`;
+}
+
+function sheetShell(title, sub, body) {
+  const d = $('sheet');
+  d.innerHTML = `<div class="sheet-in one" style="position:relative"><div>
+    <div class="row" style="justify-content:space-between;flex-wrap:nowrap"><h2>${title}</h2><button class="quiet icon-btn" id="shX" aria-label="Κλείσιμο">${ic('x')}</button></div>
+    ${sub ? `<p class="soft" style="margin-top:6px">${sub}</p>` : ''}${body}</div></div>`;
+  $('shX').onclick = () => d.close();
+  d.onclick = (e) => { if (e.target === d) d.close(); };
+  d.showModal();
+}
+function openQrSheet() {
+  sheetShell('QR για το γκισέ', 'Ο πελάτης σκανάρει με την κάμερα, βάζει αστέρια και σχόλιο. Χωρίς SMS, χωρίς κόστος.',
+    `<div class="qr-sheet"><div class="qr-box" id="qrMini"></div><div class="row" style="justify-content:center"><button class="pri" id="qrPrint">${ic('print')}Αφίσα για εκτύπωση</button><button class="ghost" id="qrCopy">${ic('link')}Αντιγραφή link</button></div></div>`);
+  renderQr($('qrMini'));
+  $('qrPrint').onclick = printPoster;
+  $('qrCopy').onclick = async () => { await navigator.clipboard.writeText(walkinUrl()); toast('Το link αντιγράφηκε.'); };
+}
+async function openRedeemSheet() {
+  const all = await loadReviews();
+  const issued = all.filter((m) => m.reward_code), used = issued.filter((m) => m.reward_redeemed_at);
+  sheetShell(`Εξαργύρωση δώρου`, `Γράψτε τον κωδικό που σας δείχνει ο πελάτης. Μέχρι τώρα: ${issued.length} δώρα, ${used.length} εξαργυρώθηκαν.`,
+    `<div class="redeem" style="margin-top:18px"><input id="rcode" placeholder="π.χ. K7MQ2X" maxlength="8" autocomplete="off" autocapitalize="characters" spellcheck="false"><button class="pri" id="rbtn">Έλεγχος</button></div><div id="rres"></div>`);
+  wireRedeem();
+  setTimeout(() => $('rcode')?.focus(), 60);
 }
 
 function chartSvg(all, days) {
