@@ -139,7 +139,7 @@ else if (/^[0-9a-f-]{36}$/i.test(clinicId)) { const { data } = await sb.rpc('pub
 if (!m) { dead(); throw 0; }
 
 document.documentElement.style.setProperty('--brand', m.brand_color || '#241B14');
-document.querySelector('meta[name=theme-color]').content = m.brand_color || '#19130E';
+document.querySelector('meta[name=theme-color]').content = '#FBF7F1';
 document.title = `${m.clinic} · Πώς σας φάνηκε;`;
 const ini = (m.clinic || '').trim().split(/\s+/).slice(0, 2).map((w) => w[0]).join('').toUpperCase();
 $('head').innerHTML = `<span class="logo">${m.logo ? `<img src="${esc(m.logo)}" alt="">` : esc(ini)}</span><b>${esc(m.clinic)}</b>`;
