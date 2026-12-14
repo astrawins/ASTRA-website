@@ -71,7 +71,7 @@ function starField(el, n = 14) {
 }
 
 const TABS = [
-  ['overview', 'Σύνοψη', 'overview'], ['reviews', 'Κριτικές', 'reviews'], ['contacts', 'Πελάτες', 'contacts'],
+  ['overview', 'Σύνοψη', 'overview'], ['reviews', 'Κριτικές', 'reviews'], ['google', 'Google', 'google'], ['contacts', 'Πελάτες', 'contacts'],
   ['reactivation', 'Επαναφορά', 'reactivation'], ['settings', 'Ρυθμίσεις', 'settings'],
 ];
 const state = { user: null, clinics: [], clinic: null, tab: localStorage.getItem('rv_tab') || 'overview', period: 30, reviews: null, filter: 'all', q: '' };
@@ -163,9 +163,20 @@ async function boot() {
   $('nav').innerHTML = navHtml(false); $('tabbar').innerHTML = navHtml(true);
   const onTab = (e) => { const b = e.target.closest('button[data-t]'); if (!b) return; state.tab = b.dataset.t; localStorage.setItem('rv_tab', state.tab); render(); scrollTo({ top: 0, behavior: reduced ? 'auto' : 'smooth' }); };
   $('nav').onclick = onTab; $('tabbar').onclick = onTab;
+  const back = sessionStorage.getItem('rv_g_back'); if (back && sessionStorage.getItem('rv_g_result')) { state.tab = back; sessionStorage.removeItem('rv_g_back'); }
   render();
+  googleReturn();
 }
 function showLogin() { $('landing').classList.add('hide'); $('login').classList.remove('hide'); starField($('loginField'), 22); }
+function googleReturn() {
+  const r = sessionStorage.getItem('rv_g_result'); if (!r) return;
+  sessionStorage.removeItem('rv_g_result');
+  const j = JSON.parse(r);
+  if (j.error) return toast(j.error, 'alert');
+  if (j.linked) toast(`Συνδέθηκε με τη Google: ${j.linked}.`, 'google');
+  else if (j.master) toast(`Ο λογαριασμός ${j.email} συνδέθηκε${j.count ? ` · βλέπει ${j.count} προφίλ` : ''}.${j.note ? ' ' + j.note : ''}`, 'google');
+  else if (j.clinic_id) { toast(j.count ? 'Διαλέξτε ποιο προφίλ είναι της κλινικής.' : (j.note || 'Δεν βρέθηκε προφίλ σε αυτόν τον λογαριασμό Google.'), j.count ? 'google' : 'alert'); if (j.count) openGbpPicker(state.clinic, render); }
+}
 function showLanding() {
   $('landing').classList.remove('hide'); $('login').classList.add('hide');
   document.title = 'Astra Stars · Περισσότερες κριτικές για την κλινική σας';
@@ -218,7 +229,7 @@ function render() {
   document.querySelectorAll('#nav button, #tabbar button').forEach((b) => b.classList.toggle('on', b.dataset.t === state.tab));
   $('fab').classList.toggle('hide', state.tab === 'settings' || state.tab === 'admin'); // στις ρυθμίσεις κάτω δεξιά είναι η «Αποθήκευση»
   if (state.tab === 'admin' && !state.isAdmin) state.tab = 'overview';
-  ({ overview: viewOverview, reviews: viewReviews, contacts: viewContacts, reactivation: viewReactivation, settings: viewSettings, admin: viewAdmin })[state.tab]();
+  ({ overview: viewOverview, reviews: viewReviews, contacts: viewContacts, reactivation: viewReactivation, settings: viewSettings, admin: viewAdmin, google: viewGoogle })[state.tab]();
   live();
 }
 
@@ -248,6 +259,12 @@ function live() {
     } else if (fresh(n.opened_at) && !n.rating) toast('Κάποιος μόλις άνοιξε το αίτημα κριτικής.', 'reviews');
     state.reviews = null;
     if (['overview', 'reviews'].includes(state.tab) && !$('sheet').open && document.activeElement?.tagName !== 'INPUT') render();
+  }).on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'google_reviews', filter: `clinic_id=eq.${state.clinic.id}` }, (p) => {
+    const n = p.new; if (!n || Date.now() - new Date(n.created_at) > 3 * 864e5) return; // όχι για τις παλιές κατά τον πρώτο συγχρονισμό
+    chime((n.rating || 0) >= 4);
+    toast((n.rating || 0) >= 4 ? `Νέα κριτική στη Google: ${n.rating} αστέρια!` : `Νέα κριτική ${n.rating}★ στη Google. Απαντήστε σύντομα.`, (n.rating || 0) >= 4 ? 'google' : 'alert');
+    if (document.hidden && 'Notification' in window && Notification.permission === 'granted') new Notification(`Google · ${n.rating}★ από ${n.reviewer_name}`, { body: n.comment || state.clinic.name, icon: '/stars/icon-192.png', tag: n.id });
+    if (state.tab === 'google' && !$('sheet').open && !/INPUT|TEXTAREA/.test(document.activeElement?.tagName)) viewGoogle();
   }).subscribe();
 }
 document.addEventListener('keydown', (e) => {
@@ -407,6 +424,7 @@ async function viewOverview() {
       <div class="big"><b class="num" id="avgNum" ${rated.length ? '' : 'style="opacity:.25"'}>${rated.length ? nf1(reduced ? avg : 0) : '0,0'}</b><span class="outof">/5</span></div>
       <div class="starrow lg" aria-label="${rated.length ? nf1(avg) : 'Καμία'} στα 5"><span class="base" style="display:flex;gap:6px">${[1, 2, 3, 4, 5].map(() => starSvg()).join('')}</span><span class="fillr" id="fillr" style="width:0">${[1, 2, 3, 4, 5].map(() => starSvg()).join('')}</span></div>
       <p class="rate-meta">${rated.length ? `<b>${rated.length}</b> ${rated.length === 1 ? 'βαθμολογία' : 'βαθμολογίες'}` : 'Καμία βαθμολογία ακόμα'}${delta != null ? ` <span class="delta ${delta > 0.05 ? 'up' : delta < -0.05 ? 'down' : ''}">${delta > 0.05 ? '▲' : delta < -0.05 ? '▼' : '='} ${nf1(Math.abs(delta))}</span>` : ''}</p>
+      ${c.gbp_location && c.gbp_rating ? `<button class="g-line" id="gLine">${ic('google')}<span>Στη Google: <b>${nf1(Number(c.gbp_rating))}★</b> · ${(c.gbp_count || 0).toLocaleString('el-GR')} κριτικές</span>${ic('chev')}</button>` : ''}
       <div class="dist">${dist.map(([s, n]) => `<div class="r ${s <= 2 ? 'low' : ''}"><span>${s}</span><span class="track"><i data-w="${(100 * n) / maxd}"></i></span><b class="num">${n}</b></div>`).join('')}</div>
     </section>
 
@@ -456,6 +474,7 @@ async function viewOverview() {
   </div>`;
 
   wireItems($('alarms'));
+  $('gLine') && ($('gLine').onclick = () => { state.tab = 'google'; localStorage.setItem('rv_tab', 'google'); render(); });
   $('onbX') && ($('onbX').onclick = () => { localStorage.setItem('rv_onb_' + c.id, 'x'); viewOverview(); });
   document.querySelectorAll('.onb-step').forEach((b) => (b.onclick = () => steps.find((x) => x[0] === b.dataset.k)[4]()));
   $('allAlarms') && ($('allAlarms').onclick = () => { state.filter = 'open'; state.tab = 'reviews'; render(); });
@@ -1090,7 +1109,7 @@ async function viewAdmin() {
   const since = new Date(Date.now() - 30 * 864e5).toISOString();
   const monthStart = new Date(); monthStart.setDate(1); monthStart.setHours(0, 0, 0, 0);
   const [{ data: clinics }, msgs, { data: reqs }, { data: members }, monthMsgs] = await Promise.all([
-    sb.from('clinics').select('id,name,brand_color,logo_data,created_at,google_review_url,sms_mode,sender_name,sms_monthly_cap').order('created_at', { ascending: false }),
+    sb.from('clinics').select('id,name,brand_color,logo_data,created_at,google_review_url,sms_mode,sender_name,sms_monthly_cap,gbp_title,gbp_location,gbp_error').order('created_at', { ascending: false }),
     fetchAll(() => sb.from('messages').select('clinic_id,rating,created_at,kind').gte('created_at', since)),
     sb.from('demo_requests').select('*').order('created_at', { ascending: false }).limit(50),
     sb.from('clinic_users').select('clinic_id,role'),
@@ -1106,20 +1125,22 @@ async function viewAdmin() {
       <div class="acts"><button class="gold sm" data-act="make">${ic('plus')}Λογαριασμός</button><button class="ghost sm" data-act="done">${ic('check')}Έγινε</button></div></div>`).join('')}</div></section>` : ''}
   <section class="panel" id="smsPanel"></section>
   <section class="panel">
-    <div class="panel-head"><h2>Κλινικές (${clinics.length})</h2><button class="gold sm" id="newClinic">${ic('plus')}Νέα κλινική</button></div>
+    <div class="panel-head"><h2>Κλινικές (${clinics.length})</h2><div class="row"><button class="ghost sm" id="gMaster">${ic('google')}Λογαριασμός Google της Astra</button><button class="gold sm" id="newClinic">${ic('plus')}Νέα κλινική</button></div></div>
     <div class="feed" id="cls">${clinics.map((c) => { const s0 = st(c.id), mem = (members || []).filter((m) => m.clinic_id === c.id).length; return `<div class="item" data-id="${c.id}">${logoHtml(c, 'ava')}<div>
-      <div class="who">${esc(c.name)} ${!c.google_review_url ? '<span class="chip bad">χωρίς link Google</span>' : ''} ${mem ? `<span class="chip">${mem} ${mem === 1 ? 'χρήστης' : 'χρήστες'}</span>` : '<span class="chip bad">χωρίς χρήστη</span>'} ${c.sms_mode === 'live' ? `<span class="chip ok">SMS · ${esc(c.sender_name)}</span>` : ''}</div>
+      <div class="who">${esc(c.name)} ${!c.google_review_url ? '<span class="chip bad">χωρίς link Google</span>' : ''} ${mem ? `<span class="chip">${mem} ${mem === 1 ? 'χρήστης' : 'χρήστες'}</span>` : '<span class="chip bad">χωρίς χρήστη</span>'} ${c.sms_mode === 'live' ? `<span class="chip ok">SMS · ${esc(c.sender_name)}</span>` : ''} ${c.gbp_location ? `<span class="chip ${c.gbp_error ? 'bad' : 'ok'}">Google · ${esc(c.gbp_title)}</span>` : ''}</div>
       <div class="meta">30 μέρες: ${s0.n} αιτήματα · ${s0.r} βαθμολογίες${s0.r ? ` · ${nf1(s0.avg)}★` : ''} · από ${new Date(c.created_at).toLocaleDateString('el-GR')}</div></div>
-      <div class="acts"><button class="ghost sm" data-act="open">Άνοιγμα</button><button class="ghost sm" data-act="sms">${ic('sms')}SMS</button><button class="ghost sm" data-act="access">${ic('link')}Link πρόσβασης</button></div></div>`; }).join('')}</div>
+      <div class="acts"><button class="ghost sm" data-act="open">Άνοιγμα</button><button class="ghost sm" data-act="google">${ic('google')}Google</button><button class="ghost sm" data-act="sms">${ic('sms')}SMS</button><button class="ghost sm" data-act="access">${ic('link')}Link πρόσβασης</button></div></div>`; }).join('')}</div>
   </section>
   <p class="hint" style="text-align:center">Για παρουσίαση σε πελάτη: ανοίξτε την «Κλινική Αισθητικής DEMO». Όλα τα δεδομένα της είναι πλασματικά.</p>`;
   $('newClinic').onclick = () => openNewClinic();
+  $('gMaster').onclick = () => startGoogle(null);
   smsPanel(clinics, monthMsgs);
   $('cls').onclick = (e) => {
     const b = e.target.closest('button[data-act]'); if (!b) return;
     const c = clinics.find((x) => x.id === b.closest('.item').dataset.id);
     if (b.dataset.act === 'access') return openAccess(c);
     if (b.dataset.act === 'sms') return openSmsSheet(c, viewAdmin);
+    if (b.dataset.act === 'google') return openGbpPicker(c, viewAdmin);
     state.clinic = state.clinics.find((x) => x.id === c.id) || state.clinic; localStorage.setItem('rv_clinic', state.clinic.id); state.reviews = null;
     if ($('clinicSel')) $('clinicSel').value = state.clinic.id;
     state.tab = 'overview'; render();
@@ -1130,6 +1151,125 @@ async function viewAdmin() {
     if (b.dataset.act === 'make') return openNewClinic(x);
     await sb.from('demo_requests').update({ handled: true }).eq('id', x.id); viewAdmin();
   });
+}
+
+// ---------- Google Business Profile ----------
+async function gCall(body) {
+  const { data: { session } } = await sb.auth.getSession();
+  const r = await fetch(`${SUPABASE_URL}/functions/v1/stars-google`, { method: 'POST', headers: { 'Content-Type': 'application/json', apikey: SUPABASE_ANON_KEY, Authorization: 'Bearer ' + session.access_token }, body: JSON.stringify(body) });
+  const j = await r.json().catch(() => ({}));
+  if (!r.ok || j.error) throw new Error(j.error || 'Η σύνδεση με τη Google δεν απάντησε (' + r.status + ').');
+  return j;
+}
+async function startGoogle(clinicId) {
+  try { const { url } = await gCall({ action: 'auth_url', clinic_id: clinicId }); sessionStorage.setItem('rv_g_back', state.tab); location.href = url; }
+  catch (e) { toast(e.message, 'alert'); }
+}
+function gbpStatusHtml(c) {
+  if (!c.gbp_location) return `<div class="gbp-row">${ic('google')}<div><b>Google Business Profile</b><small>Συνδέστε το προφίλ σας για να βλέπετε τις κριτικές της Google εδώ, με ειδοποίηση, και να απαντάτε χωρίς να ανοίξετε τη Google.</small></div></div>
+    <button class="pri sm" id="gbpConnect">${ic('google')}Σύνδεση με Google</button>`;
+  return `<div class="gbp-row">${ic('google')}<div><b>${esc(c.gbp_title || 'Συνδεδεμένο')}</b><small>${c.gbp_error ? `<span class="bad-t">${esc(c.gbp_error)}</span>` : c.gbp_synced_at ? 'Τελευταίος συγχρονισμός ' + ago(c.gbp_synced_at) : 'Συγχρονίζεται…'}</small></div></div>
+    <div class="row"><button class="ghost sm" id="gbpSync">Συγχρονισμός τώρα</button><button class="quiet sm" id="gbpOff">Αποσύνδεση</button></div>`;
+}
+function wireGbpBox(c) {
+  $('gbpConnect') && ($('gbpConnect').onclick = () => startGoogle(c.id));
+  $('gbpSync') && ($('gbpSync').onclick = async (e) => { e.target.disabled = true; try { await gCall({ action: 'sync', clinic_id: c.id }); toast('Ενημερώθηκε.'); await refreshClinic(); } catch (er) { toast(er.message, 'alert'); } e.target.disabled = false; });
+  $('gbpOff') && ($('gbpOff').onclick = async () => {
+    if (!confirmInline('gbpOff', 'Σίγουρα; Πατήστε ξανά')) return;
+    try { await gCall({ action: 'unlink', clinic_id: c.id }); await refreshClinic(); toast('Αποσυνδέθηκε.'); render(); } catch (er) { toast(er.message, 'alert'); }
+  });
+}
+function confirmInline(id, label) { const b = $(id); if (b.dataset.sure) return true; b.dataset.sure = '1'; b.textContent = label; setTimeout(() => { if (b.isConnected) { delete b.dataset.sure; b.textContent = 'Αποσύνδεση'; } }, 4000); return false; }
+async function refreshClinic() {
+  const { data } = await sb.from('clinics').select('*').eq('id', state.clinic.id).single();
+  if (data) { Object.assign(state.clinic, data); const sc = state.clinics.find((x) => x.id === data.id); if (sc) Object.assign(sc, data); }
+}
+function openGbpPicker(c, after) {
+  sheetShell('Προφίλ Google', `Ποιο προφίλ της Google ανήκει στην ${esc(c.name)};`, `<div id="gpList"><div class="skel" style="height:120px;margin-top:14px"></div></div>`);
+  gCall({ action: 'locations', clinic_id: c.id }).then((j) => {
+    const L = j.locations || [];
+    $('gpList').innerHTML = L.length ? `<div class="pick-list">${L.map((l, i) => `<button class="pick" data-i="${i}"><b>${esc(l.title)}</b><small>${esc(l.address || l.account)} · μέσω ${esc(l.google_email)}</small></button>`).join('')}</div>`
+      : `<p class="soft" style="margin-top:14px">${j.connections ? 'Δεν βρέθηκε κανένα προφίλ.' : 'Δεν υπάρχει ακόμα σύνδεση με Google.'} ${state.isAdmin ? 'Συνδέστε τον λογαριασμό της Astra από την καρτέλα Astra, και ζητήστε από την κλινική να προσθέσει το info@astramarketing.gr ως Διαχειριστή στο Business Profile της.' : ''}</p>`;
+    if (j.errors?.length) $('gpList').insertAdjacentHTML('beforeend', `<p class="hint bad-t">${j.errors.map(esc).join('<br>')}</p>`);
+    $('gpList').onclick = async (e) => {
+      const b = e.target.closest('.pick'); if (!b) return; const l = L[+b.dataset.i];
+      b.disabled = true; b.querySelector('small').textContent = 'Σύνδεση και εισαγωγή κριτικών…';
+      try { const r = await gCall({ action: 'link', clinic_id: c.id, location: l.location, connection_id: l.connection_id }); $('sheet').close(); toast(`Συνδέθηκε: ${r.title} · ${r.synced} κριτικές.`, 'google'); if (state.clinic.id === c.id) await refreshClinic(); after && after(); }
+      catch (er) { toast(er.message, 'alert'); b.disabled = false; }
+    };
+  }).catch((e) => { $('gpList').innerHTML = `<p class="soft bad-t" style="margin-top:14px">${esc(e.message)}</p>`; });
+}
+const firstName = (n) => (n || '').trim().split(/\s+/)[0] || '';
+function suggestReply(r) {
+  const n = firstName(r.reviewer_name), hi = n && !/Ανώνυμος/.test(r.reviewer_name) ? `${n}, ` : '', k = state.clinic.name, t = deacc(r.comment || '');
+  const pick = (a) => a[(r.id || '').length % a.length];
+  if ((r.rating || 0) >= 4) {
+    const extra = /προσωπικ|κοπελ|ευγεν|εξυπηρετ/.test(t) ? ' Θα το μεταφέρουμε στην ομάδα μας, θα χαρούν πολύ!' : /αποτελεσμ/.test(t) ? ' Χαιρόμαστε πολύ που είστε ικανοποιημένη/ος με το αποτέλεσμα.' : /πον|ανωδυν/.test(t) ? ' Χαιρόμαστε που η θεραπεία ήταν άνετη για εσάς.' : '';
+    return pick([`${hi}σας ευχαριστούμε θερμά για τα καλά σας λόγια!${extra} Σας περιμένουμε ξανά στην ${k}.`, `Ευχαριστούμε πολύ${n ? ', ' + n : ''}!${extra} Ήταν χαρά μας να σας εξυπηρετήσουμε και ανυπομονούμε να σας ξαναδούμε.`]);
+  }
+  if ((r.rating || 0) === 3) return `${hi}σας ευχαριστούμε για την κριτική σας. Θα θέλαμε πολύ να μάθουμε τι θα κάνει την επόμενη επίσκεψή σας καλύτερη. Καλέστε μας${state.clinic.phone ? ' στο ' + state.clinic.phone : ''} ή γράψτε μας, η γνώμη σας μάς βοηθά.`;
+  return `${hi}λυπούμαστε πολύ που η εμπειρία σας δεν ήταν αυτή που αξίζετε. Θα θέλαμε να το συζητήσουμε προσωπικά και να το διορθώσουμε. Παρακαλούμε καλέστε μας${state.clinic.phone ? ' στο ' + state.clinic.phone : ''} ή στείλτε μας μήνυμα.`;
+}
+function gReviewItem(r) {
+  const photo = r.reviewer_photo ? `<img class="ava" src="${esc(r.reviewer_photo)}" alt="" referrerpolicy="no-referrer" loading="lazy">` : `<span class="ava">${esc(initials(r.reviewer_name))}</span>`;
+  return `<div class="item g-item ${!r.reply && (r.rating || 0) <= 3 ? 'alarm' : ''}" data-id="${esc(r.id)}">${photo}<div>
+    <div class="who">${esc(r.reviewer_name)} ${miniStars(r.rating || 0)} ${r.reply ? '<span class="chip ok">Απαντήθηκε</span>' : '<span class="chip gold">Χωρίς απάντηση</span>'}</div>
+    <div class="meta">${ago(r.created_at)}${r.updated_at && r.created_at && new Date(r.updated_at) - new Date(r.created_at) > 3600e3 ? ' · επεξεργάστηκε' : ''}</div>
+    ${r.comment ? `<p class="say">${esc(r.comment)}</p>` : '<p class="say faint">Μόνο αστέρια, χωρίς σχόλιο.</p>'}
+    ${r.reply ? `<div class="g-reply"><span class="tile-lab">Η απάντησή σας · ${ago(r.reply_at)}</span><p>${esc(r.reply)}</p><div class="row"><button class="quiet sm" data-act="edit">Επεξεργασία</button><button class="quiet sm" data-act="del">Διαγραφή</button></div></div>`
+      : `<div class="g-compose"><textarea rows="3" placeholder="Γράψτε την απάντησή σας. Θα φαίνεται δημόσια στη Google."></textarea><div class="row"><button class="ghost sm" data-act="suggest">${ic('flame')}Πρόταση απάντησης</button><button class="gold sm" data-act="post">Δημοσίευση στη Google</button></div></div>`}
+  </div></div>`;
+}
+async function viewGoogle() {
+  const c = state.clinic;
+  skyHead('Google', 'Οι κριτικές σας στη Google, τη στιγμή που γράφονται, και η απάντηση με ένα πάτημα.');
+  if (!c.gbp_location) {
+    $('view').innerHTML = `<section class="panel g-empty">
+      <div class="g-badge">${ic('google')}</div>
+      <h2>Συνδέστε το Google Business Profile</h2>
+      <p class="soft">Όλες οι κριτικές της Google εδώ, με ήχο και ειδοποίηση για κάθε νέα. Απαντάτε από το Astra Stars, με έτοιμη πρόταση απάντησης, και η απάντηση εμφανίζεται δημόσια με το όνομα της κλινικής.</p>
+      <div class="row" style="justify-content:center;margin-top:18px"><button class="gold" id="gConn">${ic('google')}Σύνδεση με Google</button>${state.isAdmin ? `<button class="ghost" id="gPick">Επιλογή από τον λογαριασμό Astra</button>` : ''}</div>
+      <p class="hint" style="margin-top:14px">Συνδεθείτε με τον λογαριασμό Google που διαχειρίζεται το προφίλ της κλινικής. Δεν βλέπουμε ποτέ τον κωδικό σας.</p></section>`;
+    $('gConn').onclick = () => startGoogle(c.id);
+    $('gPick') && ($('gPick').onclick = () => openGbpPicker(c, render));
+    return;
+  }
+  $('view').innerHTML = `<div class="panel"><div class="skel" style="height:240px"></div></div>`;
+  const rows = await fetchAll(() => sb.from('google_reviews').select('*').eq('clinic_id', c.id).order('created_at', { ascending: false }));
+  if (state.tab !== 'google') return;
+  const unanswered = rows.filter((r) => !r.reply), since = rows.filter((r) => new Date(r.created_at) >= new Date(c.created_at));
+  const f = state.gFilter || (unanswered.length ? 'open' : 'all');
+  const list = rows.filter((r) => f === 'open' ? !r.reply : f === 'low' ? (r.rating || 0) <= 3 : f === 'five' ? r.rating === 5 : true);
+  $('view').innerHTML = `
+  <div class="g-stats">
+    <div class="g-stat main">${ic('google')}<b>${c.gbp_rating ? nf1(Number(c.gbp_rating)) : '–'}</b><small>${esc(c.gbp_title)}</small></div>
+    <div class="g-stat"><b>${(c.gbp_count ?? rows.length).toLocaleString('el-GR')}</b><small>κριτικές στη Google</small></div>
+    <div class="g-stat ${unanswered.length ? 'warn' : ''}"><b>${unanswered.length}</b><small>χωρίς απάντηση</small></div>
+    <div class="g-stat"><b>+${since.length}</b><small>από τότε που ξεκινήσατε με το Astra Stars</small></div>
+  </div>
+  <section class="panel">
+    <div class="panel-head"><div class="seg" id="gSeg">${[['open', 'Χωρίς απάντηση'], ['all', 'Όλες'], ['low', '1–3★'], ['five', '5★']].map(([k, l]) => `<button data-f="${k}" class="${f === k ? 'on' : ''}">${l}</button>`).join('')}</div>
+      <span class="faint small">${c.gbp_error ? `<span class="bad-t">${esc(c.gbp_error)}</span>` : 'Ενημερώθηκε ' + (c.gbp_synced_at ? ago(c.gbp_synced_at) : '–')}</span></div>
+    <div class="feed" id="gFeed">${list.length ? list.slice(0, 120).map(gReviewItem).join('') : `<p class="soft" style="padding:20px 0">${f === 'open' ? 'Όλες οι κριτικές έχουν απάντηση. Μπράβο!' : 'Καμία κριτική εδώ.'}</p>`}</div>
+  </section>`;
+  $('gSeg').onclick = (e) => { const b = e.target.closest('button'); if (!b) return; state.gFilter = b.dataset.f; viewGoogle(); };
+  $('gFeed').onclick = async (e) => {
+    const b = e.target.closest('button[data-act]'); if (!b) return;
+    const it = b.closest('.item'), r = rows.find((x) => x.id === it.dataset.id);
+    if (b.dataset.act === 'suggest') { const ta = it.querySelector('textarea'); ta.value = suggestReply(r); ta.focus(); return; }
+    if (b.dataset.act === 'edit') { it.querySelector('.g-reply').outerHTML = `<div class="g-compose"><textarea rows="3">${esc(r.reply)}</textarea><div class="row"><button class="gold sm" data-act="post">Ενημέρωση στη Google</button></div></div>`; return; }
+    if (b.dataset.act === 'del') {
+      if (!b.dataset.sure) { b.dataset.sure = '1'; b.textContent = 'Σίγουρα;'; return; }
+      b.disabled = true; try { await gCall({ action: 'unreply', review_id: r.id }); toast('Η απάντηση διαγράφηκε.'); viewGoogle(); } catch (er) { toast(er.message, 'alert'); b.disabled = false; }
+      return;
+    }
+    if (b.dataset.act === 'post') {
+      const text = it.querySelector('textarea').value.trim(); if (text.length < 2) return toast('Γράψτε την απάντηση.', 'alert');
+      b.disabled = true; b.textContent = 'Δημοσίευση…';
+      try { await gCall({ action: 'reply', review_id: r.id, comment: text }); toast('Δημοσιεύτηκε στη Google.', 'google'); viewGoogle(); }
+      catch (er) { toast(er.message, 'alert'); b.disabled = false; b.textContent = 'Δημοσίευση στη Google'; }
+    }
+  };
 }
 
 // ---------- Ρυθμίσεις ----------
@@ -1172,6 +1312,7 @@ function viewSettings() {
       </section>
       <section class="panel">
         <h2>Google & ραντεβού</h2>
+        <div class="gbp-box" id="gbpBox">${gbpStatusHtml(c)}</div>
         ${f('google_review_url', 'Link κριτικής Google', 'url', 'Google Business Profile → «Ζητήστε κριτικές» → αντιγραφή link. Χωρίς αυτό δεν εμφανίζεται το κουμπί Google.', 'https://g.page/r/…')}
         ${f('booking_url', 'Link για ραντεβού', 'url', 'Για την επαναφορά πελατών: σελίδα κρατήσεων ή tel:+30210…', 'https://…')}
       </section>
@@ -1222,6 +1363,7 @@ function viewSettings() {
     await img.decode(); const cv = document.createElement('canvas'); cv.width = cv.height = 1200; const x = cv.getContext('2d'); x.imageSmoothingEnabled = false; x.drawImage(img, 0, 0, 1200, 1200);
     const a = document.createElement('a'); a.href = cv.toDataURL('image/png'); a.download = `qr-${c.name.replace(/\s+/g, '-')}.png`; a.click();
   };
+  wireGbpBox(c);
   $('save').onclick = async () => {
     const keys = ['name', 'sender_name', 'google_review_url', 'booking_url', 'phone', 'review_template', 'reactivation_template'];
     const upd = Object.fromEntries(keys.map((k) => [k, $('s_' + k).value.trim()]));

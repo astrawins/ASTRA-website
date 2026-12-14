@@ -1,0 +1,38 @@
+<!doctype html>
+<html lang="el">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex">
+<meta name="referrer" content="no-referrer">
+<title>Σύνδεση με Google · Astra Stars</title>
+<style>
+  body { margin: 0; min-height: 100vh; display: grid; place-items: center; background: #F5EFE6; color: #241B14; font: 16px/1.5 'Commissioner', 'Helvetica Neue', Arial, sans-serif; }
+  .box { text-align: center; padding: 30px; max-width: 360px; }
+  .spin { width: 34px; height: 34px; border-radius: 50%; border: 3px solid #E9DCC8; border-top-color: #EDB04A; margin: 0 auto 18px; animation: r 0.9s linear infinite; }
+  @keyframes r { to { transform: rotate(360deg); } }
+  @media (prefers-reduced-motion: reduce) { .spin { animation: none; } }
+  a { color: #8A5A2B; }
+</style>
+</head>
+<body>
+<div class="box"><div class="spin"></div><p id="msg">Σύνδεση με τη Google…</p></div>
+<script type="module">
+  import { createClient } from 'https://esm.sh/@supabase/supabase-js@2';
+  import { SUPABASE_URL, SUPABASE_ANON_KEY } from '../config.js';
+  const q = new URLSearchParams(location.search);
+  history.replaceState(null, '', location.pathname); // ο κωδικός της Google να μη μείνει στη διεύθυνση
+  const done = (res) => { sessionStorage.setItem('rv_g_result', JSON.stringify(res)); location.replace('/stars/'); };
+  (async () => {
+    if (q.get('error')) return done({ error: q.get('error') === 'access_denied' ? 'Η σύνδεση με τη Google ακυρώθηκε.' : 'Η Google δεν ολοκλήρωσε τη σύνδεση.' });
+    const sb = createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
+    const { data: { session } } = await sb.auth.getSession();
+    if (!session) return done({ error: 'Συνδεθείτε στο Astra Stars και δοκιμάστε ξανά.' });
+    try {
+      const r = await fetch(`${SUPABASE_URL}/functions/v1/stars-google`, { method: 'POST', headers: { 'Content-Type': 'application/json', apikey: SUPABASE_ANON_KEY, Authorization: 'Bearer ' + session.access_token }, body: JSON.stringify({ action: 'exchange', code: q.get('code'), state: q.get('state') }) });
+      done(await r.json().catch(() => ({ error: 'Κάτι πήγε στραβά.' })));
+    } catch { done({ error: 'Κάτι πήγε στραβά. Δοκιμάστε ξανά.' }); }
+  })();
+</script>
+</body>
+</html>
