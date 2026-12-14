@@ -137,7 +137,7 @@ async function boot() {
   const { data: { session } } = await sb.auth.getSession();
   const needPw = /type=(invite|recovery)/.test(INIT_HASH) || sessionStorage.getItem('rv_setpw') === '1';
   if (session && needPw) { sessionStorage.setItem('rv_setpw', '1'); history.replaceState(null, '', location.pathname); return showSetPassword(); }
-  if (!session) return showLogin();
+  if (!session) return location.hash === '#login' ? showLogin() : showLanding();
   state.user = session.user;
   const { data: clinics, error } = await sb.from('clinics').select('*').order('name');
   if (error) { toast(error.message, 'alert'); return; }
@@ -165,7 +165,23 @@ async function boot() {
   $('nav').onclick = onTab; $('tabbar').onclick = onTab;
   render();
 }
-function showLogin() { $('login').classList.remove('hide'); starField($('loginField'), 22); }
+function showLogin() { $('landing').classList.add('hide'); $('login').classList.remove('hide'); starField($('loginField'), 22); }
+function showLanding() {
+  $('landing').classList.remove('hide'); $('login').classList.add('hide');
+  document.title = 'Astra Stars · Περισσότερες κριτικές για την κλινική σας';
+  $('lpLogin').onclick = () => { history.replaceState(null, '', '#login'); showLogin(); setTimeout(() => $('em').focus(), 50); };
+  $('demoForm').onsubmit = async (e) => {
+    e.preventDefault();
+    const v = (id) => $(id).value.trim(), msg = $('dfMsg');
+    const row = { name: v('dfName'), business: v('dfBiz'), phone: v('dfPhone'), email: v('dfEmail'), note: v('dfNote') };
+    if (row.name.length < 2) { msg.textContent = 'Γράψτε το όνομά σας.'; $('dfName').focus(); return; }
+    if (row.phone.replace(/\D/g, '').length < 10) { msg.textContent = 'Γράψτε ένα τηλέφωνο για να σας καλέσουμε.'; $('dfPhone').focus(); return; }
+    $('dfGo').disabled = true; $('dfGo').textContent = 'Αποστολή…';
+    const { error } = await sb.from('demo_requests').insert(row);
+    if (error) { $('dfGo').disabled = false; $('dfGo').textContent = 'Στείλτε μου'; msg.textContent = 'Κάτι πήγε στραβά. Γράψτε μας στο info@astramarketing.gr.'; return; }
+    $('demoForm').innerHTML = `<div class="lp-done">${starSvg()}<h3>Ευχαριστούμε, ${esc(row.name.split(' ')[0])}!</h3><p>Λάβαμε το αίτημά σας και θα σας καλέσουμε στο ${esc(row.phone)} για να κανονίσουμε την παρουσίαση.</p></div>`;
+  };
+}
 $('loginBtn').onclick = async () => {
   $('loginMsg').textContent = ''; $('loginBtn').disabled = true;
   const { error } = await sb.auth.signInWithPassword({ email: $('em').value.trim(), password: $('pw').value });
@@ -200,7 +216,7 @@ function render() {
   $('clinicName').textContent = c.name;
   $('testPill').classList.toggle('hide', c.sms_mode !== 'test');
   document.querySelectorAll('#nav button, #tabbar button').forEach((b) => b.classList.toggle('on', b.dataset.t === state.tab));
-  $('fab').classList.toggle('hide', state.tab === 'settings'); // στις ρυθμίσεις κάτω δεξιά είναι η «Αποθήκευση»
+  $('fab').classList.toggle('hide', state.tab === 'settings' || state.tab === 'admin'); // στις ρυθμίσεις κάτω δεξιά είναι η «Αποθήκευση»
   if (state.tab === 'admin' && !state.isAdmin) state.tab = 'overview';
   ({ overview: viewOverview, reviews: viewReviews, contacts: viewContacts, reactivation: viewReactivation, settings: viewSettings, admin: viewAdmin })[state.tab]();
   live();
@@ -380,13 +396,12 @@ async function viewOverview() {
     ['first', 'Το πρώτο αίτημα κριτικής', 'Στείλτε το σε έναν πελάτη που μόλις έφυγε ευχαριστημένος.', all.length > 0, () => openComposer()],
   ];
   const left = steps.filter((x) => !x[3]).length;
-  const onboard = left && localStorage.getItem('rv_onb_' + c.id) !== 'x' ? `<section class="tile t-onb">
+  const onboard = left && !/DEMO/.test(c.name) && localStorage.getItem('rv_onb_' + c.id) !== 'x' ? `<section class="tile t-onb">
     <div class="tile-head"><h2>Ξεκινήστε σε ${steps.length} βήματα</h2><span class="tile-lab">${steps.length - left} από ${steps.length}</span><button class="quiet sm" id="onbX" aria-label="Απόκρυψη">${ic('x')}</button></div>
     <div class="onb">${steps.map(([k, t, d, done], i) => `<button class="onb-step ${done ? 'done' : ''}" data-k="${k}"><span class="onb-n">${done ? ic('check') : i + 1}</span><span><b>${t}</b><small>${d}</small></span></button>`).join('')}</div>
   </section>` : '';
 
-  $('view').innerHTML = `<div class="bento">
-    ${onboard}
+  $('view').innerHTML = `${onboard}<div class="bento">
     <section class="tile t-rate">
       <div class="tile-lab">Μέση βαθμολογία · ${pLabel}</div>
       <div class="big"><b class="num" id="avgNum" ${rated.length ? '' : 'style="opacity:.25"'}>${rated.length ? nf1(reduced ? avg : 0) : '0,0'}</b><span class="outof">/5</span></div>
