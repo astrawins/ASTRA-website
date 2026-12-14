@@ -451,7 +451,7 @@ body { background: var(--ground); }
 .big b { font-family: var(--serif); font-weight: 600; font-size: clamp(96px, 12vw, 150px); line-height: 0.85; letter-spacing: -0.04em; color: var(--ink); }
 .big .outof { font-family: var(--serif); font-size: 28px; color: var(--faint); }
 .starrow.lg svg { width: 30px; height: 30px; }
-.starrow.lg { gap: 6px; margin-top: 18px; }
+.starrow.lg { gap: 6px; margin-top: 18px; align-self: flex-start; }
 .starrow.lg .fillr { gap: 6px; }
 .t-rate .starrow .base svg { fill: rgba(156, 107, 63, 0.18); }
 .rate-meta { margin-top: 12px; color: var(--soft); font-size: 14.5px; display: flex; align-items: center; gap: 10px; }
