@@ -1,0 +1,16 @@
+{
+  "name": "Astra Stars",
+  "short_name": "Stars",
+  "description": "Κριτικές και επαναφορά πελατών για την κλινική σας.",
+  "lang": "el",
+  "start_url": "/stars/",
+  "scope": "/stars/",
+  "display": "standalone",
+  "background_color": "#19130E",
+  "theme_color": "#19130E",
+  "icons": [
+    { "src": "/stars/icon-192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "/stars/icon-512.png", "sizes": "512x512", "type": "image/png" },
+    { "src": "/stars/icon-maskable.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ]
+}

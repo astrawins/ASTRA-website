@@ -46,6 +46,10 @@ const P = {
   search: '<circle cx="11" cy="11" r="6.5"/><path d="M20 20l-4.3-4.3"/>',
   x: '<path d="M6 6l12 12M18 6 6 18"/>',
   link: '<path d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1"/><path d="M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1"/>',
+  share: '<path d="M12 15V3.5M7.5 8 12 3.5 16.5 8"/><path d="M5 12v7a1.5 1.5 0 0 0 1.5 1.5h11A1.5 1.5 0 0 0 19 19v-7"/>',
+  bell: '<path d="M6 16.5V11a6 6 0 0 1 12 0v5.5l1.5 2h-15z"/><path d="M10 20.5a2 2 0 0 0 4 0"/>',
+  flame: '<path d="M12 21c-3.9 0-6.5-2.6-6.5-6.2 0-3.4 2.6-5.5 3.7-8.8.9 1.6 2 2.6 3.3 3 .3-2 .9-4 2.3-5.5.5 3.4 3.7 6 3.7 10.9 0 3.9-2.7 6.6-6.5 6.6z"/>',
+  install: '<rect x="6" y="2.5" width="12" height="19" rx="2.5"/><path d="M12 7.5v7M9 11.5l3 3 3-3M10.5 18.5h3"/>',
   google: '<path d="M20 12.2c0-.6 0-1.1-.1-1.7H12v3.3h4.5a3.9 3.9 0 0 1-1.7 2.5v2h2.7c1.6-1.4 2.5-3.6 2.5-6.1z"/><path d="M12 20.5c2.3 0 4.2-.8 5.5-2.1l-2.7-2a5 5 0 0 1-7.5-2.7H4.6v2.1A8.5 8.5 0 0 0 12 20.5z"/><path d="M7.3 13.7a5 5 0 0 1 0-3.4V8.2H4.6a8.5 8.5 0 0 0 0 7.6z"/><path d="M12 6.9c1.3 0 2.4.4 3.3 1.3l2.4-2.4A8.5 8.5 0 0 0 4.6 8.2l2.7 2.1A5 5 0 0 1 12 6.9z"/>',
 };
 const ic = (k, cls = '') => `<svg class="i ${cls}" viewBox="0 0 24 24" aria-hidden="true">${P[k]}</svg>`;
@@ -191,14 +195,91 @@ function render() {
   document.querySelectorAll('#nav button, #tabbar button').forEach((b) => b.classList.toggle('on', b.dataset.t === state.tab));
   $('fab').classList.toggle('hide', state.tab === 'settings'); // στις ρυθμίσεις κάτω δεξιά είναι η «Αποθήκευση»
   ({ overview: viewOverview, reviews: viewReviews, contacts: viewContacts, reactivation: viewReactivation, settings: viewSettings })[state.tab]();
+  live();
 }
+
+// ---------- Ζωντανά: νέα κριτική τη στιγμή που γράφεται ----------
+let audio;
+function chime(good) {
+  try {
+    audio ||= new AudioContext(); const t = audio.currentTime;
+    (good ? [880, 1318.5] : [523.25, 659.25]).forEach((f, i) => {
+      const o = audio.createOscillator(), g = audio.createGain(); o.type = 'sine'; o.frequency.value = f;
+      g.gain.setValueAtTime(0, t + i * 0.12); g.gain.linearRampToValueAtTime(0.12, t + i * 0.12 + 0.02); g.gain.exponentialRampToValueAtTime(0.0001, t + i * 0.12 + 0.6);
+      o.connect(g).connect(audio.destination); o.start(t + i * 0.12); o.stop(t + i * 0.12 + 0.65);
+    });
+  } catch {}
+}
+function live() {
+  if (state.liveFor === state.clinic.id) return;
+  if (state.ch) sb.removeChannel(state.ch);
+  state.liveFor = state.clinic.id;
+  state.ch = sb.channel('stars-' + state.clinic.id).on('postgres_changes', { event: '*', schema: 'public', table: 'messages', filter: `clinic_id=eq.${state.clinic.id}` }, (p) => {
+    const n = p.new; if (!n || n.kind !== 'review') return;
+    const fresh = (d) => d && Date.now() - new Date(d) < 90000;
+    if (n.rating && fresh(n.rated_at)) {
+      chime(n.rating >= 4);
+      toast(n.rating >= 4 ? `Νέα κριτική: ${n.rating} αστέρια!` : `Νέο παράπονο: ${n.rating} ${n.rating === 1 ? 'αστέρι' : 'αστέρια'}. Δείτε το τώρα.`, n.rating >= 4 ? 'reviews' : 'alert');
+      if (document.hidden && 'Notification' in window && Notification.permission === 'granted') new Notification(n.rating >= 4 ? `★ ${n.rating} · νέα κριτική` : `Παράπονο · ${n.rating}★`, { body: n.comment || state.clinic.name, icon: '/stars/icon-192.png', tag: n.id });
+    } else if (fresh(n.opened_at) && !n.rating) toast('Κάποιος μόλις άνοιξε το αίτημα κριτικής.', 'reviews');
+    state.reviews = null;
+    if (['overview', 'reviews'].includes(state.tab) && !$('sheet').open && document.activeElement?.tagName !== 'INPUT') render();
+  }).subscribe();
+}
+document.addEventListener('keydown', (e) => {
+  if (e.key !== 'n' && e.key !== 'ν') return;
+  if (e.metaKey || e.ctrlKey || e.altKey || /INPUT|TEXTAREA|SELECT/.test(document.activeElement?.tagName) || $('sheet').open || $('app').classList.contains('hide')) return;
+  e.preventDefault(); openComposer();
+});
+let installEvt = null;
+addEventListener('beforeinstallprompt', (e) => { e.preventDefault(); installEvt = e; $('installBtn')?.classList.remove('hide'); });
+if ('serviceWorker' in navigator) navigator.serviceWorker.register('/stars/sw.js', { scope: '/stars/' }).catch(() => {});
+
+// ---------- Στόχος εβδομάδας & θέματα ----------
+function weekStart(d = new Date(), back = 0) { const x = new Date(d); const wd = (x.getDay() + 6) % 7; x.setHours(0, 0, 0, 0); x.setDate(x.getDate() - wd - back * 7); return x; }
+function goalBlock(all) {
+  const goal = Math.max(1, state.clinic.weekly_goal || 10);
+  const asked = (from, to) => all.filter((m) => (isSent(m) || m.channel === 'qr') && new Date(m.created_at) >= from && new Date(m.created_at) < to).length;
+  const ws = weekStart(), now = asked(ws, new Date(Date.now() + 864e5));
+  let streak = 0; for (let w = 1; w < 52; w++) { const f = weekStart(new Date(), w), t = weekStart(new Date(), w - 1); if (asked(f, t) >= goal) streak++; else break; }
+  if (now >= goal) streak++;
+  const left = Math.max(0, goal - now), pct = Math.min(100, (100 * now) / goal);
+  const dayLeft = 7 - ((new Date().getDay() + 6) % 7);
+  return `<section class="panel goal">
+    <div class="goal-top">
+      <div><span class="label">Στόχος εβδομάδας</span><h2 class="goal-h"><b class="num">${now}</b><span> / ${goal} αιτήματα</span></h2></div>
+      ${streak ? `<span class="streak">${ic('flame')}${streak} ${streak === 1 ? 'εβδομάδα' : 'εβδομάδες'} στη σειρά</span>` : ''}
+    </div>
+    <div class="goal-track"><i style="width:${pct}%"></i>${[...Array(goal > 20 ? 0 : goal - 1)].map((_, i) => `<s style="left:${((i + 1) * 100) / goal}%"></s>`).join('')}</div>
+    <p class="soft small" style="margin-top:10px">${left ? `Λείπουν <b>${left}</b> για τον στόχο · ${dayLeft === 1 ? 'τελευταία μέρα της εβδομάδας' : `${dayLeft} μέρες ακόμα`}. Κάθε πελάτης που φεύγει ευχαριστημένος είναι μια ευκαιρία.` : 'Ο στόχος της εβδομάδας πιάστηκε. Μπράβο σε όλη την ομάδα!'}</p>
+  </section>`;
+}
+const deacc = (t) => (t || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+const THEMES = [
+  ['Προσωπικό', ['ευγεν', 'προσωπικ', 'χαμογελ', 'φιλικ', 'εξυπηρετ', 'κοπελ', 'ομαδα', 'υποδοχ']],
+  ['Γιατρός', ['γιατρ', 'ιατρ', 'δοκτορ']],
+  ['Αποτέλεσμα', ['αποτελεσμ', 'διαφορα', 'τελει', 'ικανοποι']],
+  ['Πόνος', ['πονο', 'πονα', 'ανωδυν', 'ενοχλ', 'τσιμπ']],
+  ['Αναμονή', ['αναμον', 'περιμεν', 'καθυστερ', 'αργησ', 'περιμεν']],
+  ['Τιμή', ['τιμη', 'τιμες', 'ακριβ', 'φθην', 'κοστ', 'λεφτα']],
+  ['Χώρος', ['καθαρ', 'χωρος', 'χωρο', 'ατμοσφαιρ', 'ησυχ', 'πεντακαθαρ']],
+  ['Εμπιστοσύνη', ['επαγγελματ', 'σοβαρ', 'εμπιστ', 'ασφαλ', 'ενημερω', 'εξηγ']],
+];
+function themesBlock(all) {
+  const cm = all.filter((m) => m.rating && m.comment);
+  const rows = THEMES.map(([name, keys]) => { const hit = cm.filter((m) => keys.some((k) => deacc(m.comment).includes(k))); return { name, n: hit.length, avg: hit.length ? hit.reduce((a, m) => a + m.rating, 0) / hit.length : 0 }; }).filter((r) => r.n).sort((a, b) => b.n - a.n);
+  const body = rows.length ? `<div class="themes">${rows.map((r) => `<div class="theme ${r.avg <= 3 ? 'bad' : r.avg >= 4.3 ? 'good' : ''}"><span>${r.name}</span><span class="t-bar"><i style="width:${(r.avg / 5) * 100}%"></i></span><b class="num">${nf1(r.avg)}★</b><span class="faint small num">${r.n} ${r.n === 1 ? 'σχόλιο' : 'σχόλια'}</span></div>`).join('')}</div><p class="hint" style="margin-top:12px">Τα θέματα βγαίνουν αυτόματα από λέξεις στα σχόλια. Πράσινο: σας επαινούν. Κόκκινο: εκεί υπάρχει παράπονο.</p>`
+    : `<div class="empty">${starSvg()}<b>Μόλις μαζευτούν σχόλια, εδώ θα φανεί τι επαινούν και τι τους ενοχλεί.</b><p>Προσωπικό, αναμονή, πόνος, τιμή, αποτέλεσμα.</p></div>`;
+  return `<section class="panel"><div class="panel-head"><h2>Τι σχολιάζουν</h2></div>${body}</section>`;
+}
+const needsReminder = (m) => !m.rating && !m.reminded_at && m.contacts?.phone && (m.status === 'sent') && Date.now() - new Date(m.sent_at || m.created_at) > 864e5 && Date.now() - new Date(m.sent_at || m.created_at) < 14 * 864e5;
 function skyHead(title, sub) { $('skyBody').innerHTML = `<div class="page-head"><h1>${title}</h1>${sub ? `<p>${sub}</p>` : ''}</div>`; }
 
 // ---------- Δεδομένα κριτικών ----------
 async function loadReviews(force = false) {
   if (state.reviews && !force) return state.reviews;
   state.reviews = await fetchAll(() => sb.from('messages')
-    .select('id,token,status,channel,created_at,sent_at,opened_at,rating,comment,rated_at,google_clicked_at,handled_at,body,contact_id,contacts(name,phone)')
+    .select('id,token,status,channel,created_at,sent_at,opened_at,rating,comment,rated_at,google_clicked_at,handled_at,reminded_at,body,contact_id,contacts(name,phone)')
     .eq('clinic_id', state.clinic.id).eq('kind', 'review').order('created_at', { ascending: false }));
   return state.reviews;
 }
@@ -248,9 +329,12 @@ async function viewOverview() {
   const qr = cur.filter((m) => m.channel === 'qr');
   const conv = (a, b) => (b ? `<span class="conv">${Math.round((100 * a) / b)}%</span>` : '<span class="conv none">–</span>');
   const open = all.filter((m) => m.rating && m.rating <= 3 && !m.handled_at);
+  const remind = all.filter(needsReminder);
   const praise = all.filter((m) => m.rating >= 4 && m.comment).slice(0, 5);
 
   $('view').innerHTML = `
+  ${goalBlock(all)}
+  ${remind.length ? `<button class="nudge" id="nudge">${ic('bell')}<span><b>${remind.length} ${remind.length === 1 ? 'πελάτης δεν έχει απαντήσει' : 'πελάτες δεν έχουν απαντήσει'}</b> εδώ και πάνω από μία μέρα. Μια φιλική υπενθύμιση φέρνει συνήθως κι άλλες κριτικές.</span><span class="go">Υπενθύμιση →</span></button>` : ''}
   <section class="panel">
     <div class="funnel">
       <div><span class="label">Αιτήματα</span><b class="num">${reqs.length}</b>${qr.length ? `<span class="conv">+ ${qr.length} από QR</span>` : '<span class="conv none">στάλθηκαν</span>'}</div>
@@ -270,9 +354,10 @@ async function viewOverview() {
     </section>
     <section class="panel">
       <div class="panel-head"><h2>Τι λένε</h2></div>
-      <div>${praise.length ? praise.map((m) => `<div class="quote"><p>${esc(m.comment)}</p><div class="meta">${miniStars(m.rating)}<span>${esc(m.contacts?.name?.split(' ')[0] || (m.channel === 'qr' ? 'Πελάτης στο γκισέ' : 'Πελάτης'))} · ${ago(m.rated_at)}</span></div></div>`).join('') : `<div class="empty">${starSvg()}<b>Τα καλά λόγια θα μαζεύονται εδώ.</b><p>Ζητήστε την πρώτη σας κριτική με το κουμπί «Ζήτα κριτική».</p></div>`}</div>
+      <div id="praise">${praise.length ? praise.map((m) => `<div class="quote"><p>${esc(m.comment)}</p><div class="meta">${miniStars(m.rating)}<span>${esc(m.contacts?.name?.split(' ')[0] || (m.channel === 'qr' ? 'Πελάτης στο γκισέ' : 'Πελάτης'))} · ${ago(m.rated_at)}</span><button class="quiet sm story" data-story="${m.id}" title="Εικόνα για Instagram story">${ic('share')}Story</button></div></div>`).join('') : `<div class="empty">${starSvg()}<b>Τα καλά λόγια θα μαζεύονται εδώ.</b><p>Ζητήστε την πρώτη σας κριτική με το κουμπί «Ζήτα κριτική».</p></div>`}</div>
     </section>
   </div>
+  ${themesBlock(all)}
   <section class="panel">
     <div class="qr-card">
       <div class="qr-box" id="qrMini"></div>
@@ -284,6 +369,8 @@ async function viewOverview() {
     </div>
   </section>`;
   wireItems($('alarms'));
+  $('praise').onclick = (e) => { const b = e.target.closest('[data-story]'); if (b) makeStory(all.find((m) => m.id === b.dataset.story), b); };
+  $('nudge') && ($('nudge').onclick = () => { state.filter = 'remind'; state.tab = 'reviews'; render(); });
   renderQr($('qrMini'));
   $('qrPrint').onclick = printPoster;
   $('qrCopy').onclick = async () => { await navigator.clipboard.writeText(walkinUrl()); toast('Το link αντιγράφηκε.'); };
@@ -350,7 +437,10 @@ function reviewItem(m) {
     </div>
     <div class="acts">
       ${alarm && phone ? `<a class="btn ghost sm" href="tel:${esc(phone)}">${ic('phone')}Κλήση</a>` : ''}
+      ${alarm && phone ? `<button class="ghost sm" data-act="reply">${ic(m.channel === 'whatsapp' ? 'wa' : 'sms')}Απάντηση</button>` : ''}
       ${alarm ? `<button class="ghost sm" data-act="handled">${ic('check')}Λύθηκε</button>` : ''}
+      ${needsReminder(m) ? `<button class="ghost sm" data-act="remind">${ic('bell')}Υπενθύμιση</button>` : ''}
+      ${m.rating >= 4 && m.comment ? `<button class="quiet sm" data-act="story">${ic('share')}Story</button>` : ''}
       ${m.status === 'test' && !m.rating ? `<a class="btn quiet sm" href="${linkFor(m.token)}" target="_blank" rel="noopener">${ic('link')}Σελίδα</a>` : ''}
     </div>
   </div>`;
@@ -359,7 +449,18 @@ function wireItems(root) {
   if (!root) return;
   root.onclick = async (e) => {
     const b = e.target.closest('button[data-act]'); if (!b) return;
-    const id = b.closest('.item').dataset.id; b.disabled = true;
+    const id = b.closest('.item').dataset.id;
+    const m0 = state.reviews?.find((x) => x.id === id);
+    if (b.dataset.act === 'story') { makeStory(m0, b); return; }
+    if (b.dataset.act === 'reply' || b.dataset.act === 'remind') {
+      const via = m0.channel === 'whatsapp' ? 'wa' : 'sms', win = openPhone(via), first = (m0.contacts?.name || '').split(' ')[0], c = state.clinic;
+      const body = b.dataset.act === 'reply'
+        ? `Καλησπέρα${first ? ' ' + first : ''}, από την ${c.name}. Ευχαριστούμε που μας είπατε ειλικρινά πώς ήταν η επίσκεψή σας και λυπούμαστε που δεν ήταν όπως την περιμένατε. Θα θέλαμε να το συζητήσουμε: πότε σας βολεύει να σας καλέσουμε;`
+        : `Καλησπέρα${first ? ' ' + first : ''}! Μια μικρή υπενθύμιση από την ${c.name}: θα μας λέγατε πώς σας φάνηκε η επίσκεψή σας; Παίρνει 10 δευτερόλεπτα. ${linkFor(m0.token)}`;
+      if (b.dataset.act === 'remind') { const { error } = await sb.from('messages').update({ reminded_at: new Date().toISOString() }).eq('id', id); if (error) { if (win) win.close(); toast(error.message, 'alert'); return; } m0.reminded_at = new Date().toISOString(); b.remove(); }
+      launch(via, m0.contacts.phone, body, win); return;
+    }
+    b.disabled = true;
     if (b.dataset.act === 'handled') {
       const { error } = await sb.from('messages').update({ handled_at: new Date().toISOString() }).eq('id', id);
       if (error) { toast(error.message, 'alert'); b.disabled = false; return; }
@@ -378,7 +479,7 @@ async function viewReviews() {
   const F = {
     all: ['Όλες', () => true], open: ['Ανοιχτά παράπονα', (m) => m.rating && m.rating <= 3 && !m.handled_at],
     low: ['1–3 ★', (m) => m.rating && m.rating <= 3], top: ['5 ★', (m) => m.rating === 5],
-    wait: ['Χωρίς απάντηση', (m) => !m.rating], qr: ['Από QR', (m) => m.channel === 'qr'],
+    wait: ['Χωρίς απάντηση', (m) => !m.rating], remind: ['Για υπενθύμιση', needsReminder], qr: ['Από QR', (m) => m.channel === 'qr'],
   };
   $('view').innerHTML = `<section class="panel">
     <div class="toolbar">
@@ -707,6 +808,51 @@ async function printPoster() {
   w.document.close();
 }
 
+// ---------- Κριτική σε εικόνα για Instagram story ----------
+function wrapLines(x, text, maxW) {
+  const words = text.split(/\s+/); const lines = []; let line = '';
+  for (const w of words) { const t = line ? line + ' ' + w : w; if (x.measureText(t).width > maxW && line) { lines.push(line); line = w; } else line = t; }
+  if (line) lines.push(line); return lines;
+}
+async function makeStory(m, btn) {
+  if (!m) return;
+  const c = state.clinic, W = 1080, H = 1920, cv = document.createElement('canvas'); cv.width = W; cv.height = H; const x = cv.getContext('2d');
+  if (btn) btn.disabled = true;
+  await Promise.all([document.fonts.load('700 80px Commissioner'), document.fonts.load('500 40px Commissioner')]);
+  const g = x.createRadialGradient(W * 0.5, -200, 100, W * 0.5, 300, 1700);
+  g.addColorStop(0, c.brand_color || '#3B2B1D'); g.addColorStop(0.55, '#1C150F'); g.addColorStop(1, '#0F0B07');
+  x.fillStyle = g; x.fillRect(0, 0, W, H);
+  let seed = 3; const rnd = () => ((seed = (seed * 9301 + 49297) % 233280) / 233280);
+  const spark = (cx, cy, s, a) => { x.globalAlpha = a; x.beginPath(); x.moveTo(cx, cy - s); x.quadraticCurveTo(cx + s * 0.08, cy - s * 0.08, cx + s, cy); x.quadraticCurveTo(cx + s * 0.08, cy + s * 0.08, cx, cy + s); x.quadraticCurveTo(cx - s * 0.08, cy + s * 0.08, cx - s, cy); x.quadraticCurveTo(cx - s * 0.08, cy - s * 0.08, cx, cy - s); x.fill(); x.globalAlpha = 1; };
+  x.fillStyle = '#FBF4EA'; for (let i = 0; i < 34; i++) spark(rnd() * W, rnd() * H, 4 + rnd() * 12, 0.15 + rnd() * 0.45);
+  const star = (cx, cy, R) => { x.beginPath(); for (let i = 0; i < 10; i++) { const a = -Math.PI / 2 + (i * Math.PI) / 5, r = i % 2 ? R * 0.46 : R; x.lineTo(cx + r * Math.cos(a), cy + r * Math.sin(a)); } x.closePath(); x.fill(); };
+  // κεφαλίδα κλινικής
+  const top = 170;
+  x.fillStyle = c.brand_color || '#241B14'; x.beginPath(); x.roundRect(90, top, 110, 110, 30); x.fill();
+  if (c.logo_data) { const im = new Image(); im.src = c.logo_data; await im.decode().catch(() => {}); x.save(); x.beginPath(); x.roundRect(90, top, 110, 110, 30); x.clip(); x.drawImage(im, 90, top, 110, 110); x.restore(); }
+  else { x.fillStyle = '#fff'; x.font = '700 44px Commissioner'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText(initials(c.name), 145, top + 57); }
+  x.textAlign = 'left'; x.textBaseline = 'alphabetic'; x.fillStyle = '#FBF4EA'; x.font = '600 42px Commissioner'; x.fillText(c.name, 230, top + 70);
+  // αστέρια
+  x.fillStyle = '#EDB04A'; x.shadowColor = 'rgba(237,176,74,.55)'; x.shadowBlur = 40;
+  for (let i = 0; i < 5; i++) star(90 + 62 + i * 150, 560, 62);
+  x.shadowBlur = 0;
+  // το σχόλιο
+  let size = 92, lines;
+  for (; size >= 54; size -= 4) { x.font = `700 ${size}px Commissioner`; lines = wrapLines(x, `«${m.comment.trim()}»`, W - 180); if (lines.length * size * 1.12 <= 820) break; }
+  if (lines.length * size * 1.12 > 820) { lines = lines.slice(0, Math.floor(820 / (size * 1.12))); lines[lines.length - 1] = lines[lines.length - 1].replace(/\s*\S*$/, '…»'); }
+  x.fillStyle = '#FBF4EA'; let y = 760;
+  for (const l of lines) { x.fillText(l, 90, y + size * 0.85); y += size * 1.12; }
+  const nm = (m.contacts?.name || '').trim().split(/\s+/); const who = nm[0] ? nm[0] + (nm[1] ? ' ' + nm[1][0] + '.' : '') : 'Πελάτης μας';
+  x.font = '500 44px Commissioner'; x.fillStyle = 'rgba(251,244,234,.72)'; x.fillText('— ' + who, 90, y + 90);
+  x.font = '600 34px Commissioner'; x.fillStyle = 'rgba(251,244,234,.5)'; x.fillText('Πραγματική κριτική πελάτη', 90, H - 170);
+  const blob = await new Promise((r) => cv.toBlob(r, 'image/png'));
+  const file = new File([blob], `kritiki-${who.replace(/[\s.]+/g, '-')}.png`, { type: 'image/png' });
+  if (btn) btn.disabled = false;
+  if (navigator.canShare?.({ files: [file] })) { try { await navigator.share({ files: [file] }); return; } catch (e) { if (e.name === 'AbortError') return; } }
+  const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = file.name; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 2000);
+  toast('Η εικόνα κατέβηκε. Ανεβάστε τη στο story.', 'share');
+}
+
 // ---------- Ρυθμίσεις ----------
 const SWATCHES = ['#241B14', '#1F3A5F', '#2E6A48', '#7A2E3B', '#5B3F8C', '#0F6E74', '#B05A2A', '#8A6A3A'];
 function viewSettings() {
@@ -726,6 +872,16 @@ function viewSettings() {
         <div class="swatches" id="sw">${SWATCHES.map((s) => `<button class="sw ${s.toLowerCase() === brand.toLowerCase() ? 'on' : ''}" data-c="${s}" style="background:${s}" aria-label="Χρώμα ${s}"></button>`).join('')}<input type="color" id="swc" value="${esc(brand)}" aria-label="Δικό σας χρώμα"></div>
         <p class="hint">Φαίνεται στη σελίδα που ανοίγει ο πελάτης και στην αφίσα QR.</p>
         ${f('phone', 'Τηλέφωνο κλινικής', 'tel', '', '210 …')}
+        ${f('weekly_goal', 'Στόχος αιτημάτων την εβδομάδα', 'number', 'Φαίνεται στη Σύνοψη, με σερί εβδομάδων. Ένα καλό ξεκίνημα: όσα ραντεβού κάνετε τη μέρα.')}
+      </section>
+      <section class="panel">
+        <h2>Αυτή η συσκευή</h2>
+        <p class="soft" style="margin:6px 0 14px">Ήχος και ειδοποίηση τη στιγμή που γράφεται νέα κριτική, και εγκατάσταση σαν εφαρμογή στο κινητό της υποδοχής.</p>
+        <div class="row">
+          <button class="ghost sm" id="notifBtn">${ic('bell')}${'Notification' in window && Notification.permission === 'granted' ? 'Ειδοποιήσεις ενεργές' : 'Ενεργοποίηση ειδοποιήσεων'}</button>
+          <button class="ghost sm ${installEvt ? '' : 'hide'}" id="installBtn">${ic('install')}Εγκατάσταση εφαρμογής</button>
+        </div>
+        <p class="hint">Σε iPhone: Safari → Κοινοποίηση → «Προσθήκη στην οθόνη Αφετηρίας». Συντόμευση στον υπολογιστή: πατήστε <b>N</b> για νέο αίτημα κριτικής.</p>
       </section>
       <section class="panel">
         <h2>Google & ραντεβού</h2>
@@ -771,6 +927,8 @@ function viewSettings() {
   };
   $('logoDel') && ($('logoDel').onclick = () => { logo = ''; prev(); $('logoDel').remove(); });
   $('qrP').onclick = printPoster;
+  $('notifBtn').onclick = async () => { if (!('Notification' in window)) { toast('Αυτός ο browser δεν υποστηρίζει ειδοποιήσεις.', 'alert'); return; } const r = await Notification.requestPermission(); chime(true); toast(r === 'granted' ? 'Θα ακούτε ήχο και θα βλέπετε ειδοποίηση για κάθε νέα κριτική.' : 'Οι ειδοποιήσεις δεν επιτράπηκαν. Ο ήχος θα παίζει όσο η σελίδα είναι ανοιχτή.', 'bell'); viewSettings(); };
+  $('installBtn').onclick = async () => { if (!installEvt) return; installEvt.prompt(); await installEvt.userChoice; installEvt = null; $('installBtn').classList.add('hide'); };
   $('qrC').onclick = async () => { await navigator.clipboard.writeText(walkinUrl()); toast('Το link αντιγράφηκε.'); };
   $('qrD').onclick = async () => {
     const svg = await qrSvg(walkinUrl()); const img = new Image(); img.src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svg);
@@ -782,6 +940,7 @@ function viewSettings() {
     const upd = Object.fromEntries(keys.map((k) => [k, $('s_' + k).value.trim()]));
     upd.review_delay_minutes = Math.max(0, parseInt($('s_review_delay_minutes').value, 10) || 0);
     upd.brand_color = brand; upd.logo_data = logo; upd.walkin_enabled = $('walk').checked;
+    upd.weekly_goal = Math.max(1, Math.min(500, parseInt($('s_weekly_goal').value, 10) || 10));
     if (!upd.name) { toast('Το όνομα της κλινικής δεν μπορεί να είναι κενό.', 'alert'); return; }
     if (!/^[A-Za-z0-9 .\-]{0,11}$/.test(upd.sender_name)) { toast('Αποστολέας: έως 11 λατινικοί χαρακτήρες ή αριθμοί.', 'alert'); return; }
     if (upd.google_review_url && !/^https:\/\//.test(upd.google_review_url)) { toast('Το link της Google πρέπει να ξεκινά με https://', 'alert'); return; }

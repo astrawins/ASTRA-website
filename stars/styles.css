@@ -356,3 +356,36 @@ dialog.sheet[open] { animation: rise 0.5s var(--ease); }
 @media print {
   .sky, .tabbar, .fab, .nav { display: none !important; }
 }
+
+/* Στόχος εβδομάδας */
+.goal-top { display: flex; align-items: flex-end; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
+.goal-h { margin-top: 6px; font-size: 18px; font-weight: 500; color: var(--soft); }
+.goal-h b { font-size: 40px; font-weight: 700; letter-spacing: -0.04em; color: var(--ink); line-height: 1; }
+.streak { display: inline-flex; align-items: center; gap: 6px; font-size: 13px; font-weight: 650; color: #A2481C; background: #FBE6D3; padding: 6px 12px; border-radius: 99px; }
+.streak svg { color: #D9692B; fill: #F4A15F; stroke: #D9692B; }
+.goal-track { position: relative; height: 14px; border-radius: 99px; background: #EFE3D2; margin-top: 16px; overflow: hidden; }
+.goal-track i { position: absolute; inset: 0 auto 0 0; border-radius: 99px; background: linear-gradient(90deg, #C98A2E, var(--gold)); box-shadow: 0 0 18px rgba(237, 176, 74, 0.55); transition: width 1.1s var(--ease); }
+.goal-track s { position: absolute; top: 4px; bottom: 4px; width: 2px; margin-left: -1px; background: rgba(255, 253, 249, 0.75); border-radius: 2px; }
+/* Υπενθύμιση */
+.nudge { width: 100%; justify-content: flex-start; text-align: left; white-space: normal; gap: 14px; min-height: 0; padding: 16px 18px; border-radius: var(--r); background: #FBF0DE; color: var(--ink); font-weight: 400; line-height: 1.45; box-shadow: inset 0 0 0 1px rgba(201, 138, 46, 0.25); }
+.nudge > svg { width: 22px; height: 22px; color: var(--gold-deep); }
+.nudge span { flex: 1; }
+.nudge b { font-weight: 650; }
+.nudge .go { flex: none; font-weight: 650; color: var(--gold-deep); }
+.nudge:hover { background: #F8E8CD; }
+/* Θέματα */
+.themes { display: grid; gap: 4px; }
+.theme { display: grid; grid-template-columns: 120px minmax(0, 1fr) 52px 78px; gap: 14px; align-items: center; padding: 8px 0; font-size: 14.5px; font-weight: 600; }
+.t-bar { height: 8px; border-radius: 99px; background: #EFE3D2; overflow: hidden; }
+.t-bar i { display: block; height: 100%; border-radius: 99px; background: var(--bronze); }
+.theme.good .t-bar i { background: var(--green); }
+.theme.good b { color: var(--green); }
+.theme.bad .t-bar i { background: #C5483B; }
+.theme.bad b { color: var(--red); }
+.theme b { text-align: right; }
+.quote .story { margin-left: auto; min-height: 28px; font-size: 12.5px; }
+@media (max-width: 860px) {
+  .theme { grid-template-columns: 96px minmax(0, 1fr) 46px; }
+  .theme > span:last-child { display: none; }
+  .nudge .go { display: none; }
+}
