@@ -2,6 +2,7 @@
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2';
 import { SUPABASE_URL, SUPABASE_ANON_KEY } from './config.js';
 
+const INIT_HASH = location.hash; // πριν το διαβάσει/σβήσει το supabase-js (invite / recovery)
 const sb = createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -56,6 +57,8 @@ async function fetchAll(q) { // σελιδοποίηση πάνω από 1000 γ
 async function boot() {
   if (SUPABASE_URL.includes('YOUR-PROJECT')) { document.body.innerHTML = '<div class="login"><div class="card"><h2>Astra Stars</h2><p class="soft">Ετοιμάζεται. Σύντομα κοντά σας.</p></div></div>'; return; }
   const { data: { session } } = await sb.auth.getSession();
+  const needPw = /type=(invite|recovery)/.test(INIT_HASH) || sessionStorage.getItem('rv_setpw') === '1';
+  if (session && needPw) { sessionStorage.setItem('rv_setpw', '1'); history.replaceState(null, '', location.pathname); return showSetPassword(); }
   if (!session) { $('login').classList.remove('hide'); return; }
   state.user = session.user;
   const { data: clinics, error } = await sb.from('clinics').select('*').order('name');
@@ -78,6 +81,22 @@ $('loginBtn').onclick = async () => {
   const { error } = await sb.auth.signInWithPassword({ email: $('em').value.trim(), password: $('pw').value });
   if (error) { $('loginMsg').textContent = 'Λάθος email ή κωδικός.'; return; }
   boot();
+};
+function showSetPassword() {
+  $('app').classList.add('hide'); const box = $('login'); box.classList.remove('hide');
+  box.innerHTML = `<div class="card"><h2>Ορίστε τον κωδικό σας</h2><label for="np">Νέος κωδικός (τουλάχιστον 8 χαρακτήρες)</label><input id="np" type="password" autocomplete="new-password">
+    <div style="margin-top:14px"><button class="pri" id="npBtn" style="width:100%">Αποθήκευση</button></div><p class="soft small" id="npMsg"></p></div>`;
+  $('npBtn').onclick = async () => {
+    const v = $('np').value; if (v.length < 8) { $('npMsg').textContent = 'Τουλάχιστον 8 χαρακτήρες.'; return; }
+    const { error } = await sb.auth.updateUser({ password: v });
+    if (error) { $('npMsg').textContent = error.message; return; }
+    sessionStorage.removeItem('rv_setpw'); location.reload();
+  };
+}
+$('forgot').onclick = async (e) => {
+  e.preventDefault(); const em = $('em').value.trim(); if (!em) { $('loginMsg').textContent = 'Γράψτε πρώτα το email σας.'; return; }
+  await sb.auth.resetPasswordForEmail(em, { redirectTo: location.origin + '/stars/' });
+  $('loginMsg').textContent = 'Αν υπάρχει λογαριασμός, στείλαμε email για νέο κωδικό.';
 };
 $('pw').addEventListener('keydown', (e) => { if (e.key === 'Enter') $('loginBtn').click(); });
 $('logout').onclick = async () => { await sb.auth.signOut(); location.reload(); };
