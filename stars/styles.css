@@ -458,7 +458,7 @@ body { background: var(--ground); }
 .rate-meta b { color: var(--ink); }
 .t-rate .delta { margin: 0; background: rgba(255, 255, 255, 0.7); color: var(--soft); font-size: 12.5px; padding: 3px 9px; }
 .t-rate .delta.up { color: var(--green); } .t-rate .delta.down { color: var(--red); }
-.t-rate .dist { margin-top: auto; padding-top: 26px; gap: 8px; }
+.t-rate .dist { margin-top: auto; padding-top: 30px; max-width: 420px; gap: 8px; }
 .t-rate .dist .r { grid-template-columns: 14px 1fr 28px; font-size: 13px; }
 .t-rate .dist .r span:first-child { color: var(--soft); font-weight: 600; }
 .t-rate .dist .track { background: rgba(156, 107, 63, 0.12); height: 8px; }
@@ -500,7 +500,7 @@ body { background: var(--ground); }
 .voice-grid { display: grid; grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr); gap: clamp(20px, 4vw, 56px); }
 .say-card { margin: 0; padding: 16px 0; border-top: 1px solid var(--line); }
 .say-card:first-child { border-top: 0; padding-top: 0; }
-.say-card blockquote { margin: 8px 0 0; font-family: var(--serif); font-size: clamp(18px, 1.8vw, 21px); line-height: 1.4; letter-spacing: -0.01em; color: var(--ink); }
+.say-card blockquote { margin: 8px 0 0; font-size: 17px; font-weight: 500; line-height: 1.5; letter-spacing: -0.01em; color: var(--ink); }
 .say-card blockquote::before { content: '«'; color: var(--gold); }
 .say-card blockquote::after { content: '»'; color: var(--gold); }
 .say-card figcaption { display: flex; align-items: center; gap: 8px; margin-top: 8px; font-size: 13px; color: var(--faint); }
