@@ -5456,12 +5456,14 @@ function cgNotesLoad(force) {
   if (!force && Date.now() - cgNotesAt < 5 * 60000) return; cgNotesAt = Date.now();
   fetch('/portal/precall-notes.json?t=' + Date.now(), { cache: 'no-store' }).then((r) => (r.ok ? r.json() : {})).then((j) => { cgNotes = j || {}; if (activeTab === 'clinicgrowth') cgRenderTomorrow(); }).catch(() => {});
 }
+/* Κείμενο Πέτρου 14/12/2026 (ίδιο για όλους· ελέγχθηκε από Cam's AI, κρατήθηκε η δομή του Πέτρου) */
 const cgVoiceText = (r) => {
-  const note = cgNotes[r.key] || ''; const today = r.day === todayISO();
-  return `${cgGreet()} σας ${cgSal(r.name)}, ο Πέτρος από την astra είμαι. `
-    + `Είδα στο site σας ότι ${note || '[τι laser έχουν, π.χ. δουλεύετε με τον Αλεξανδρίτη της Candela, εξαιρετικό μηχάνημα]'}. `
-    + `${today ? 'Σήμερα' : 'Αύριο'} στις ${r.time} θα σας δείξω, με πραγματικά παραδείγματα, πώς γεμίζουμε το πρόγραμμα σε κέντρα laser σαν το δικό σας. `
-    + `Σας περιμένω, τα λέμε ${today ? 'σε λίγο' : 'αύριο'}!`;
+  const note = cgNotes[r.key] || ''; const dw = cgDayWord(r.day);
+  return `${cgGreet()} σας ${cgSal(r.name)}, ο Πέτρος από την astra είμαι, έχουμε την κλήση μας ${dw} στις ${r.time}. `
+    + `Είδα το site σας και βλέπω ότι ${note || '[τι laser έχουν και πού, π.χ. κάνετε αποτρίχωση με Αλεξανδρίτη Candela GentleLase Pro, στη Γλυφάδα]'}.\n\n`
+    + `Για να ξέρετε τι θα κάνουμε ${dw}: θα κάνουμε μια συζήτηση, για να καταλάβετε με λεπτομέρεια τι ακριβώς κάνουμε, και για να καταλάβω κι εγώ πώς δουλεύετε μέχρι τώρα και τι έχετε δοκιμάσει στο παρελθόν. `
+    + `Έτσι θα δείτε κι εσείς αν αυτό που κάνουμε σας ταιριάζει και αν υπάρχει περίπτωση συνεργασίας.\n\n`
+    + `Σας στέλνω τώρα και το link για την κλήση, για να μπείτε ${dw} στις ${r.time}.`;
 };
 const cgLsGet = (k) => { try { return JSON.parse(localStorage.getItem(k) || '[]'); } catch { return []; } };
 const cgLsMark = (store, k) => { try { const s = cgLsGet(store); if (!s.includes(k)) s.push(k); localStorage.setItem(store, JSON.stringify(s.slice(-400))); } catch { /* storage blocked */ } };
@@ -5526,7 +5528,7 @@ function cgRenderTomorrow() {
       <td style="white-space:nowrap">${r.phone ? esc(r.phone) : '—'}</td>
       <td>${r.link ? `<a href="${esc(r.link)}" target="_blank" rel="noopener">${esc(r.link.replace(/^https?:\/\//, ''))}</a>` : `<span class="tmeta" style="color:var(--crit)">${cgTmrBusy ? 'ψάχνω…' : 'δεν βρέθηκε'}</span>`}</td>
       <td style="white-space:nowrap">${vnBtn}</td><td style="white-space:nowrap">${msgBtn}</td></tr>`;
-    const script = cgVnOpen === vk ? `<tr><td colspan="6" style="background:var(--bg2, #f6f6f6)"><div style="max-width:760px;line-height:1.55;padding:6px 4px"><div class="tmeta" style="margin-bottom:4px">🎙 Σενάριο voice note (~15″, μίλα φυσικά). ${cgNotes[r.key] ? '✓ Έρευνα site έγινε.' : 'Δεν έχει γίνει έρευνα: συμπλήρωσε την [αγκύλη] από το site/Instagram τους.'}</div>${esc(cgVoiceText(r))}</div></td></tr>` : '';
+    const script = cgVnOpen === vk ? `<tr><td colspan="6" style="background:var(--bg2, #f6f6f6)"><div style="max-width:760px;line-height:1.55;padding:6px 4px"><div class="tmeta" style="margin-bottom:4px">🎙 Σενάριο voice note (μίλα φυσικά, όχι διάβασμα). ${cgNotes[r.key] ? '✓ Έρευνα site έγινε.' : 'Δεν έχει γίνει έρευνα: συμπλήρωσε την [αγκύλη] από το site/Instagram τους.'}</div>${esc(cgVoiceText(r)).replace(/\n/g, '<br>')}</div></td></tr>` : '';
     return main + script;
   }).join('')}</tbody></table>`
     : `<div class="empty" style="padding:18px">Καμία κράτηση Calendly για σήμερα ή αύριο.</div>`)
