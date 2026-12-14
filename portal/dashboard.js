@@ -5449,13 +5449,19 @@ function cgSal(name) {
 const cgDayWord = (day) => (day === todayISO() ? 'σήμερα' : 'αύριο');
 const cgWaText = (r) => `${cgGreet()} σας ${cgSal(r.name)}, ο Πέτρος από την astra είμαι.\n${r.link || '[LINK]'}\nΤα λέμε ${cgDayWord(r.day)} στις ${r.time}!`;
 const cgSite = (w) => String(w || '').replace(/^https?:\/\//, '').replace(/^www\./, '').split('/')[0];
+/* Έρευνα πριν το voice note (οδηγία 14/12/2026): ο sales agent διαβάζει το site κάθε κλήσης και γράφει στο precall-notes.json
+   (id lead → τι laser έχουν). Αν λείπει, μένει [αγκύλη] να συμπληρωθεί. ~15″ voice note. */
+let cgNotes = {}; let cgNotesAt = 0;
+function cgNotesLoad(force) {
+  if (!force && Date.now() - cgNotesAt < 5 * 60000) return; cgNotesAt = Date.now();
+  fetch('/portal/precall-notes.json?t=' + Date.now(), { cache: 'no-store' }).then((r) => (r.ok ? r.json() : {})).then((j) => { cgNotes = j || {}; if (activeTab === 'clinicgrowth') cgRenderTomorrow(); }).catch(() => {});
+}
 const cgVoiceText = (r) => {
-  const site = cgSite(r.website);
-  return `${cgGreet()} σας ${cgSal(r.name)}, ο Πέτρος από την astra είμαι. Σας αφήνω ένα σύντομο μήνυμα για την κλήση μας ${cgDayWord(r.day)} στις ${r.time}. `
-    + `${site ? `Είδα το site σας, το ${site}, και` : 'Είδα τη σελίδα σας και'} [κάτι συγκεκριμένο που είδες: μια υπηρεσία, μια ανάρτηση, το laser που έχουν]. `
-    + `Έχω ήδη κοιτάξει πώς είναι η αγορά στην περιοχή σας και θα σας δείξω τι βρήκα. `
-    + `Έχω κρατήσει αυτή την ώρα για εσάς, και στο τέλος της κλήσης θα ξέρετε ακριβώς πώς μπορείτε να κλείνετε περισσότερα ραντεβού για laser. `
-    + `Σας στέλνω τώρα και το link σε μήνυμα. Τα λέμε ${cgDayWord(r.day)}!`;
+  const note = cgNotes[r.key] || '';
+  return `${cgGreet()} σας ${cgSal(r.name)}, ο Πέτρος από την astra είμαι. `
+    + `Είδα στο site σας ότι ${note || '[τι laser έχουν, π.χ. κάνετε αποτρίχωση με Αλεξανδρίτη Candela]'}. `
+    + `Τα λέμε ${cgDayWord(r.day)} στις ${r.time} στην κλήση: θα συζητήσουμε και θα δούμε αν αυτό που κάνουμε ταιριάζει και σε εσάς, για να δουλέψουμε μαζί. `
+    + `Σας στέλνω τώρα και το link!`;
 };
 const cgLsGet = (k) => { try { return JSON.parse(localStorage.getItem(k) || '[]'); } catch { return []; } };
 const cgLsMark = (store, k) => { try { const s = cgLsGet(store); if (!s.includes(k)) s.push(k); localStorage.setItem(store, JSON.stringify(s.slice(-400))); } catch { /* storage blocked */ } };
@@ -5499,11 +5505,11 @@ function cgTomorrowRows() {
 }
 function cgRenderTomorrow() {
   const box = $('cgTomorrow'); if (!box) return;
-  cgTmrLoad(false);
+  cgTmrLoad(false); cgNotesLoad(false);
   const rows = cgTomorrowRows(); const sent = cgWaSent(); const vsent = cgVnSent();
   $('cgTmrN').textContent = rows.length;
   const note = cgTmrBusy && !cgTmrEvs ? 'Διαβάζω το ημερολόγιο για τα links…' : cgTmrErr;
-  const help = '<div class="tmeta" style="padding:8px 12px">Για κάθε κλήση: <b>1) 🎙 voice note</b> (πάτα «Σενάριο», δες το site τους, γράψε στο WhatsApp/Viber) και <b>2) 💬 μήνυμα</b> με link + ώρα. Οι αυριανές ξαναπαίρνουν μήνυμα «σήμερα» το πρωί της κλήσης.</div>';
+  const help = '<div class="tmeta" style="padding:8px 12px">Για κάθε κλήση: <b>1) 🎙 voice note</b> (πάτα «Σενάριο»: έχει ήδη τι laser έχουν από το site τους· γράψε στο WhatsApp/Viber) και <b>2) 💬 μήνυμα</b> με link + ώρα. Οι αυριανές ξαναπαίρνουν μήνυμα «σήμερα» το πρωί της κλήσης.</div>';
   box.innerHTML = help + (rows.length ? `<table><thead><tr><th>Πότε</th><th>Όνομα</th><th>Τηλέφωνο</th><th>Link κλήσης</th><th>🎙 Voice note</th><th>💬 Μήνυμα</th></tr></thead><tbody>${rows.map((r) => {
     const ph = intlPhone(r.phone); const k = r.key + '|' + r.day + '|' + todayISO(); const vk = r.key + '|' + r.day;
     const done = sent.includes(k); const vdone = vsent.includes(vk);
@@ -5520,7 +5526,7 @@ function cgRenderTomorrow() {
       <td style="white-space:nowrap">${r.phone ? esc(r.phone) : '—'}</td>
       <td>${r.link ? `<a href="${esc(r.link)}" target="_blank" rel="noopener">${esc(r.link.replace(/^https?:\/\//, ''))}</a>` : `<span class="tmeta" style="color:var(--crit)">${cgTmrBusy ? 'ψάχνω…' : 'δεν βρέθηκε'}</span>`}</td>
       <td style="white-space:nowrap">${vnBtn}</td><td style="white-space:nowrap">${msgBtn}</td></tr>`;
-    const script = cgVnOpen === vk ? `<tr><td colspan="6" style="background:var(--bg2, #f6f6f6)"><div style="max-width:760px;line-height:1.55;padding:6px 4px"><div class="tmeta" style="margin-bottom:4px">🎙 Σενάριο voice note (30–45″, μίλα φυσικά, όχι διάβασμα). Συμπλήρωσε την [αγκύλη] αφού δεις το site/Instagram τους.</div>${esc(cgVoiceText(r))}</div></td></tr>` : '';
+    const script = cgVnOpen === vk ? `<tr><td colspan="6" style="background:var(--bg2, #f6f6f6)"><div style="max-width:760px;line-height:1.55;padding:6px 4px"><div class="tmeta" style="margin-bottom:4px">🎙 Σενάριο voice note (~15″, μίλα φυσικά). ${cgNotes[r.key] ? '✓ Έρευνα site έγινε.' : 'Δεν έχει γίνει έρευνα: συμπλήρωσε την [αγκύλη] από το site/Instagram τους.'}</div>${esc(cgVoiceText(r))}</div></td></tr>` : '';
     return main + script;
   }).join('')}</tbody></table>`
     : `<div class="empty" style="padding:18px">Καμία κράτηση Calendly για σήμερα ή αύριο.</div>`)
@@ -5537,7 +5543,7 @@ $('cgTomorrow').addEventListener('click', (e) => {
   if (a.dataset.cglead) { const id = a.dataset.cglead; setTimeout(() => cgPatchLead(id, { precallSentAt: new Date().toISOString() }), 300); }
   else setTimeout(cgRenderTomorrow, 300);
 });
-$('cgTmrRefresh').onclick = () => { cgTmrLoad(true); cgRenderTomorrow(); };
+$('cgTmrRefresh').onclick = () => { cgTmrLoad(true); cgNotesLoad(true); cgRenderTomorrow(); };
 function renderCG() {
   updateCGBadge();
   cgRenderTomorrow();
