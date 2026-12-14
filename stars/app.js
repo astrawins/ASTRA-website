@@ -228,7 +228,7 @@ async function viewOverview() {
   $('skyBody').innerHTML = `<section class="hero">
     <div>
       <div class="score">
-        <b class="num" id="avgNum">${rated.length ? nf1(reduced ? avg : 0) : '–'}</b>
+        <b class="num" id="avgNum" ${rated.length ? '' : 'style="opacity:.28"'}>${rated.length ? nf1(reduced ? avg : 0) : '0,0'}</b>
         <div class="of">
           <div class="starrow" aria-label="${rated.length ? nf1(avg) : 'Καμία'} στα 5"><span class="base" style="display:flex;gap:4px">${[1, 2, 3, 4, 5].map(() => starSvg()).join('')}</span><span class="fillr" id="fillr" style="width:0">${[1, 2, 3, 4, 5].map(() => starSvg()).join('')}</span></div>
           <span>${rated.length ? `${rated.length} ${rated.length === 1 ? 'βαθμολογία' : 'βαθμολογίες'} · ${pLabel}` : `Καμία βαθμολογία · ${pLabel}`}</span>
@@ -328,7 +328,7 @@ function chartSvg(all, days) {
     ${buckets.map((b, i) => `<g><title>${b.l}: ${b.req} αιτήματα${b.avg ? ` · ${nf1(b.avg)}★ από ${b.n}` : ''}</title>
       <rect x="${i * (bw + gap)}" y="${padT}" width="${bw}" height="${H - padB - padT}" fill="transparent"/>
       <rect class="bar-r ${i === n - 1 ? 'hot' : ''}" x="${i * (bw + gap)}" y="${y(b.req)}" width="${bw}" height="${Math.max(0, H - padB - y(b.req))}" rx="${Math.min(6, bw / 3)}"/>
-      ${i % every === 0 || i === n - 1 ? `<text x="${i * (bw + gap) + bw / 2}" y="${H - 6}" text-anchor="middle">${b.l}</text>` : ''}</g>`).join('')}
+      ${(i % every === 0 && n - 1 - i >= every / 2) || i === n - 1 ? `<text x="${i * (bw + gap) + bw / 2}" y="${H - 6}" text-anchor="middle">${b.l}</text>` : ''}</g>`).join('')}
     ${line ? `<path class="line" d="${line}" vector-effect="non-scaling-stroke"/>` : ''}
     ${pts.map((p) => (p ? `<circle class="dot" cx="${p[0]}" cy="${p[1]}" r="4" vector-effect="non-scaling-stroke"/>` : '')).join('')}
   </svg>`;

@@ -104,6 +104,7 @@ document.title = `${m.clinic} · Πώς σας φάνηκε;`;
 const ini = (m.clinic || '').trim().split(/\s+/).slice(0, 2).map((w) => w[0]).join('').toUpperCase();
 $('head').innerHTML = `<span class="logo">${m.logo ? `<img src="${esc(m.logo)}" alt="">` : esc(ini)}</span><b>${esc(m.clinic)}</b>`;
 const hello = m.first_name ? `${esc(m.first_name)}, ` : '';
+const cap = (h) => (hello ? h : h.charAt(0).toUpperCase() + h.slice(1));
 
 function foot() {
   $('foot').innerHTML = `${t && !m.walkin ? `<button id="oo">Δεν θέλω άλλα μηνύματα</button>` : '<span></span>'}<span>astra stars</span>`;
@@ -124,7 +125,7 @@ function thanks(r) {
   const happy = r >= 4;
   stage.innerHTML = `<div class="done fade">${star('big-star')}
     <h1>${happy ? 'Ευχαριστούμε πολύ!' : 'Ευχαριστούμε που μας το είπατε.'}</h1>
-    <p class="sub">${happy ? 'Χαιρόμαστε πραγματικά. Θα μας βοηθούσατε πολύ αν το γράφατε και στη Google: παίρνει ένα λεπτό.' : 'Το σχόλιό σας πήγε κατευθείαν στην ομάδα της κλινικής, και θα το δουν προσωπικά.'}</p>
+    <p class="sub">${happy ? (m.google_review_url ? 'Χαιρόμαστε πραγματικά. Θα μας βοηθούσατε πολύ αν το γράφατε και στη Google: παίρνει ένα λεπτό.' : 'Χαιρόμαστε πραγματικά. Η γνώμη σας έφτασε στην ομάδα μας.') : 'Το σχόλιό σας πήγε κατευθείαν στην ομάδα της κλινικής, και θα το δουν προσωπικά.'}</p>
     ${m.google_review_url ? `<button class="btn ${happy ? 'light' : 'ghost'}" id="g" style="margin-top:30px">${G}Γράψτε το στη Google</button>` : ''}
   </div>`;
   const g = $('g'); if (g) g.onclick = google;
@@ -132,7 +133,7 @@ function thanks(r) {
 
 if (m.kind === 'reactivation') {
   const href = m.booking_url || (m.phone ? 'tel:' + m.phone.replace(/\s/g, '') : '');
-  stage.innerHTML = `<div class="fade"><h1>${hello}σας περιμένουμε ξανά.</h1><p class="sub">Κλείστε το επόμενο ραντεβού σας στην ${esc(m.clinic)} με ένα πάτημα.</p>
+  stage.innerHTML = `<div class="fade"><h1>${hello}${cap('σας περιμένουμε ξανά.')}</h1><p class="sub">Κλείστε το επόμενο ραντεβού σας στην ${esc(m.clinic)} με ένα πάτημα.</p>
     ${href ? `<button class="btn gold" id="b" style="margin-top:34px">Κλείστε ραντεβού</button>` : ''}
     ${m.booking_url && m.phone ? `<a class="btn ghost" href="tel:${esc(m.phone.replace(/\s/g, ''))}">Ή καλέστε ${esc(m.phone)}</a>` : ''}</div>`;
   const b = $('b'); if (b) b.onclick = async () => { await sb.rpc('public_click', { t, what: 'booking' }); location.href = href; };
@@ -142,7 +143,7 @@ if (m.kind === 'reactivation') {
   let r = 0;
   const WORDS = ['', 'Κακή', 'Μέτρια', 'Καλή', 'Πολύ καλή', 'Εξαιρετική!'];
   stage.innerHTML = `<div class="fade">
-    <h1>${hello}πώς ήταν η επίσκεψή σας;</h1>
+    <h1>${hello}${cap('πώς ήταν η επίσκεψή σας;')}</h1>
     <p class="sub">Πατήστε ένα αστέρι. Η γνώμη σας πηγαίνει κατευθείαν στην κλινική.</p>
     <div class="stars" id="ss" role="radiogroup" aria-label="Βαθμολογία">${[1, 2, 3, 4, 5].map((i) => `<button role="radio" aria-checked="false" data-v="${i}" aria-label="${i} ${i === 1 ? 'αστέρι' : 'αστέρια'}">${star()}</button>`).join('')}</div>
     <div class="word" id="word" aria-live="polite"></div>
