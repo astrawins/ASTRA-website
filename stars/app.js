@@ -842,18 +842,18 @@ async function viewReactivation() {
   const contacts = await fetchAll(() => sb.from('contacts').select('id,name,phone,last_visit,opted_out').eq('clinic_id', c.id).eq('opted_out', false));
   if (state.tab !== 'reactivation') return;
   const monthsAgo = (m) => { const d = new Date(); d.setMonth(d.getMonth() - m); return d.toISOString().slice(0, 10); };
-  const SEG = [[3, 12, 'Λείπουν 3 έως 12 μήνες'], [6, 24, 'Λείπουν 6 έως 24 μήνες'], [12, 36, 'Λείπουν 1 έως 3 χρόνια'], [24, 0, 'Λείπουν πάνω από 2 χρόνια']];
+  const SEG = [[3, 6, '3–6 μήνες'], [6, 12, '6–12 μήνες'], [12, 24, '1–2 χρόνια'], [24, 0, 'πάνω από 2 χρόνια']];
   const segCount = (mo, max) => contacts.filter((k) => k.last_visit && k.last_visit <= monthsAgo(mo) && (!max || k.last_visit >= monthsAgo(max)) && isMobile(k.phone)).length;
-  let sel = { mo: 6, max: 24 };
+  let sel = { mo: 6, max: 12 };
   $('view').innerHTML = `
   <div class="split form">
     <section class="panel">
       <div class="panel-head"><h2>Ποιους θα καλέσουμε πίσω;</h2></div>
-      <div class="segs" id="segs">${SEG.map(([mo, max, l]) => `<button class="seg ${mo === sel.mo && max === sel.max ? 'on' : ''}" data-mo="${mo}" data-max="${max}"><b class="num">${segCount(mo, max).toLocaleString('el-GR')}</b><span>${l}</span></button>`).join('')}</div>
+      <div class="segs" id="segs">${SEG.map(([mo, max, l]) => `<button class="rseg ${mo === sel.mo && max === sel.max ? 'on' : ''}" data-mo="${mo}" data-max="${max}"><b class="num">${segCount(mo, max).toLocaleString('el-GR')}</b><span>πελάτες · λείπουν ${l}</span></button>`).join('')}</div>
       <details class="adv"><summary>Δικό μου διάστημα</summary>
         <div class="grid2">
           <div><label>Δεν έχουν έρθει τους τελευταίους</label><select id="mo">${[2, 3, 4, 6, 9, 12, 18, 24].map((m) => `<option value="${m}" ${m === 6 ? 'selected' : ''}>${m} μήνες</option>`).join('')}</select></div>
-          <div><label>Αλλά ήρθαν μέσα στους τελευταίους</label><select id="max"><option value="0">χωρίς όριο</option>${[12, 24, 36].map((m) => `<option value="${m}" ${m === 24 ? 'selected' : ''}>${m} μήνες</option>`).join('')}</select></div>
+          <div><label>Αλλά ήρθαν μέσα στους τελευταίους</label><select id="max"><option value="0">χωρίς όριο</option>${[6, 12, 24, 36].map((m) => `<option value="${m}" ${m === 12 ? 'selected' : ''}>${m} μήνες</option>`).join('')}</select></div>
         </div>
       </details>
       <div><label>Χωρίς μήνυμα επαναφοράς τις τελευταίες</label><select id="cool">${[30, 60, 90].map((d) => `<option value="${d}" ${d === 60 ? 'selected' : ''}>${d} μέρες</option>`).join('')}</select></div>
@@ -878,7 +878,7 @@ async function viewReactivation() {
     $('rinfo').textContent = `${targets.length.toLocaleString('el-GR')} πελάτες` + (skip.size ? ` · εξαιρέθηκαν ${skip.size} που πήραν πρόσφατα` : '');
     $('go').disabled = !targets.length;
   };
-  $('segs').onclick = (e) => { const b = e.target.closest('.seg'); if (!b) return; [...$('segs').children].forEach((x) => x.classList.toggle('on', x === b)); $('mo').value = b.dataset.mo; $('max').value = b.dataset.max; refresh(); };
+  $('segs').onclick = (e) => { const b = e.target.closest('.rseg'); if (!b) return; [...$('segs').children].forEach((x) => x.classList.toggle('on', x === b)); $('mo').value = b.dataset.mo; $('max').value = b.dataset.max; refresh(); };
   ['mo', 'max'].forEach((id) => ($(id).onchange = () => { [...$('segs').children].forEach((x) => x.classList.remove('on')); refresh(); }));
   $('cool').onchange = refresh;
   let t; $('tpl').oninput = () => { clearTimeout(t); t = setTimeout(refresh, 250); };

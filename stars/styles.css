@@ -230,12 +230,12 @@ tr:hover td { background: rgba(243, 235, 224, 0.5); }
 
 /* Reactivation segments */
 .segs { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 10px; }
-.seg { text-align: left; display: grid; gap: 2px; justify-items: start; padding: 14px 16px; min-height: 0; border-radius: 13px; background: #FBF6EF; border: 1.5px solid transparent; color: var(--ink); font-weight: 500; }
-.seg b { font-size: 30px; font-weight: 650; letter-spacing: -0.03em; line-height: 1.1; }
-.seg span { font-size: 13px; color: var(--soft); }
-.seg:hover { border-color: rgba(36, 27, 20, 0.15); }
-.seg.on { background: var(--ink); color: var(--moon); }
-.seg.on span { color: var(--moon-soft); }
+.rseg { text-align: left; display: grid; gap: 4px; align-content: start; justify-items: start; padding: 14px 16px; border-radius: 14px; background: #FBF6EF; border: 1.5px solid transparent; color: var(--ink); font-weight: 500; min-width: 0; }
+.rseg b { font-size: 30px; font-weight: 650; letter-spacing: -0.03em; line-height: 1; }
+.rseg span { font-size: 13px; line-height: 1.3; color: var(--soft); }
+.rseg:hover { border-color: rgba(36, 27, 20, 0.15); }
+.rseg.on { background: var(--ink); color: var(--moon); }
+.rseg.on span { color: var(--moon-soft); }
 details.adv summary { cursor: pointer; font-size: 13.5px; font-weight: 600; color: var(--soft); margin-top: 14px; list-style: none; }
 details.adv summary::-webkit-details-marker { display: none; }
 details.adv summary::before { content: '+ '; color: var(--bronze); }
