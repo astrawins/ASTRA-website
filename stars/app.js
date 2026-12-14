@@ -333,7 +333,7 @@ function skyHead(title, sub) { $('skyBody').innerHTML = `<div class="page-head">
 async function loadReviews(force = false) {
   if (state.reviews && !force) return state.reviews;
   state.reviews = await fetchAll(() => sb.from('messages')
-    .select('id,token,status,channel,created_at,sent_at,opened_at,rating,comment,rated_at,google_clicked_at,handled_at,reminded_at,reward_code,reward_until,reward_redeemed_at,body,contact_id,contacts(name,phone)')
+    .select('id,token,status,channel,created_at,sent_at,opened_at,rating,comment,rated_at,google_clicked_at,handled_at,reminded_at,reward_code,reward_until,reward_redeemed_at,delivered_at,fail_reason,body,contact_id,contacts(name,phone)')
     .eq('clinic_id', state.clinic.id).eq('kind', 'review').order('created_at', { ascending: false }));
   return state.reviews;
 }
@@ -547,7 +547,7 @@ function reviewItem(m) {
   const phone = m.contacts?.phone || '';
   const alarm = m.rating && m.rating <= 3 && !m.handled_at;
   const chan = { qr: ['qr', 'QR'], sms: ['sms', 'SMS κινητού'], whatsapp: ['wa', 'WhatsApp'], auto: ['sms', 'Αυτόματο SMS'] }[m.channel] || ['sms', ''];
-  const status = m.rating ? miniStars(m.rating) : m.opened_at ? '<span class="chip gold">Το άνοιξε</span>' : m.status === 'queued' ? `<span class="chip">Φεύγει ${dt(m.sent_at || m.created_at)}</span>` : m.status === 'test' ? '<span class="chip">Δοκιμή</span>' : m.status === 'failed' ? '<span class="chip bad">Απέτυχε</span>' : '<span class="chip">Στάλθηκε</span>';
+  const status = m.rating ? miniStars(m.rating) : m.opened_at ? '<span class="chip gold">Το άνοιξε</span>' : m.status === 'queued' ? `<span class="chip">Φεύγει ${dt(m.sent_at || m.created_at)}</span>` : m.status === 'test' ? '<span class="chip">Δοκιμή</span>' : m.status === 'failed' ? `<span class="chip bad" title="${esc(m.fail_reason || '')}">Δεν παραδόθηκε</span>` : m.status === 'sending' ? '<span class="chip">Φεύγει τώρα</span>' : m.delivered_at ? '<span class="chip ok">Παραδόθηκε</span>' : '<span class="chip">Στάλθηκε</span>';
   return `<div class="item ${alarm ? 'alarm' : ''}" data-id="${m.id}">
     <span class="ava ${m.channel === 'qr' ? 'qr' : ''}">${m.channel === 'qr' ? ic('qr') : esc(initials(name))}</span>
     <div>
@@ -653,6 +653,7 @@ async function queueMessages(kind, contacts, template, campaignId = null) {
   });
   for (let i = 0; i < rows.length; i += 500) { const { error } = await sb.from('messages').insert(rows.slice(i, i + 500)); if (error) throw error; }
   state.reviews = null;
+  if (!test && rows.length) smsCall({ action: 'run' }).catch(() => {});
   return rows.length;
 }
 async function contactFor(name, phone) {
@@ -982,6 +983,63 @@ async function adminCall(body) {
   if (!r.ok || j.error) throw new Error(j.error || 'Κάτι πήγε στραβά.');
   return j;
 }
+async function smsCall(body) {
+  const { data: { session } } = await sb.auth.getSession();
+  const r = await fetch(`${SUPABASE_URL}/functions/v1/stars-send`, { method: 'POST', headers: { 'Content-Type': 'application/json', apikey: SUPABASE_ANON_KEY, Authorization: 'Bearer ' + session.access_token }, body: JSON.stringify(body) });
+  const j = await r.json().catch(() => ({}));
+  if (!r.ok && !j.error) j.error = 'Η υπηρεσία αποστολής δεν απάντησε (' + r.status + ').';
+  return j;
+}
+const eur = (n) => (n || 0).toLocaleString('el-GR', { style: 'currency', currency: 'EUR' });
+function openSmsSheet(c, after) {
+  sheetShell('Αυτόματα SMS', `Για την ${esc(c.name)}. Τα SMS φεύγουν από τον λογαριασμό της Astra στον πάροχο, με το όνομα της κλινικής ως αποστολέα.`,
+    `<label class="switch big"><input type="checkbox" id="smLive" ${c.sms_mode === 'live' ? 'checked' : ''}>Αυτόματα SMS ενεργά</label>
+    <label for="smSender">Όνομα αποστολέα (έως 11 λατινικοί χαρακτήρες)</label><input id="smSender" maxlength="11" value="${esc(c.sender_name || '')}" placeholder="π.χ. ANTIAGERS" autocapitalize="characters">
+    <p class="hint">Το όνομα πρέπει πρώτα να εγκριθεί από τον πάροχο (Yuboto → Senders). Μέχρι τότε μπορεί να εμφανίζεται αριθμός.</p>
+    <label for="smCap">Μέγιστα SMS τον μήνα</label><input id="smCap" type="number" inputmode="numeric" min="0" step="50" value="${c.sms_monthly_cap ?? 500}">
+    <p class="hint">Ασφάλεια για τον λογαριασμό: πάνω από αυτό η ουρά περιμένει τον επόμενο μήνα.</p>
+    <button class="gold" id="smSave" style="width:100%;margin-top:20px;min-height:50px">Αποθήκευση</button>`);
+  $('smSave').onclick = async () => {
+    const sender = $('smSender').value.replace(/[^A-Za-z0-9 .\-&]/g, '').trim().slice(0, 11);
+    if ($('smLive').checked && !sender) return toast('Γράψτε όνομα αποστολέα.', 'alert');
+    const upd = { sms_mode: $('smLive').checked ? 'live' : 'test', sender_name: sender, sms_monthly_cap: Math.max(0, parseInt($('smCap').value, 10) || 0) };
+    const { error } = await sb.from('clinics').update(upd).eq('id', c.id);
+    if (error) return toast(error.message, 'alert');
+    Object.assign(c, upd); const sc = state.clinics.find((x) => x.id === c.id); if (sc) Object.assign(sc, upd);
+    if (state.clinic?.id === c.id) Object.assign(state.clinic, upd);
+    $('sheet').close(); toast('Αποθηκεύτηκε.'); after && after();
+  };
+}
+async function smsPanel(clinics, monthMsgs) {
+  const el = $('smsPanel'); if (!el) return;
+  const sent = monthMsgs.filter((m) => m.channel === 'auto' && (m.status === 'sent' || m.status === 'failed'));
+  const parts = sent.reduce((a, m) => a + (m.segments || 1), 0), cost = sent.reduce((a, m) => a + (Number(m.cost) || 0), 0);
+  const deliv = sent.filter((m) => m.delivered_at).length, failed = sent.filter((m) => m.status === 'failed').length;
+  const queued = monthMsgs.filter((m) => m.status === 'queued').length;
+  const live = clinics.filter((c) => c.sms_mode === 'live');
+  el.innerHTML = `<div class="panel-head"><h2>Πάροχος SMS · Yuboto</h2><span class="tile-lab" id="smsConn">Έλεγχος…</span></div>
+    <div class="sms-stats">
+      <div><b id="smsBal">–</b><small>Υπόλοιπο λογαριασμού</small></div>
+      <div><b>${sent.length}</b><small>SMS αυτόν τον μήνα · ${parts} τμήματα</small></div>
+      <div><b>${sent.length ? Math.round((deliv / sent.length) * 100) + '%' : '–'}</b><small>Παραδόθηκαν${failed ? ` · ${failed} απέτυχαν` : ''}</small></div>
+      <div><b>${cost ? eur(cost) : '–'}</b><small>Κόστος μήνα${queued ? ` · ${queued} στην ουρά` : ''}</small></div>
+    </div>
+    <p class="hint">${live.length ? `Αυτόματα SMS ενεργά σε: ${live.map((c) => esc(c.name)).join(', ')}.` : 'Καμία κλινική δεν έχει ακόμα αυτόματα SMS. Ενεργοποιούνται από το κουμπί «SMS» κάθε κλινικής.'} Φεύγουν μόνο 09:00–21:00.</p>
+    <details class="sms-test"><summary>Δοκιμαστικό SMS</summary>
+      <div class="grid2"><div><label for="stPhone">Κινητό</label><input id="stPhone" type="tel" inputmode="tel" placeholder="69…"></div><div><label for="stSender">Αποστολέας</label><input id="stSender" maxlength="11" value="ASTRA"></div></div>
+      <button class="ghost" id="stGo" style="margin-top:12px">${ic('sms')}Στείλε δοκιμή</button></details>`;
+  const b = await smsCall({ action: 'balance' });
+  if (!$('smsConn')) return;
+  if (b.connected) { $('smsConn').textContent = 'Συνδεδεμένο'; $('smsConn').className = 'chip ok'; $('smsBal').textContent = b.type && /money|euro/i.test(b.type) ? eur(b.balance) : (b.balance ?? 0).toLocaleString('el-GR') + (b.type ? ' ' + (/credit/i.test(b.type) ? 'μονάδες' : b.type) : ''); }
+  else { $('smsConn').textContent = 'Δεν έχει συνδεθεί'; $('smsConn').className = 'chip bad'; $('smsBal').textContent = '–'; $('smsConn').title = b.error || ''; }
+  $('stGo').onclick = async () => {
+    const phone = $('stPhone').value.trim(); if (phone.replace(/\D/g, '').length < 10) return toast('Γράψτε σωστό κινητό.', 'alert');
+    $('stGo').disabled = true;
+    const r = await smsCall({ action: 'test', phone, sender: $('stSender').value });
+    $('stGo').disabled = false;
+    toast(r.ok ? 'Στάλθηκε! Ελέγξτε το κινητό.' : (r.error || 'Δεν στάλθηκε.'), r.ok ? undefined : 'alert');
+  };
+}
 function accessMessage(name, link) {
   return `Καλησπέρα! Ο λογαριασμός σας στο Astra Stars για την ${name} είναι έτοιμος. Πατήστε εδώ για να ορίσετε τον κωδικό σας και να μπείτε: ${link}\n\nΜετά θα μπαίνετε από astramarketing.gr/stars με το email σας.`;
 }
@@ -1030,11 +1088,13 @@ async function viewAdmin() {
   skyHead('Κλινικές', 'Μόνο για την Astra: νέοι πελάτες, links πρόσβασης και αιτήματα παρουσίασης από τη σελίδα.');
   $('view').innerHTML = `<div class="panel"><div class="skel" style="height:220px"></div></div>`;
   const since = new Date(Date.now() - 30 * 864e5).toISOString();
-  const [{ data: clinics }, msgs, { data: reqs }, { data: members }] = await Promise.all([
-    sb.from('clinics').select('id,name,brand_color,logo_data,created_at,google_review_url,sms_mode').order('created_at', { ascending: false }),
+  const monthStart = new Date(); monthStart.setDate(1); monthStart.setHours(0, 0, 0, 0);
+  const [{ data: clinics }, msgs, { data: reqs }, { data: members }, monthMsgs] = await Promise.all([
+    sb.from('clinics').select('id,name,brand_color,logo_data,created_at,google_review_url,sms_mode,sender_name,sms_monthly_cap').order('created_at', { ascending: false }),
     fetchAll(() => sb.from('messages').select('clinic_id,rating,created_at,kind').gte('created_at', since)),
     sb.from('demo_requests').select('*').order('created_at', { ascending: false }).limit(50),
     sb.from('clinic_users').select('clinic_id,role'),
+    fetchAll(() => sb.from('messages').select('clinic_id,channel,status,segments,cost,delivered_at').gte('created_at', monthStart.toISOString())),
   ]);
   if (state.tab !== 'admin') return;
   const st = (id) => { const m = msgs.filter((x) => x.clinic_id === id && x.kind === 'review'), r = m.filter((x) => x.rating); return { n: m.length, r: r.length, avg: r.length ? r.reduce((a, x) => a + x.rating, 0) / r.length : 0 }; };
@@ -1044,19 +1104,22 @@ async function viewAdmin() {
     <div class="feed" id="reqs">${open.map((x) => `<div class="item" data-id="${x.id}"><span class="ava">${esc(initials(x.name))}</span><div><div class="who">${esc(x.name)}${x.business ? ` <span class="chip">${esc(x.business)}</span>` : ''}</div>
       <div class="meta"><a href="tel:${esc(x.phone)}">${esc(x.phone)}</a>${x.email ? ` · <a href="mailto:${esc(x.email)}">${esc(x.email)}</a>` : ''} · ${ago(x.created_at)}</div>${x.note ? `<p class="say">${esc(x.note)}</p>` : ''}</div>
       <div class="acts"><button class="gold sm" data-act="make">${ic('plus')}Λογαριασμός</button><button class="ghost sm" data-act="done">${ic('check')}Έγινε</button></div></div>`).join('')}</div></section>` : ''}
+  <section class="panel" id="smsPanel"></section>
   <section class="panel">
     <div class="panel-head"><h2>Κλινικές (${clinics.length})</h2><button class="gold sm" id="newClinic">${ic('plus')}Νέα κλινική</button></div>
     <div class="feed" id="cls">${clinics.map((c) => { const s0 = st(c.id), mem = (members || []).filter((m) => m.clinic_id === c.id).length; return `<div class="item" data-id="${c.id}">${logoHtml(c, 'ava')}<div>
-      <div class="who">${esc(c.name)} ${!c.google_review_url ? '<span class="chip bad">χωρίς link Google</span>' : ''} ${mem ? `<span class="chip">${mem} ${mem === 1 ? 'χρήστης' : 'χρήστες'}</span>` : '<span class="chip bad">χωρίς χρήστη</span>'}</div>
+      <div class="who">${esc(c.name)} ${!c.google_review_url ? '<span class="chip bad">χωρίς link Google</span>' : ''} ${mem ? `<span class="chip">${mem} ${mem === 1 ? 'χρήστης' : 'χρήστες'}</span>` : '<span class="chip bad">χωρίς χρήστη</span>'} ${c.sms_mode === 'live' ? `<span class="chip ok">SMS · ${esc(c.sender_name)}</span>` : ''}</div>
       <div class="meta">30 μέρες: ${s0.n} αιτήματα · ${s0.r} βαθμολογίες${s0.r ? ` · ${nf1(s0.avg)}★` : ''} · από ${new Date(c.created_at).toLocaleDateString('el-GR')}</div></div>
-      <div class="acts"><button class="ghost sm" data-act="open">Άνοιγμα</button><button class="ghost sm" data-act="access">${ic('link')}Link πρόσβασης</button></div></div>`; }).join('')}</div>
+      <div class="acts"><button class="ghost sm" data-act="open">Άνοιγμα</button><button class="ghost sm" data-act="sms">${ic('sms')}SMS</button><button class="ghost sm" data-act="access">${ic('link')}Link πρόσβασης</button></div></div>`; }).join('')}</div>
   </section>
   <p class="hint" style="text-align:center">Για παρουσίαση σε πελάτη: ανοίξτε την «Κλινική Αισθητικής DEMO». Όλα τα δεδομένα της είναι πλασματικά.</p>`;
   $('newClinic').onclick = () => openNewClinic();
+  smsPanel(clinics, monthMsgs);
   $('cls').onclick = (e) => {
     const b = e.target.closest('button[data-act]'); if (!b) return;
     const c = clinics.find((x) => x.id === b.closest('.item').dataset.id);
     if (b.dataset.act === 'access') return openAccess(c);
+    if (b.dataset.act === 'sms') return openSmsSheet(c, viewAdmin);
     state.clinic = state.clinics.find((x) => x.id === c.id) || state.clinic; localStorage.setItem('rv_clinic', state.clinic.id); state.reviews = null;
     if ($('clinicSel')) $('clinicSel').value = state.clinic.id;
     state.tab = 'overview'; render();
@@ -1121,7 +1184,7 @@ function viewSettings() {
           <div>${f('sender_name', 'Αποστολέας αυτόματου SMS', 'text', 'Έως 11 λατινικοί, π.χ. EPDermaCare.')}</div>
           <div>${f('review_delay_minutes', 'Αυτόματο SMS μετά από (λεπτά)', 'number')}</div>
         </div>
-        <p class="hint">Αυτόματα SMS: ${c.sms_mode === 'test' ? 'ανενεργά (δοκιμή). Όλα στέλνονται από το κινητό σας, δωρεάν.' : 'ενεργά.'}</p>
+        <p class="hint">Αυτόματα SMS: ${c.sms_mode === 'test' ? 'ανενεργά. Όλα στέλνονται από το κινητό σας, δωρεάν. Για αυτόματα SMS με το όνομα της κλινικής, μιλήστε με την Astra.' : `ενεργά, με αποστολέα «${esc(c.sender_name || 'INFO')}». Φεύγουν μόνο 09:00–21:00· ό,τι μπει αργότερα φεύγει το πρωί.`}</p>
       </section>
       <section class="panel">
         <div class="qr-card"><div class="qr-box" id="qrSet"></div><div>
