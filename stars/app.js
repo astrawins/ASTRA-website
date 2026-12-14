@@ -121,6 +121,27 @@ async function queueMessages(kind, contacts, template, campaignId = null) {
   return rows.length;
 }
 
+// ---------- Αποστολή από το κινητό της κλινικής (δωρεάν) ----------
+// Ανοίγει το SMS ή το WhatsApp της συσκευής με το μήνυμα έτοιμο· η υποδοχή πατάει «αποστολή».
+function openPhone(via) { return via === 'wa' ? window.open('', '_blank') : null; } // ανοίγει αμέσως (μέσα στο κλικ) για να μην το μπλοκάρει ο browser
+async function sendFromPhone(via, contact, template, win) {
+  const c = state.clinic; const t = token(); const body = fill(template, contact, linkFor(t)); const now = new Date().toISOString();
+  const { error } = await sb.from('messages').insert({ clinic_id: c.id, contact_id: contact.id, kind: 'review', token: t, body, status: 'sent', send_after: now, sent_at: now });
+  if (error) { if (win) win.close(); throw error; }
+  const digits = contact.phone.replace(/\D/g, '');
+  if (via === 'wa') { const u = `https://wa.me/${digits}?text=${encodeURIComponent(body)}`; if (win) win.location.href = u; else location.href = u; }
+  else location.href = `sms:${contact.phone}${/iPhone|iPad|Mac/.test(navigator.userAgent) ? '&' : '?'}body=${encodeURIComponent(body)}`;
+}
+async function contactFor(name, phone) {
+  const c = state.clinic;
+  const { data: ex } = await sb.from('contacts').select('*').eq('clinic_id', c.id).eq('phone', phone).maybeSingle();
+  let contact;
+  if (ex) { contact = ex; if (name && !ex.name) { await sb.from('contacts').update({ name }).eq('id', ex.id); contact.name = name; } }
+  else { const { data, error } = await sb.from('contacts').insert({ clinic_id: c.id, name, phone, source: 'manual', last_visit: new Date().toISOString().slice(0, 10) }).select().single(); if (error) throw error; contact = data; }
+  if (!contact.opted_out) await sb.from('contacts').update({ last_visit: new Date().toISOString().slice(0, 10) }).eq('id', contact.id);
+  return contact;
+}
+
 // ---------- Κριτικές ----------
 async function viewReviews() {
   const c = state.clinic;
@@ -128,12 +149,14 @@ async function viewReviews() {
   <div class="kpis" id="kp"></div>
   <div class="card">
     <h2>Νέο αίτημα κριτικής</h2>
-    <p class="soft small" style="margin-top:0">Μόνο για όποιον θέλετε εσείς. Το SMS φεύγει ${c.review_delay_minutes >= 60 ? Math.round(c.review_delay_minutes / 60) + ' ώρες' : c.review_delay_minutes + ' λεπτά'} μετά, από 10:00 έως 21:00.</p>
+    <p class="soft small" style="margin-top:0">Μόνο για όποιον θέλετε εσείς. Πατήστε <b>SMS</b> ή <b>WhatsApp</b>: ανοίγει το κινητό σας με το μήνυμα έτοιμο και πατάτε αποστολή. Χωρίς χρέωση.</p>
     <div class="row">
       <input id="rvName" placeholder="Όνομα" autocomplete="off">
       <input id="rvPhone" placeholder="Κινητό" inputmode="tel" autocomplete="off">
-      <button class="pri fit" id="rvSend">Στείλε</button>
+      <button class="pri fit" id="rvSms">SMS</button>
+      <button class="pri fit" id="rvWa">WhatsApp</button>
     </div>
+    <p class="small" style="margin:8px 0 0"><a href="#" id="rvSend">Ή αυτόματο SMS ${c.review_delay_minutes >= 60 ? Math.round(c.review_delay_minutes / 60) + ' ώρες' : c.review_delay_minutes + ' λεπτά'} αργότερα${c.sms_mode === 'test' ? ' (δοκιμή: δεν στέλνεται)' : ''}</a></p>
     <div id="rvSug" class="small soft" style="margin-top:6px"></div>
   </div>
   <div class="card"><h2>Αιτήματα</h2><div class="tablewrap" id="rvList">Φόρτωση…</div></div>`;
@@ -146,22 +169,23 @@ async function viewReviews() {
     $('rvSug').innerHTML = (data || []).map((k) => `<button class="ghost" data-id="${k.id}" data-n="${esc(k.name)}" data-p="${esc(k.phone)}">${esc(k.name)} · ${esc(k.phone)}${k.opted_out ? ' (δεν θέλει SMS)' : ''}</button>`).join('');
   };
   $('rvSug').onclick = (e) => { const b = e.target.closest('button'); if (!b) return; pick = b.dataset.id; nameEl.value = b.dataset.n; phoneEl.value = b.dataset.p; $('rvSug').innerHTML = ''; };
-  $('rvSend').onclick = async () => {
+  const go = async (via) => {
     const phone = normPhone(phoneEl.value); const name = nameEl.value.trim();
     if (!isMobile(phone)) { toast('Το κινητό δεν είναι σωστό.'); return; }
-    $('rvSend').disabled = true;
+    const win = via === 'wa' ? openPhone('wa') : null;
     try {
-      let contact;
-      const { data: ex } = await sb.from('contacts').select('*').eq('clinic_id', c.id).eq('phone', phone).maybeSingle();
-      if (ex) { contact = ex; if (name && !ex.name) await sb.from('contacts').update({ name }).eq('id', ex.id); }
-      else { const { data, error } = await sb.from('contacts').insert({ clinic_id: c.id, name, phone, source: 'manual', last_visit: new Date().toISOString().slice(0, 10) }).select().single(); if (error) throw error; contact = data; }
-      if (contact.opted_out) { toast('Αυτός ο πελάτης έχει ζητήσει να μην παίρνει SMS.'); return; }
-      await sb.from('contacts').update({ last_visit: new Date().toISOString().slice(0, 10) }).eq('id', contact.id);
-      const n = await queueMessages('review', [contact], c.review_template);
-      toast(n ? (c.sms_mode === 'test' ? 'Δημιουργήθηκε (δοκιμή, δεν στάλθηκε SMS).' : 'Θα σταλεί σε λίγο.') : 'Δεν στάλθηκε.');
+      const contact = await contactFor(name, phone);
+      if (contact.opted_out) { if (win) win.close(); toast('Αυτός ο πελάτης έχει ζητήσει να μην παίρνει μηνύματα.'); return; }
+      if (via === 'auto') {
+        const n = await queueMessages('review', [contact], c.review_template);
+        toast(n ? (c.sms_mode === 'test' ? 'Δημιουργήθηκε (δοκιμή, δεν στάλθηκε SMS).' : 'Θα σταλεί σε λίγο.') : 'Δεν στάλθηκε.');
+      } else await sendFromPhone(via, contact, c.review_template, win);
       nameEl.value = ''; phoneEl.value = ''; pick = null; loadReviewList();
-    } catch (e) { toast(e.message); } finally { $('rvSend').disabled = false; }
+    } catch (e) { if (win) win.close(); toast(e.message); }
   };
+  $('rvSms').onclick = () => go('sms');
+  $('rvWa').onclick = () => go('wa');
+  $('rvSend').onclick = (e) => { e.preventDefault(); go('auto'); };
   loadReviewList();
 }
 
@@ -180,7 +204,7 @@ async function loadReviewList() {
     [rated.filter((m) => m.rating <= 3).length, 'παράπονα (1–3★)'],
   ].map(([v, l]) => `<div class="kpi"><b>${v}</b><span>${l}</span></div>`).join('');
   if (!all.length) { $('rvList').innerHTML = '<p class="soft">Δεν έχει σταλεί ακόμα κανένα αίτημα.</p>'; return; }
-  const st = (m) => m.status === 'test' ? '<span class="chip">δοκιμή</span>' : m.status === 'queued' ? `<span class="chip">φεύγει ${dt(m.send_after)}</span>` : m.status === 'sent' ? '<span class="chip ok">στάλθηκε</span>' : `<span class="chip bad">${m.status}</span>`;
+  const st = (m) => m.status === 'test' ? '<span class="chip">δοκιμή</span>' : m.status === 'queued' ? `<span class="chip">φεύγει ${dt(m.send_after)}</span>` : m.status === 'sent' ? `<span class="chip ok">στάλθηκε ${dt(m.created_at)}</span>` : `<span class="chip bad">${m.status}</span>`;
   $('rvList').innerHTML = `<table><tr><th>Πελάτης</th><th>Κατάσταση</th><th>Βαθμός</th><th>Σχόλιο</th><th class="m-hide">Google</th></tr>
   ${all.map((m) => `<tr class="${m.rating && m.rating <= 3 ? 'bad-row' : ''}"><td>${esc(m.contacts?.name || '')}<div class="soft small">${esc(m.contacts?.phone || '')} · ${dm(m.created_at)}</div></td>
     <td>${st(m)}${m.opened_at ? '<div class="small soft">άνοιξε ' + dt(m.opened_at) + '</div>' : ''}${m.status === 'test' ? `<div class="small"><a href="${linkFor(m.token)}" target="_blank" rel="noopener">άνοιγμα σελίδας</a></div>` : ''}</td>
@@ -215,12 +239,14 @@ async function loadContacts() {
   if (!data.length) { $('list').innerHTML = '<p class="soft">Κανένας πελάτης ακόμα. Ανεβάστε λίστα παραπάνω.</p>'; return; }
   $('list').innerHTML = `<table><tr><th>Όνομα</th><th>Κινητό</th><th>Τελευταία επίσκεψη</th><th class="m-hide">Πηγή</th><th></th></tr>
   ${data.map((k) => `<tr><td>${esc(k.name)}</td><td>${esc(k.phone)}</td><td>${dm(k.last_visit)}</td><td class="m-hide"><span class="chip">${esc(k.source)}</span></td>
-   <td>${k.opted_out ? '<span class="chip bad">δεν θέλει SMS</span>' : `<button class="ghost" data-rv="${k.id}">Ζήτα κριτική</button>`}</td></tr>`).join('')}</table>
+   <td>${k.opted_out ? '<span class="chip bad">δεν θέλει SMS</span>' : `<span class="soft small">Ζήτα κριτική:</span> <button class="ghost" data-rv="${k.id}" data-via="sms">SMS</button> <button class="ghost" data-rv="${k.id}" data-via="wa">WhatsApp</button>`}</td></tr>`).join('')}</table>
   ${count > 200 ? '<p class="soft small">Εμφανίζονται οι 200 πιο πρόσφατοι. Χρησιμοποιήστε την αναζήτηση.</p>' : ''}`;
   $('list').onclick = async (e) => {
     const b = e.target.closest('button[data-rv]'); if (!b) return;
-    const k = data.find((x) => x.id === b.dataset.rv); b.disabled = true;
-    try { const n = await queueMessages('review', [k], state.clinic.review_template); toast(n ? 'Το αίτημα δημιουργήθηκε.' : 'Το κινητό δεν δέχεται SMS.'); } catch (err) { toast(err.message); }
+    const k = data.find((x) => x.id === b.dataset.rv);
+    if (!isMobile(k.phone)) { toast('Το τηλέφωνο δεν είναι κινητό.'); return; }
+    const win = b.dataset.via === 'wa' ? openPhone('wa') : null;
+    try { await sendFromPhone(b.dataset.via, k, state.clinic.review_template, win); } catch (err) { if (win) win.close(); toast(err.message); }
   };
 }
 
