@@ -5429,70 +5429,113 @@ function cgStats(inMonth) {
   const r2 = (n) => +n.toFixed(2);
   return { leads, won, fin, sales: r2(sales), income: r2(sales + otherInc), exp: r2(exp), ads: r2(ads), profit: r2(sales + otherInc - exp) };
 }
-/* ---- Κλήσεις αύριο → WhatsApp (οδηγία 8/12/2026) ----
-   Όλες οι αυριανές κρατήσεις Calendly με ένα κουμπί που ανοίγει το WhatsApp με έτοιμο μήνυμα (ώρα + link της κλήσης).
+/* ---- Κλήσεις σήμερα & αύριο → 🎙 voice note + 💬 μήνυμα με link (οδηγία 14/12/2026, για το show rate) ----
+   Όλες οι κρατήσεις Calendly για σήμερα και αύριο. Για κάθε μία: 1) προσωπικό voice note στο WhatsApp/Viber (σενάριο εδώ,
+   εγκρ. Cam's AI) και 2) μήνυμα με το link της κλήσης και την ώρα. Οι αυριανές το παίρνουν την προηγούμενη μέρα και ξανά
+   το πρωί της κλήσης (μήνυμα «σήμερα»).
    Το link Google Meet το βάζει το Calendly στο γεγονός του ημερολογίου· το βρίσκουμε εκεί (ημερολόγιο ομάδας και κύριο ημερολόγιο
    του συνδεδεμένου λογαριασμού) με το email του lead ή, αλλιώς, με την ώρα. Αν το lead έχει ήδη meetingLink, μετράει πρώτο.
-   Δεν γράφει τίποτα στη βάση: το «στάλθηκε» κρατιέται μόνο σε αυτή τη συσκευή. */
-const cgWaText = (time, link) => `Καλησπέρα! Είμαι ο Πέτρος Μαργαρίτης από την ASTRA που έχουμε την κλήση αύριο για να συζητήσουμε για την μέθοδο που έχουμε για να φέρνουμε νέα ραντεβού για full body laser. Η κλήση μας γίνεται μέσω google meet και μπορείτε να μπείτε στις ${time} αύριο στην κλήση μέσω του link εδώ: ${link || '[LINK]'}\n\nΚαλό υπόλοιπο!`;
-const cgWaSent = () => { try { return JSON.parse(localStorage.getItem('cg-wa-sent') || '[]'); } catch { return []; } };
-const cgWaMark = (k) => { try { const s = cgWaSent(); if (!s.includes(k)) s.push(k); localStorage.setItem('cg-wa-sent', JSON.stringify(s.slice(-300))); } catch { /* storage blocked */ } };
-let cgTmrEvs = null, cgTmrBusy = false, cgTmrErr = '', cgTmrDay = '';
+   Το «στάλθηκε» κρατιέται σε αυτή τη συσκευή· το μήνυμα γράφει και cg_leads.precall_sent_at. */
+const cgGreet = () => (new Date().getHours() < 12 ? 'Καλημέρα' : 'Καλησπέρα');
+/* «Κυρία Στέλλα» / «Κύριε Γιώργο»: από το πρώτο όνομα, κλητική για τα αρσενικά (-ος → -ο, -ας → -α, -ης → -η). Ελέγχεται πριν σταλεί. */
+function cgSal(name) {
+  let f = String(name || '').trim().split(/\s+/)[0] || '';
+  if (!f) return '';
+  f = f.charAt(0).toUpperCase() + f.slice(1).toLowerCase();
+  const male = /(ς|s|μ|m|k|κ)$/i.test(f);
+  if (!male) return 'Κυρία ' + f;
+  return 'Κύριε ' + f.replace(/ος$/, 'ο').replace(/ός$/, 'ό').replace(/ας$/, 'α').replace(/άς$/, 'ά').replace(/ης$/, 'η').replace(/ής$/, 'ή').replace(/os$/i, 'o').replace(/as$/i, 'a').replace(/is$/i, 'i');
+}
+const cgDayWord = (day) => (day === todayISO() ? 'σήμερα' : 'αύριο');
+const cgWaText = (r) => `${cgGreet()} σας ${cgSal(r.name)}, ο Πέτρος από την astra είμαι.\n${r.link || '[LINK]'}\nΤα λέμε ${cgDayWord(r.day)} στις ${r.time}!`;
+const cgSite = (w) => String(w || '').replace(/^https?:\/\//, '').replace(/^www\./, '').split('/')[0];
+const cgVoiceText = (r) => {
+  const site = cgSite(r.website);
+  return `${cgGreet()} σας ${cgSal(r.name)}, ο Πέτρος από την astra είμαι. Σας αφήνω ένα σύντομο μήνυμα για την κλήση μας ${cgDayWord(r.day)} στις ${r.time}. `
+    + `${site ? `Είδα το site σας, το ${site}, και` : 'Είδα τη σελίδα σας και'} [κάτι συγκεκριμένο που είδες: μια υπηρεσία, μια ανάρτηση, το laser που έχουν]. `
+    + `Έχω ήδη κοιτάξει πώς είναι η αγορά στην περιοχή σας και θα σας δείξω τι βρήκα. `
+    + `Έχω κρατήσει αυτή την ώρα για εσάς, και στο τέλος της κλήσης θα ξέρετε ακριβώς πώς μπορείτε να κλείνετε περισσότερα ραντεβού για laser. `
+    + `Σας στέλνω τώρα και το link σε μήνυμα. Τα λέμε ${cgDayWord(r.day)}!`;
+};
+const cgLsGet = (k) => { try { return JSON.parse(localStorage.getItem(k) || '[]'); } catch { return []; } };
+const cgLsMark = (store, k) => { try { const s = cgLsGet(store); if (!s.includes(k)) s.push(k); localStorage.setItem(store, JSON.stringify(s.slice(-400))); } catch { /* storage blocked */ } };
+const cgWaSent = () => cgLsGet('cg-wa-sent');
+const cgVnSent = () => cgLsGet('cg-vn-sent');
+let cgTmrEvs = null, cgTmrBusy = false, cgTmrErr = '', cgTmrDay = '', cgVnOpen = '';
 function cgTmrLoad(force) {
-  const day = addDays(1);
-  if (cgTmrBusy || (!force && cgTmrEvs && cgTmrDay === day)) return;
+  const days = [todayISO(), addDays(1)];
+  if (cgTmrBusy || (!force && cgTmrEvs && cgTmrDay === days[0])) return;
   if (!gcalKey() && !gcalClient()) { cgTmrEvs = []; cgTmrErr = 'Το Google Calendar δεν είναι συνδεδεμένο (Ρυθμίσεις) — τα links της κλήσης δεν βρίσκονται αυτόματα.'; return; }
-  const mk = monthKey(day); const cals = [...new Set([gcalId(), gcalClient() ? 'primary' : ''].filter(Boolean))];
-  if (force) cals.forEach((c) => delete availCache[c + '|' + mk]);
+  const mks = [...new Set(days.map(monthKey))]; const cals = [...new Set([gcalId(), gcalClient() ? 'primary' : ''].filter(Boolean))];
+  if (force) cals.forEach((c) => mks.forEach((mk) => delete availCache[c + '|' + mk]));
   cgTmrBusy = true; cgTmrErr = '';
-  Promise.allSettled(cals.map((c) => availEvents(c, mk))).then((rs) => {
-    const seen = new Set(); cgTmrEvs = []; cgTmrDay = day;
-    rs.forEach((r) => { if (r.status === 'fulfilled') r.value.forEach((e) => { if (e.date === day && !e.allDay && !seen.has(e.id)) { seen.add(e.id); cgTmrEvs.push(e); } }); });
+  Promise.allSettled(cals.flatMap((c) => mks.map((mk) => availEvents(c, mk)))).then((rs) => {
+    const seen = new Set(); cgTmrEvs = []; cgTmrDay = days[0];
+    rs.forEach((r) => { if (r.status === 'fulfilled') r.value.forEach((e) => { if (days.includes(e.date) && !e.allDay && !seen.has(e.id)) { seen.add(e.id); cgTmrEvs.push(e); } }); });
     if (rs.every((r) => r.status === 'rejected')) cgTmrErr = 'Δεν διαβάστηκε το ημερολόγιο: ' + (rs[0].reason && rs[0].reason.message || 'σφάλμα');
   }).finally(() => { cgTmrBusy = false; if (activeTab === 'clinicgrowth') cgRenderTomorrow(); });
 }
 const cgHM = (iso) => { const d = new Date(iso); return String(d.getHours()).padStart(2, '0') + ':' + String(d.getMinutes()).padStart(2, '0'); };
 function cgTomorrowRows() {
-  const day = addDays(1); const evs = (cgTmrEvs || []).filter((e) => e.date === day); const used = new Set();
-  const rows = S.cgLeads.filter((l) => l.meetingAt && isoDate(new Date(l.meetingAt)) === day && l.status !== 'lost').map((l) => {
-    const time = cgHM(l.meetingAt); const em = String(l.email || '').trim().toLowerCase();
-    const ev = evs.find((e) => !used.has(e.id) && e.meet && em && e.attendees.some((a) => String(a).toLowerCase() === em))
-      || evs.find((e) => !used.has(e.id) && e.meet && e.start === time && /calendly/i.test(e.desc + e.title));
+  const days = [todayISO(), addDays(1)];
+  const evs = (cgTmrEvs || []).filter((e) => days.includes(e.date)); const used = new Set();
+  const rows = S.cgLeads.filter((l) => l.meetingAt && days.includes(isoDate(new Date(l.meetingAt))) && l.status !== 'lost').map((l) => {
+    const day = isoDate(new Date(l.meetingAt)); const time = cgHM(l.meetingAt); const em = String(l.email || '').trim().toLowerCase();
+    const dayEvs = evs.filter((e) => e.date === day);
+    const ev = dayEvs.find((e) => !used.has(e.id) && e.meet && em && e.attendees.some((a) => String(a).toLowerCase() === em))
+      || dayEvs.find((e) => !used.has(e.id) && e.meet && e.start === time && /calendly/i.test(e.desc + e.title));
     if (ev) used.add(ev.id);
-    return { key: l.id, name: l.name || l.email || '—', phone: l.phone || '', time, link: l.meetingLink || (ev && ev.meet) || '' };
+    return { key: l.id, lead: l.id, day, name: l.name || l.email || '—', phone: l.phone || '', website: l.website || '', time, link: l.meetingLink || (ev && ev.meet) || '' };
   });
   /* Κρατήσεις Calendly στο ημερολόγιο που δεν έχουν (ακόμη) lead: εμφανίζονται κι αυτές, με τηλέφωνο αν υπάρχει στην περιγραφή */
   evs.filter((e) => !used.has(e.id) && e.meet && /calendly/i.test(e.desc)).forEach((e) => {
     const ph = (String(e.desc).replace(/<[^>]+>/g, ' ').match(/(?:\+|00)?\d[\d\s().-]{8,}\d/) || [''])[0];
-    rows.push({ key: 'ev-' + e.id, name: e.title || e.attendees[0] || '—', phone: ph, time: e.start, link: e.meet, cal: true });
+    rows.push({ key: 'ev-' + e.id, day: e.date, name: e.title || e.attendees[0] || '—', phone: ph, website: '', time: e.start, link: e.meet, cal: true });
   });
-  return rows.sort((a, b) => a.time.localeCompare(b.time));
+  /* οι σημερινές που έχουν ήδη περάσει (πάνω από 30') φεύγουν από τη λίστα */
+  const cut = (() => { const d = new Date(Date.now() - 30 * 60000); return cgHM(d.toISOString()); })();
+  return rows.filter((r) => r.day !== days[0] || r.time >= cut)
+    .sort((a, b) => (a.day + a.time).localeCompare(b.day + b.time));
 }
 function cgRenderTomorrow() {
   const box = $('cgTomorrow'); if (!box) return;
   cgTmrLoad(false);
-  const day = addDays(1); const rows = cgTomorrowRows(); const sent = cgWaSent();
+  const rows = cgTomorrowRows(); const sent = cgWaSent(); const vsent = cgVnSent();
   $('cgTmrN').textContent = rows.length;
-  const dayLbl = new Date(day + 'T12:00:00').toLocaleDateString('el-GR', { weekday: 'long', day: 'numeric', month: 'long' });
   const note = cgTmrBusy && !cgTmrEvs ? 'Διαβάζω το ημερολόγιο για τα links…' : cgTmrErr;
-  box.innerHTML = (rows.length ? `<table><thead><tr><th>Ώρα</th><th>Όνομα</th><th>Τηλέφωνο</th><th>Link κλήσης</th><th></th></tr></thead><tbody>${rows.map((r) => {
-    const ph = intlPhone(r.phone); const k = r.key + '|' + day; const done = sent.includes(k);
+  const help = '<div class="tmeta" style="padding:8px 12px">Για κάθε κλήση: <b>1) 🎙 voice note</b> (πάτα «Σενάριο», δες το site τους, γράψε στο WhatsApp/Viber) και <b>2) 💬 μήνυμα</b> με link + ώρα. Οι αυριανές ξαναπαίρνουν μήνυμα «σήμερα» το πρωί της κλήσης.</div>';
+  box.innerHTML = help + (rows.length ? `<table><thead><tr><th>Πότε</th><th>Όνομα</th><th>Τηλέφωνο</th><th>Link κλήσης</th><th>🎙 Voice note</th><th>💬 Μήνυμα</th></tr></thead><tbody>${rows.map((r) => {
+    const ph = intlPhone(r.phone); const k = r.key + '|' + r.day + '|' + todayISO(); const vk = r.key + '|' + r.day;
+    const done = sent.includes(k); const vdone = vsent.includes(vk);
     /* WhatsApp: ανοίγει με έτοιμο κείμενο. Viber: δεν δέχεται κείμενο μαζί με αριθμό, οπότε αντιγράφει το μήνυμα και ανοίγει τη συνομιλία (επικόλληση). */
-    const txt = cgWaText(r.time, r.link); const noLink = r.link ? '' : ' — δεν βρέθηκε link: στο μήνυμα μπαίνει [LINK], άλλαξέ το πριν το στείλεις';
-    const btn = ph ? `${done ? '<span class="chip plain" style="margin-right:6px">✓ Στάλθηκε</span>' : ''}<a class="btn small${done ? '' : ' primary'}" href="https://wa.me/${ph}?text=${encodeURIComponent(txt)}" target="_blank" rel="noopener" data-cgwa="${esc(k)}" title="Ανοίγει το WhatsApp με το μήνυμα έτοιμο${noLink}">WhatsApp</a>
-      <a class="btn small" href="viber://chat?number=%2B${ph}" data-cgwa="${esc(k)}" data-cgviber="${esc(txt)}" title="Αντιγράφει το μήνυμα και ανοίγει το Viber — επικόλλησέ το${noLink}">Viber</a>` : '<span class="tmeta">χωρίς τηλέφωνο</span>';
-    return `<tr><td style="white-space:nowrap"><b>${esc(r.time)}</b></td><td>${esc(r.name)}${r.cal ? '<div class="tmeta">μόνο στο ημερολόγιο</div>' : ''}</td>
+    const txt = cgWaText(r); const noLink = r.link ? '' : ' — δεν βρέθηκε link: στο μήνυμα μπαίνει [LINK], άλλαξέ το πριν το στείλεις';
+    const msgBtn = ph ? `${done ? '<span class="chip plain" style="margin-right:6px">✓ Στάλθηκε</span>' : ''}<a class="btn small${done ? '' : ' primary'}" href="https://wa.me/${ph}?text=${encodeURIComponent(txt)}" target="_blank" rel="noopener" data-cgwa="${esc(k)}" data-cglead="${esc(r.lead || '')}" title="Ανοίγει το WhatsApp με το μήνυμα έτοιμο${noLink}">WhatsApp</a>
+      <a class="btn small" href="viber://chat?number=%2B${ph}" data-cgwa="${esc(k)}" data-cglead="${esc(r.lead || '')}" data-cgviber="${esc(txt)}" title="Αντιγράφει το μήνυμα και ανοίγει το Viber — επικόλλησέ το${noLink}">Viber</a>` : '<span class="tmeta">χωρίς τηλέφωνο</span>';
+    const vnBtn = `<button class="btn small" data-cgvnscript="${esc(vk)}" title="Το σενάριο του voice note, με το όνομα, την ώρα και το site τους">📝 Σενάριο</button>`
+      + (ph ? ` <a class="btn small" href="https://wa.me/${ph}" target="_blank" rel="noopener" title="Ανοίγει τη συνομιλία στο WhatsApp για να γράψεις το voice note">WhatsApp</a> <a class="btn small" href="viber://chat?number=%2B${ph}" title="Ανοίγει τη συνομιλία στο Viber για να γράψεις το voice note">Viber</a>` : '')
+      + ` <button class="btn small${vdone ? '' : ' primary'}" data-cgvn="${esc(vk)}" title="Σημείωσε ότι το voice note στάλθηκε">${vdone ? '✓ Στάλθηκε' : 'Το έστειλα'}</button>`;
+    const when = `<b>${r.day === todayISO() ? 'Σήμερα' : 'Αύριο'} ${esc(r.time)}</b>`;
+    const site = cgSite(r.website);
+    const main = `<tr><td style="white-space:nowrap">${when}</td><td>${esc(r.name)}${r.cal ? '<div class="tmeta">μόνο στο ημερολόγιο</div>' : ''}${site ? `<div class="tmeta"><a href="${esc(/^https?:/.test(r.website) ? r.website : 'https://' + r.website)}" target="_blank" rel="noopener">${esc(site)}</a></div>` : ''}</td>
       <td style="white-space:nowrap">${r.phone ? esc(r.phone) : '—'}</td>
       <td>${r.link ? `<a href="${esc(r.link)}" target="_blank" rel="noopener">${esc(r.link.replace(/^https?:\/\//, ''))}</a>` : `<span class="tmeta" style="color:var(--crit)">${cgTmrBusy ? 'ψάχνω…' : 'δεν βρέθηκε'}</span>`}</td>
-      <td style="white-space:nowrap">${btn}</td></tr>`;
+      <td style="white-space:nowrap">${vnBtn}</td><td style="white-space:nowrap">${msgBtn}</td></tr>`;
+    const script = cgVnOpen === vk ? `<tr><td colspan="6" style="background:var(--bg2, #f6f6f6)"><div style="max-width:760px;line-height:1.55;padding:6px 4px"><div class="tmeta" style="margin-bottom:4px">🎙 Σενάριο voice note (30–45″, μίλα φυσικά, όχι διάβασμα). Συμπλήρωσε την [αγκύλη] αφού δεις το site/Instagram τους.</div>${esc(cgVoiceText(r))}</div></td></tr>` : '';
+    return main + script;
   }).join('')}</tbody></table>`
-    : `<div class="empty" style="padding:18px">Καμία κράτηση Calendly για αύριο (${esc(dayLbl)}).</div>`)
+    : `<div class="empty" style="padding:18px">Καμία κράτηση Calendly για σήμερα ή αύριο.</div>`)
     + (note ? `<div class="tmeta" style="padding:8px 12px">${esc(note)}</div>` : '');
 }
 $('cgTomorrow').addEventListener('click', (e) => {
+  const sc = e.target.closest('[data-cgvnscript]');
+  if (sc) { cgVnOpen = cgVnOpen === sc.dataset.cgvnscript ? '' : sc.dataset.cgvnscript; cgRenderTomorrow(); return; }
+  const vn = e.target.closest('[data-cgvn]');
+  if (vn) { cgLsMark('cg-vn-sent', vn.dataset.cgvn); cgRenderTomorrow(); return; }
   const a = e.target.closest('[data-cgwa]'); if (!a) return;
   if (a.dataset.cgviber) { try { navigator.clipboard.writeText(a.dataset.cgviber).catch(() => {}); } catch { /* ok */ } toast('Το μήνυμα αντιγράφηκε — επικόλλησέ το στο Viber.'); }
-  cgWaMark(a.dataset.cgwa); setTimeout(cgRenderTomorrow, 300);
+  cgLsMark('cg-wa-sent', a.dataset.cgwa);
+  if (a.dataset.cglead) { const id = a.dataset.cglead; setTimeout(() => cgPatchLead(id, { precallSentAt: new Date().toISOString() }), 300); }
+  else setTimeout(cgRenderTomorrow, 300);
 });
 $('cgTmrRefresh').onclick = () => { cgTmrLoad(true); cgRenderTomorrow(); };
 function renderCG() {
