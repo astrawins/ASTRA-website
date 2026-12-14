@@ -189,6 +189,7 @@ function render() {
   $('clinicName').textContent = c.name;
   $('testPill').classList.toggle('hide', c.sms_mode !== 'test');
   document.querySelectorAll('#nav button, #tabbar button').forEach((b) => b.classList.toggle('on', b.dataset.t === state.tab));
+  $('fab').classList.toggle('hide', state.tab === 'settings'); // στις ρυθμίσεις κάτω δεξιά είναι η «Αποθήκευση»
   ({ overview: viewOverview, reviews: viewReviews, contacts: viewContacts, reactivation: viewReactivation, settings: viewSettings })[state.tab]();
 }
 function skyHead(title, sub) { $('skyBody').innerHTML = `<div class="page-head"><h1>${title}</h1>${sub ? `<p>${sub}</p>` : ''}</div>`; }
