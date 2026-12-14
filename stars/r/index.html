@@ -147,7 +147,7 @@ const hello = m.first_name ? `${esc(m.first_name)}, ` : '';
 const cap = (h) => (hello ? h : h.charAt(0).toUpperCase() + h.slice(1));
 
 function foot() {
-  $('foot').innerHTML = `${t && !m.walkin ? `<button id="oo">Δεν θέλω άλλα μηνύματα</button>` : '<span></span>'}<span>astra stars</span>`;
+  $('foot').innerHTML = `${t && !m.walkin ? `<button id="oo">Δεν θέλω άλλα μηνύματα</button>` : '<span></span>'}<span><a href="/stars/aporrito/" style="color:inherit">Απόρρητο</a> · astra stars</span>`;
   const b = $('oo'); if (b) b.onclick = async () => { await sb.rpc('public_optout', { t }); b.outerHTML = '<span>Δεν θα λάβετε άλλα μηνύματα.</span>'; };
 }
 foot();
