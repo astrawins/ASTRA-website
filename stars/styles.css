@@ -530,3 +530,25 @@ body { background: var(--ground); }
   .big b { font-size: 96px; }
   .t-rate .dist { padding-top: 20px; }
 }
+
+/* Πρώτα βήματα */
+.t-onb { grid-column: 1 / -1; background: linear-gradient(120deg, #FFFDF9, #FFF4E0); }
+.t-onb .tile-head h2 { font-family: var(--serif); font-size: 24px; font-weight: 600; }
+.onb { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; }
+.onb-step { display: flex; align-items: flex-start; gap: 12px; text-align: left; white-space: normal; padding: 14px; min-height: 0; border-radius: 16px; background: var(--surface); box-shadow: inset 0 0 0 1px var(--line); font-weight: 400; line-height: 1.4; }
+.onb-step:hover { box-shadow: inset 0 0 0 1.5px var(--gold); }
+.onb-step b { display: block; font-size: 14.5px; font-weight: 650; }
+.onb-step small { display: block; font-size: 12.5px; color: var(--soft); margin-top: 3px; }
+.onb-n { flex: none; width: 28px; height: 28px; border-radius: 50%; display: grid; place-items: center; font-weight: 700; font-size: 13px; background: #F3E6D2; color: var(--gold-deep); }
+.onb-step.done { opacity: 0.6; }
+.onb-step.done .onb-n { background: var(--green); color: #fff; }
+.onb-step.done b { text-decoration: line-through; text-decoration-color: rgba(36, 27, 20, 0.35); }
+/* Διαχείριση */
+.phone-inline { display: flex; justify-content: center; margin: 18px 0 4px; }
+.phone-inline .phone { transform: scale(0.92); transform-origin: top center; }
+.ava.clinic-logo, span.ava[style] { color: #fff; overflow: hidden; }
+span.ava img { width: 100%; height: 100%; object-fit: cover; }
+@media (max-width: 860px) {
+  .tabbar { grid-template-columns: none; grid-auto-flow: column; grid-auto-columns: 1fr; }
+  .onb { grid-template-columns: 1fr; }
+}

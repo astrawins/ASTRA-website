@@ -39,6 +39,8 @@ const P = {
   alert: '<path d="M12 3.5 2.5 20h19z"/><path d="M12 10v4M12 17h.01"/>',
   upload: '<path d="M12 15V4M7.5 8.5 12 4l4.5 4.5"/><path d="M4 15v3.5A1.5 1.5 0 0 0 5.5 20h13a1.5 1.5 0 0 0 1.5-1.5V15"/>',
   download: '<path d="M12 4v11M7.5 10.5 12 15l4.5-4.5"/><path d="M4 15v3.5A1.5 1.5 0 0 0 5.5 20h13a1.5 1.5 0 0 0 1.5-1.5V15"/>',
+  admin: '<path d="M12 3.5 19.5 6v5.5c0 4.4-3.1 8.1-7.5 9-4.4-.9-7.5-4.6-7.5-9V6z"/><path d="m9 12 2 2 4-4"/>',
+  mail: '<rect x="3.5" y="5.5" width="17" height="13" rx="2"/><path d="m4 7 8 6 8-6"/>',
   plus: '<path d="M12 5v14M5 12h14"/>',
   logout: '<path d="M14 4h4.5A1.5 1.5 0 0 1 20 5.5v13a1.5 1.5 0 0 1-1.5 1.5H14"/><path d="M10 16.5 5.5 12 10 7.5M5.5 12H15"/>',
   qr: '<rect x="3.5" y="3.5" width="6.5" height="6.5" rx="1"/><rect x="14" y="3.5" width="6.5" height="6.5" rx="1"/><rect x="3.5" y="14" width="6.5" height="6.5" rx="1"/><path d="M14 14h2.5v2.5H14zM18 18h2.5v2.5H18zM14 20.5h1M20.5 14v1"/>',
@@ -140,6 +142,9 @@ async function boot() {
   const { data: clinics, error } = await sb.from('clinics').select('*').order('name');
   if (error) { toast(error.message, 'alert'); return; }
   state.clinics = clinics || [];
+  const { data: adm } = await sb.from('admins').select('user_id').eq('user_id', session.user.id).maybeSingle();
+  state.isAdmin = !!adm;
+  if (state.isAdmin && !TABS.some((t) => t[0] === 'admin')) TABS.push(['admin', 'Astra', 'admin']);
   if (!state.clinics.length) { showLogin(); $('loginMsg').textContent = 'Ο λογαριασμός δεν είναι συνδεδεμένος με κλινική.'; return; }
   const saved = localStorage.getItem('rv_clinic');
   state.clinic = state.clinics.find((c) => c.id === saved) || state.clinics[0];
@@ -196,7 +201,8 @@ function render() {
   $('testPill').classList.toggle('hide', c.sms_mode !== 'test');
   document.querySelectorAll('#nav button, #tabbar button').forEach((b) => b.classList.toggle('on', b.dataset.t === state.tab));
   $('fab').classList.toggle('hide', state.tab === 'settings'); // στις ρυθμίσεις κάτω δεξιά είναι η «Αποθήκευση»
-  ({ overview: viewOverview, reviews: viewReviews, contacts: viewContacts, reactivation: viewReactivation, settings: viewSettings })[state.tab]();
+  if (state.tab === 'admin' && !state.isAdmin) state.tab = 'overview';
+  ({ overview: viewOverview, reviews: viewReviews, contacts: viewContacts, reactivation: viewReactivation, settings: viewSettings, admin: viewAdmin })[state.tab]();
   live();
 }
 
@@ -367,7 +373,20 @@ async function viewOverview() {
   const gp = Math.min(1, wNow / goal), R = 54, C = 2 * Math.PI * R;
   const dayLeft = 7 - ((new Date().getDay() + 6) % 7);
 
+  const steps = [
+    ['brand', 'Λογότυπο και χρώμα', 'Για να αναγνωρίζει ο πελάτης την κλινική σας.', !!c.logo_data, () => { state.tab = 'settings'; render(); }],
+    ['google', 'Link κριτικής Google', 'Για να καταλήγουν οι ευχαριστημένοι στη Google.', !!c.google_review_url, () => { state.tab = 'settings'; render(); }],
+    ['qr', 'Αφίσα QR στο γκισέ', 'Κριτικές χωρίς μήνυμα, από όποιον περιμένει.', localStorage.getItem('rv_poster_' + c.id) === '1', openQrSheet],
+    ['first', 'Το πρώτο αίτημα κριτικής', 'Στείλτε το σε έναν πελάτη που μόλις έφυγε ευχαριστημένος.', all.length > 0, () => openComposer()],
+  ];
+  const left = steps.filter((x) => !x[3]).length;
+  const onboard = left && localStorage.getItem('rv_onb_' + c.id) !== 'x' ? `<section class="tile t-onb">
+    <div class="tile-head"><h2>Ξεκινήστε σε ${steps.length} βήματα</h2><span class="tile-lab">${steps.length - left} από ${steps.length}</span><button class="quiet sm" id="onbX" aria-label="Απόκρυψη">${ic('x')}</button></div>
+    <div class="onb">${steps.map(([k, t, d, done], i) => `<button class="onb-step ${done ? 'done' : ''}" data-k="${k}"><span class="onb-n">${done ? ic('check') : i + 1}</span><span><b>${t}</b><small>${d}</small></span></button>`).join('')}</div>
+  </section>` : '';
+
   $('view').innerHTML = `<div class="bento">
+    ${onboard}
     <section class="tile t-rate">
       <div class="tile-lab">Μέση βαθμολογία · ${pLabel}</div>
       <div class="big"><b class="num" id="avgNum" ${rated.length ? '' : 'style="opacity:.25"'}>${rated.length ? nf1(reduced ? avg : 0) : '0,0'}</b><span class="outof">/5</span></div>
@@ -422,6 +441,8 @@ async function viewOverview() {
   </div>`;
 
   wireItems($('alarms'));
+  $('onbX') && ($('onbX').onclick = () => { localStorage.setItem('rv_onb_' + c.id, 'x'); viewOverview(); });
+  document.querySelectorAll('.onb-step').forEach((b) => (b.onclick = () => steps.find((x) => x[0] === b.dataset.k)[4]()));
   $('allAlarms') && ($('allAlarms').onclick = () => { state.filter = 'open'; state.tab = 'reviews'; render(); });
   $('praise').onclick = (e) => { const b = e.target.closest('[data-story]'); if (b) makeStory(all.find((m) => m.id === b.dataset.story), b); };
   $('nudge') && ($('nudge').onclick = () => { state.filter = 'remind'; state.tab = 'reviews'; render(); });
@@ -873,7 +894,8 @@ async function loadCampaigns() {
 let QR;
 async function qrSvg(text) { QR ||= (await import('https://esm.sh/qrcode@1.5.4')).default; return QR.toString(text, { type: 'svg', margin: 1, errorCorrectionLevel: 'M', color: { dark: '#19130E', light: '#FFFFFF' } }); }
 async function renderQr(el) { if (!el) return; try { el.innerHTML = await qrSvg(walkinUrl()); } catch { el.innerHTML = '<p class="hint">Δεν φόρτωσε το QR.</p>'; } }
-async function printPoster() {
+async function printPoster(...a) { localStorage.setItem('rv_poster_' + state.clinic.id, '1'); return printPosterInner(...a); }
+async function printPosterInner() {
   const c = state.clinic, svg = await qrSvg(walkinUrl());
   const w = window.open('', '_blank'); if (!w) { toast('Ο browser μπλόκαρε το νέο παράθυρο.', 'alert'); return; }
   w.document.write(`<!DOCTYPE html><html lang="el"><head><meta charset="utf-8"><title>${esc(c.name)} · Αφίσα κριτικών</title>
@@ -935,6 +957,101 @@ async function makeStory(m, btn) {
   if (navigator.canShare?.({ files: [file] })) { try { await navigator.share({ files: [file] }); return; } catch (e) { if (e.name === 'AbortError') return; } }
   const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = file.name; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 2000);
   toast('Η εικόνα κατέβηκε. Ανεβάστε τη στο story.', 'share');
+}
+
+// ---------- Astra: κλινικές, πρόσβαση, αιτήματα παρουσίασης (μόνο διαχειριστές) ----------
+async function adminCall(body) {
+  const { data: { session } } = await sb.auth.getSession();
+  const r = await fetch(`${SUPABASE_URL}/functions/v1/stars-admin`, { method: 'POST', headers: { 'Content-Type': 'application/json', apikey: SUPABASE_ANON_KEY, Authorization: 'Bearer ' + session.access_token }, body: JSON.stringify(body) });
+  const j = await r.json().catch(() => ({}));
+  if (!r.ok || j.error) throw new Error(j.error || 'Κάτι πήγε στραβά.');
+  return j;
+}
+function accessMessage(name, link) {
+  return `Καλησπέρα! Ο λογαριασμός σας στο Astra Stars για την ${name} είναι έτοιμος. Πατήστε εδώ για να ορίσετε τον κωδικό σας και να μπείτε: ${link}\n\nΜετά θα μπαίνετε από astramarketing.gr/stars με το email σας.`;
+}
+function showAccessLink(name, email, link) {
+  const msg = accessMessage(name, link);
+  sheetShell('Το link πρόσβασης είναι έτοιμο', `Στείλτε το στον/στην ${esc(email)}. Ισχύει για μία χρήση: με αυτό ορίζει τον κωδικό του/της.`,
+    `<div class="phone-inline">${phoneMock(msg)}</div>
+    <div class="send-row"><button class="wa" id="alWa">${ic('wa')}WhatsApp</button><button class="pri" id="alMail">${ic('mail')}Email</button></div>
+    <button class="ghost" id="alCopy" style="width:100%;margin-top:10px">${ic('copy')}Αντιγραφή μηνύματος</button>`);
+  $('alWa').onclick = () => window.open('https://wa.me/?text=' + encodeURIComponent(msg), '_blank');
+  $('alMail').onclick = () => { location.href = `mailto:${email}?subject=${encodeURIComponent('Ο λογαριασμός σας στο Astra Stars')}&body=${encodeURIComponent(msg)}`; };
+  $('alCopy').onclick = async () => { await navigator.clipboard.writeText(msg); toast('Το μήνυμα αντιγράφηκε.'); };
+}
+function openNewClinic(pre = {}) {
+  sheetShell('Νέα κλινική', 'Δημιουργεί τον λογαριασμό και βγάζει link πρόσβασης για τον υπεύθυνο. Δεν στέλνεται τίποτα αυτόματα.',
+    `<label for="ncName">Όνομα κλινικής</label><input id="ncName" value="${esc(pre.business || '')}" placeholder="π.χ. Healthy Derma Κηφισιά">
+    <label for="ncEmail">Email υπεύθυνου</label><input id="ncEmail" type="email" inputmode="email" autocomplete="off" value="${esc(pre.email || '')}" placeholder="name@clinic.gr">
+    <button class="gold" id="ncGo" style="width:100%;margin-top:22px;min-height:50px">Δημιουργία και link πρόσβασης</button>`);
+  $('ncGo').onclick = async () => {
+    const name = $('ncName').value.trim(), email = $('ncEmail').value.trim();
+    if (!name) return toast('Γράψτε το όνομα της κλινικής.', 'alert');
+    if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) return toast('Γράψτε σωστό email.', 'alert');
+    $('ncGo').disabled = true; $('ncGo').textContent = 'Δημιουργία…';
+    try {
+      const j = await adminCall({ action: 'create', name, email });
+      const { data } = await sb.from('clinics').select('*').order('name'); state.clinics = data || state.clinics;
+      if (pre.id) await sb.from('demo_requests').update({ handled: true }).eq('id', pre.id);
+      showAccessLink(name, email, j.link); viewAdmin();
+    } catch (e) { toast(e.message, 'alert'); $('ncGo').disabled = false; $('ncGo').textContent = 'Δημιουργία και link πρόσβασης'; }
+  };
+}
+function openAccess(c) {
+  sheetShell('Link πρόσβασης', `Για νέο μέλος της ${esc(c.name)} ή για κάποιον που ξέχασε τον κωδικό του.`,
+    `<label for="acEmail">Email</label><input id="acEmail" type="email" inputmode="email" autocomplete="off" placeholder="name@clinic.gr">
+    <div class="segs" style="margin-top:14px"><label class="switch"><input type="checkbox" id="acStaff">Προσωπικό (όχι υπεύθυνος)</label></div>
+    <button class="gold" id="acGo" style="width:100%;margin-top:20px;min-height:50px">Βγάλε link</button>`);
+  $('acGo').onclick = async () => {
+    const email = $('acEmail').value.trim();
+    if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) return toast('Γράψτε σωστό email.', 'alert');
+    $('acGo').disabled = true;
+    try { const j = await adminCall({ action: 'invite', clinic_id: c.id, email, role: $('acStaff').checked ? 'staff' : 'owner' }); showAccessLink(c.name, email, j.link); }
+    catch (e) { toast(e.message, 'alert'); $('acGo').disabled = false; }
+  };
+}
+async function viewAdmin() {
+  skyHead('Κλινικές', 'Μόνο για την Astra: νέοι πελάτες, links πρόσβασης και αιτήματα παρουσίασης από τη σελίδα.');
+  $('view').innerHTML = `<div class="panel"><div class="skel" style="height:220px"></div></div>`;
+  const since = new Date(Date.now() - 30 * 864e5).toISOString();
+  const [{ data: clinics }, msgs, { data: reqs }, { data: members }] = await Promise.all([
+    sb.from('clinics').select('id,name,brand_color,logo_data,created_at,google_review_url,sms_mode').order('created_at', { ascending: false }),
+    fetchAll(() => sb.from('messages').select('clinic_id,rating,created_at,kind').gte('created_at', since)),
+    sb.from('demo_requests').select('*').order('created_at', { ascending: false }).limit(50),
+    sb.from('clinic_users').select('clinic_id,role'),
+  ]);
+  if (state.tab !== 'admin') return;
+  const st = (id) => { const m = msgs.filter((x) => x.clinic_id === id && x.kind === 'review'), r = m.filter((x) => x.rating); return { n: m.length, r: r.length, avg: r.length ? r.reduce((a, x) => a + x.rating, 0) / r.length : 0 }; };
+  const open = (reqs || []).filter((x) => !x.handled);
+  $('view').innerHTML = `
+  ${open.length ? `<section class="panel"><div class="panel-head"><h2>Αιτήματα παρουσίασης</h2><span class="count" style="background:var(--gold);color:var(--night)">${open.length}</span></div>
+    <div class="feed" id="reqs">${open.map((x) => `<div class="item" data-id="${x.id}"><span class="ava">${esc(initials(x.name))}</span><div><div class="who">${esc(x.name)}${x.business ? ` <span class="chip">${esc(x.business)}</span>` : ''}</div>
+      <div class="meta"><a href="tel:${esc(x.phone)}">${esc(x.phone)}</a>${x.email ? ` · <a href="mailto:${esc(x.email)}">${esc(x.email)}</a>` : ''} · ${ago(x.created_at)}</div>${x.note ? `<p class="say">${esc(x.note)}</p>` : ''}</div>
+      <div class="acts"><button class="gold sm" data-act="make">${ic('plus')}Λογαριασμός</button><button class="ghost sm" data-act="done">${ic('check')}Έγινε</button></div></div>`).join('')}</div></section>` : ''}
+  <section class="panel">
+    <div class="panel-head"><h2>Κλινικές (${clinics.length})</h2><button class="gold sm" id="newClinic">${ic('plus')}Νέα κλινική</button></div>
+    <div class="feed" id="cls">${clinics.map((c) => { const s0 = st(c.id), mem = (members || []).filter((m) => m.clinic_id === c.id).length; return `<div class="item" data-id="${c.id}">${logoHtml(c, 'ava')}<div>
+      <div class="who">${esc(c.name)} ${!c.google_review_url ? '<span class="chip bad">χωρίς link Google</span>' : ''} ${mem ? `<span class="chip">${mem} ${mem === 1 ? 'χρήστης' : 'χρήστες'}</span>` : '<span class="chip bad">χωρίς χρήστη</span>'}</div>
+      <div class="meta">30 μέρες: ${s0.n} αιτήματα · ${s0.r} βαθμολογίες${s0.r ? ` · ${nf1(s0.avg)}★` : ''} · από ${new Date(c.created_at).toLocaleDateString('el-GR')}</div></div>
+      <div class="acts"><button class="ghost sm" data-act="open">Άνοιγμα</button><button class="ghost sm" data-act="access">${ic('link')}Link πρόσβασης</button></div></div>`; }).join('')}</div>
+  </section>
+  <p class="hint" style="text-align:center">Για παρουσίαση σε πελάτη: ανοίξτε την «Κλινική Αισθητικής DEMO». Όλα τα δεδομένα της είναι πλασματικά.</p>`;
+  $('newClinic').onclick = () => openNewClinic();
+  $('cls').onclick = (e) => {
+    const b = e.target.closest('button[data-act]'); if (!b) return;
+    const c = clinics.find((x) => x.id === b.closest('.item').dataset.id);
+    if (b.dataset.act === 'access') return openAccess(c);
+    state.clinic = state.clinics.find((x) => x.id === c.id) || state.clinic; localStorage.setItem('rv_clinic', state.clinic.id); state.reviews = null;
+    if ($('clinicSel')) $('clinicSel').value = state.clinic.id;
+    state.tab = 'overview'; render();
+  };
+  $('reqs') && ($('reqs').onclick = async (e) => {
+    const b = e.target.closest('button[data-act]'); if (!b) return;
+    const x = open.find((y) => y.id === b.closest('.item').dataset.id);
+    if (b.dataset.act === 'make') return openNewClinic(x);
+    await sb.from('demo_requests').update({ handled: true }).eq('id', x.id); viewAdmin();
+  });
 }
 
 // ---------- Ρυθμίσεις ----------
