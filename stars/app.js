@@ -1,4 +1,4 @@
-// Astra Reviews: dashboard κλινικής (κριτικές + reactivation). Vanilla JS + Supabase.
+// Astra Stars: dashboard κλινικής (κριτικές + reactivation). Vanilla JS + Supabase.
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2';
 import { SUPABASE_URL, SUPABASE_ANON_KEY } from './config.js';
 
@@ -8,10 +8,65 @@ const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const dm = (d) => (d ? new Date(d).toLocaleDateString('el-GR', { day: 'numeric', month: 'short', year: '2-digit' }) : '–');
 const dt = (d) => (d ? new Date(d).toLocaleString('el-GR', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }) : '–');
-const stars = (n) => (n ? '★'.repeat(n) + '☆'.repeat(5 - n) : '');
-function toast(msg) { const t = document.createElement('div'); t.className = 'toast'; t.textContent = msg; document.body.appendChild(t); setTimeout(() => t.remove(), 2600); }
+const nf1 = (n) => n.toLocaleString('el-GR', { minimumFractionDigits: 1, maximumFractionDigits: 1 });
+const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
+function ago(d) {
+  if (!d) return '–';
+  const s = (Date.now() - new Date(d)) / 1000;
+  if (s < 60) return 'μόλις τώρα';
+  if (s < 3600) return `πριν ${Math.floor(s / 60)}′`;
+  if (s < 86400) return `πριν ${Math.floor(s / 3600)} ώρ.`;
+  const days = Math.floor(s / 86400);
+  if (days < 30) return days === 1 ? 'χθες' : `πριν ${days} μέρες`;
+  const mo = Math.floor(days / 30.4);
+  if (mo < 12) return mo === 1 ? 'πριν 1 μήνα' : `πριν ${mo} μήνες`;
+  const y = Math.floor(mo / 12); return y === 1 ? 'πριν 1 χρόνο' : `πριν ${y} χρόνια`;
+}
 
-const state = { user: null, clinics: [], clinic: null, tab: 'reviews' };
+// ---------- Εικονίδια (ένα σύνολο, ίδιο πάχος) ----------
+const STAR = 'M12 2.8l2.7 5.6 6.1.9-4.4 4.3 1 6.1L12 16.9l-5.4 2.8 1-6.1-4.4-4.3 6.1-.9z';
+const P = {
+  overview: '<path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/>',
+  reviews: '<path d="M21 12a8 8 0 0 1-11.6 7.1L4 20.5l1.4-4.9A8 8 0 1 1 21 12z"/><path d="M9.5 10.5h5M9.5 13.5h3"/>',
+  contacts: '<circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c.6-3.6 3.3-5.5 6.5-5.5s5.9 1.9 6.5 5.5"/><path d="M16 4.6a3.5 3.5 0 0 1 0 6.8M18.5 14.8c1.7.7 2.8 2.4 3 5.2"/>',
+  reactivation: '<path d="M20 11a8 8 0 0 0-14.5-4.6L4 8"/><path d="M4 3.5V8h4.5"/><path d="M4 13a8 8 0 0 0 14.5 4.6L20 16"/><path d="M20 20.5V16h-4.5"/>',
+  settings: '<path d="M4 6h10M18 6h2M4 12h4M12 12h8M4 18h12M20 18h0"/><circle cx="16" cy="6" r="2"/><circle cx="10" cy="12" r="2"/><circle cx="18" cy="18" r="2"/>',
+  sms: '<path d="M4 5.5h16a1.5 1.5 0 0 1 1.5 1.5v9a1.5 1.5 0 0 1-1.5 1.5H9l-4.5 3.5V17.5H4A1.5 1.5 0 0 1 2.5 16V7A1.5 1.5 0 0 1 4 5.5z"/><path d="M7.5 11.5h.01M12 11.5h.01M16.5 11.5h.01"/>',
+  wa: '<path d="M3.5 20.5l1.3-4.2A8.5 8.5 0 1 1 8 19.4z"/><path d="M9 8.5c0 3.6 2.9 6.5 6.5 6.5l1-1.6-2-1-1 1c-1.2-.5-2.4-1.7-2.9-2.9l1-1-1-2z"/>',
+  phone: '<path d="M5 3.5h3.2l1.6 4.3-2.3 1.4a11 11 0 0 0 5.3 5.3l1.4-2.3 4.3 1.6V17a2.5 2.5 0 0 1-2.7 2.5C9.9 19 5 14.1 4.5 6.2A2.5 2.5 0 0 1 5 3.5z"/>',
+  check: '<path d="M4.5 12.5l4.5 4.5L19.5 6.5"/>',
+  alert: '<path d="M12 3.5 2.5 20h19z"/><path d="M12 10v4M12 17h.01"/>',
+  upload: '<path d="M12 15V4M7.5 8.5 12 4l4.5 4.5"/><path d="M4 15v3.5A1.5 1.5 0 0 0 5.5 20h13a1.5 1.5 0 0 0 1.5-1.5V15"/>',
+  download: '<path d="M12 4v11M7.5 10.5 12 15l4.5-4.5"/><path d="M4 15v3.5A1.5 1.5 0 0 0 5.5 20h13a1.5 1.5 0 0 0 1.5-1.5V15"/>',
+  plus: '<path d="M12 5v14M5 12h14"/>',
+  logout: '<path d="M14 4h4.5A1.5 1.5 0 0 1 20 5.5v13a1.5 1.5 0 0 1-1.5 1.5H14"/><path d="M10 16.5 5.5 12 10 7.5M5.5 12H15"/>',
+  qr: '<rect x="3.5" y="3.5" width="6.5" height="6.5" rx="1"/><rect x="14" y="3.5" width="6.5" height="6.5" rx="1"/><rect x="3.5" y="14" width="6.5" height="6.5" rx="1"/><path d="M14 14h2.5v2.5H14zM18 18h2.5v2.5H18zM14 20.5h1M20.5 14v1"/>',
+  print: '<path d="M7 9V3.5h10V9"/><rect x="3.5" y="9" width="17" height="7.5" rx="1.5"/><path d="M7 14h10v6.5H7z"/>',
+  copy: '<rect x="8" y="8" width="12" height="12" rx="2"/><path d="M16 8V5.5A1.5 1.5 0 0 0 14.5 4h-9A1.5 1.5 0 0 0 4 5.5v9A1.5 1.5 0 0 0 5.5 16H8"/>',
+  search: '<circle cx="11" cy="11" r="6.5"/><path d="M20 20l-4.3-4.3"/>',
+  x: '<path d="M6 6l12 12M18 6 6 18"/>',
+  link: '<path d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1"/><path d="M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1"/>',
+  google: '<path d="M20 12.2c0-.6 0-1.1-.1-1.7H12v3.3h4.5a3.9 3.9 0 0 1-1.7 2.5v2h2.7c1.6-1.4 2.5-3.6 2.5-6.1z"/><path d="M12 20.5c2.3 0 4.2-.8 5.5-2.1l-2.7-2a5 5 0 0 1-7.5-2.7H4.6v2.1A8.5 8.5 0 0 0 12 20.5z"/><path d="M7.3 13.7a5 5 0 0 1 0-3.4V8.2H4.6a8.5 8.5 0 0 0 0 7.6z"/><path d="M12 6.9c1.3 0 2.4.4 3.3 1.3l2.4-2.4A8.5 8.5 0 0 0 4.6 8.2l2.7 2.1A5 5 0 0 1 12 6.9z"/>',
+};
+const ic = (k, cls = '') => `<svg class="i ${cls}" viewBox="0 0 24 24" aria-hidden="true">${P[k]}</svg>`;
+const starSvg = (cls = '') => `<svg viewBox="0 0 24 24" class="${cls}" aria-hidden="true"><path d="${STAR}"/></svg>`;
+const miniStars = (n) => `<span class="mini-stars" aria-label="${n} από 5">${[1, 2, 3, 4, 5].map((i) => starSvg(i <= n ? 'on' : '')).join('')}</span>`;
+function toast(msg, icon = 'check') { document.querySelectorAll('.toast').forEach((t) => t.remove()); const t = document.createElement('div'); t.className = 'toast'; t.setAttribute('role', 'status'); t.innerHTML = ic(icon) + `<span>${esc(msg)}</span>`; document.body.appendChild(t); setTimeout(() => t.remove(), 2800); }
+
+// Αστερόσκονη του ουρανού: λίγα, σταθερά (seeded) τετράκτινα αστέρια
+function starField(el, n = 14) {
+  let seed = 7; const rnd = () => ((seed = (seed * 9301 + 49297) % 233280) / 233280);
+  el.innerHTML = Array.from({ length: n }, () => {
+    const s = 4 + rnd() * 9, x = rnd() * 100, y = rnd() * 100, d = -rnd() * 26, o = 0.18 + rnd() * 0.5;
+    return `<svg viewBox="0 0 24 24" style="left:${x}%;top:${y}%;width:${s}px;height:${s}px;opacity:${o};animation-delay:${d}s"><path d="M12 0c.9 6.6 4.5 10.2 12 12-7.5 1.8-11.1 5.4-12 12-.9-6.6-4.5-10.2-12-12C7.5 10.2 11.1 6.6 12 0z"/></svg>`;
+  }).join('');
+}
+
+const TABS = [
+  ['overview', 'Σύνοψη', 'overview'], ['reviews', 'Κριτικές', 'reviews'], ['contacts', 'Πελάτες', 'contacts'],
+  ['reactivation', 'Επαναφορά', 'reactivation'], ['settings', 'Ρυθμίσεις', 'settings'],
+];
+const state = { user: null, clinics: [], clinic: null, tab: localStorage.getItem('rv_tab') || 'overview', period: 30, reviews: null, filter: 'all', q: '' };
 
 // ---------- Βοηθητικά ----------
 export function normPhone(raw) {
@@ -27,13 +82,12 @@ export function normPhone(raw) {
   return '';
 }
 const isMobile = (p) => /^\+3069\d{8}$/.test(p) || (/^\+\d{10,15}$/.test(p) && !p.startsWith('+30'));
+const prettyPhone = (p) => (p && p.startsWith('+30') ? p.slice(3).replace(/(\d{3})(\d{3})(\d{4})/, '$1 $2 $3') : p || '');
 
 export function parseDate(v) {
   if (v == null || v === '') return null;
   if (v instanceof Date && !isNaN(v)) return v.toISOString().slice(0, 10);
-  if (typeof v === 'number' && v > 20000 && v < 80000) { // Excel serial
-    const d = new Date(Date.UTC(1899, 11, 30) + v * 86400000); return d.toISOString().slice(0, 10);
-  }
+  if (typeof v === 'number' && v > 20000 && v < 80000) { const d = new Date(Date.UTC(1899, 11, 30) + v * 86400000); return d.toISOString().slice(0, 10); }
   const s = String(v).trim();
   let m = s.match(/^(\d{4})-(\d{1,2})-(\d{1,2})/);
   if (m) return `${m[1]}-${m[2].padStart(2, '0')}-${m[3].padStart(2, '0')}`;
@@ -44,187 +98,414 @@ export function parseDate(v) {
 function token() { const b = crypto.getRandomValues(new Uint8Array(9)); return btoa(String.fromCharCode(...b)).replace(/\+/g, '-').replace(/\//g, '_'); }
 function fill(tpl, contact, link) {
   return tpl.replaceAll('{όνομα}', (contact.name || '').split(' ')[0] || '').replaceAll('{κλινική}', state.clinic.name).replaceAll('{link}', link)
-    .replace(/\s+,/g, ',').replace(/ {2,}/g, ' ').trim();
+    .replace(/\s+,/g, ',').replace(/\s+!/g, '!').replace(/ {2,}/g, ' ').trim();
 }
 function smsParts(text) { const gsm = /^[\x20-\x7E\n€]*$/.test(text); const per = gsm ? 160 : 70; const multi = gsm ? 153 : 67; return text.length <= per ? 1 : Math.ceil(text.length / multi); }
 const linkFor = (t) => `${location.origin}/stars/r/?t=${t}`;
+const walkinUrl = () => `${location.origin}/stars/r/?c=${state.clinic.id}`;
+const initials = (name) => (name || '').trim().split(/\s+/).slice(0, 2).map((w) => w[0] || '').join('').toUpperCase() || '·';
 
 async function fetchAll(q) { // σελιδοποίηση πάνω από 1000 γραμμές
   const out = []; for (let from = 0; ; from += 1000) { const { data, error } = await q().range(from, from + 999); if (error) throw error; out.push(...data); if (data.length < 1000) break; } return out;
 }
+function logoHtml(c, cls = 'clinic-logo') {
+  return `<span class="${cls}" style="background:${esc(c.brand_color || '#241B14')}">${c.logo_data ? `<img src="${esc(c.logo_data)}" alt="">` : esc(initials(c.name))}</span>`;
+}
+
+// Προεπισκόπηση σε κινητό
+function phoneMock(text, c = state.clinic) {
+  const html = esc(text).replace(/(https?:\/\/\S+)/g, '<a>$1</a>');
+  const parts = smsParts(text);
+  return `<div class="phone"><div class="scr">
+    <div class="ph-top">${logoHtml(c)}<b>${esc(c.sender_name || c.name)}</b></div>
+    <div class="ph-body"><div class="when">Τώρα</div><div class="bubble">${html}</div></div>
+    <div class="meta2">${text.length} χαρακτήρες · ${parts} SMS${parts > 1 ? ' (αν φύγει από πάροχο)' : ''}</div>
+  </div></div>`;
+}
 
 // ---------- Auth ----------
 async function boot() {
-  if (SUPABASE_URL.includes('YOUR-PROJECT')) { document.body.innerHTML = '<div class="login"><div class="card"><h2>Astra Stars</h2><p class="soft">Ετοιμάζεται. Σύντομα κοντά σας.</p></div></div>'; return; }
+  if (SUPABASE_URL.includes('YOUR-PROJECT')) { $('login').classList.remove('hide'); $('loginInner').innerHTML = '<h1>Ετοιμάζεται.</h1><p class="lede">Σύντομα κοντά σας.</p>'; return; }
   const { data: { session } } = await sb.auth.getSession();
   const needPw = /type=(invite|recovery)/.test(INIT_HASH) || sessionStorage.getItem('rv_setpw') === '1';
   if (session && needPw) { sessionStorage.setItem('rv_setpw', '1'); history.replaceState(null, '', location.pathname); return showSetPassword(); }
-  if (!session) { $('login').classList.remove('hide'); return; }
+  if (!session) return showLogin();
   state.user = session.user;
   const { data: clinics, error } = await sb.from('clinics').select('*').order('name');
-  if (error) { toast(error.message); return; }
+  if (error) { toast(error.message, 'alert'); return; }
   state.clinics = clinics || [];
-  if (!state.clinics.length) { $('login').classList.remove('hide'); $('loginMsg').textContent = 'Ο λογαριασμός δεν είναι συνδεδεμένος με κλινική.'; return; }
+  if (!state.clinics.length) { showLogin(); $('loginMsg').textContent = 'Ο λογαριασμός δεν είναι συνδεδεμένος με κλινική.'; return; }
   const saved = localStorage.getItem('rv_clinic');
   state.clinic = state.clinics.find((c) => c.id === saved) || state.clinics[0];
   if (state.clinics.length > 1) {
-    const sel = $('clinicSel'); sel.classList.remove('hide');
+    const sel = $('clinicSel'); sel.classList.remove('hide'); $('clinicName').classList.add('hide');
     sel.innerHTML = state.clinics.map((c) => `<option value="${c.id}">${esc(c.name)}</option>`).join('');
     sel.value = state.clinic.id;
-    sel.onchange = () => { state.clinic = state.clinics.find((c) => c.id === sel.value); localStorage.setItem('rv_clinic', sel.value); render(); };
+    sel.onchange = () => { state.clinic = state.clinics.find((c) => c.id === sel.value); state.reviews = null; localStorage.setItem('rv_clinic', sel.value); render(); };
   }
   $('login').classList.add('hide'); $('app').classList.remove('hide');
+  starField($('field'));
+  $('logout').innerHTML = ic('logout');
+  $('fab').innerHTML = ic('plus') + '<span>Ζήτα κριτική</span>';
+  $('fab').onclick = () => openComposer();
+  const navHtml = (withIcons) => TABS.map(([k, l, i]) => `<button data-t="${k}">${withIcons ? ic(i) : ''}${l}</button>`).join('');
+  $('nav').innerHTML = navHtml(false); $('tabbar').innerHTML = navHtml(true);
+  const onTab = (e) => { const b = e.target.closest('button[data-t]'); if (!b) return; state.tab = b.dataset.t; localStorage.setItem('rv_tab', state.tab); render(); scrollTo({ top: 0, behavior: reduced ? 'auto' : 'smooth' }); };
+  $('nav').onclick = onTab; $('tabbar').onclick = onTab;
   render();
 }
+function showLogin() { $('login').classList.remove('hide'); starField($('loginField'), 22); }
 $('loginBtn').onclick = async () => {
-  $('loginMsg').textContent = '';
+  $('loginMsg').textContent = ''; $('loginBtn').disabled = true;
   const { error } = await sb.auth.signInWithPassword({ email: $('em').value.trim(), password: $('pw').value });
-  if (error) { $('loginMsg').textContent = 'Λάθος email ή κωδικός.'; return; }
+  $('loginBtn').disabled = false;
+  if (error) { $('loginMsg').textContent = 'Λάθος email ή κωδικός. Δοκιμάστε ξανά ή πατήστε «Ξέχασα τον κωδικό».'; return; }
   boot();
 };
 function showSetPassword() {
-  $('app').classList.add('hide'); const box = $('login'); box.classList.remove('hide');
-  box.innerHTML = `<div class="card"><h2>Ορίστε τον κωδικό σας</h2><label for="np">Νέος κωδικός (τουλάχιστον 8 χαρακτήρες)</label><input id="np" type="password" autocomplete="new-password">
-    <div style="margin-top:14px"><button class="pri" id="npBtn" style="width:100%">Αποθήκευση</button></div><p class="soft small" id="npMsg"></p></div>`;
+  $('app').classList.add('hide'); showLogin();
+  $('loginInner').innerHTML = `<h1>Ορίστε τον κωδικό σας.</h1><p class="lede">Τουλάχιστον 8 χαρακτήρες. Θα τον χρησιμοποιείτε για να μπαίνετε.</p>
+    <label for="np">Νέος κωδικός</label><input id="np" type="password" autocomplete="new-password">
+    <button class="gold" id="npBtn">Αποθήκευση και είσοδος</button><p class="login-msg" id="npMsg" role="status"></p>`;
   $('npBtn').onclick = async () => {
-    const v = $('np').value; if (v.length < 8) { $('npMsg').textContent = 'Τουλάχιστον 8 χαρακτήρες.'; return; }
+    const v = $('np').value; if (v.length < 8) { $('npMsg').textContent = 'Χρειάζονται τουλάχιστον 8 χαρακτήρες.'; return; }
     const { error } = await sb.auth.updateUser({ password: v });
     if (error) { $('npMsg').textContent = error.message; return; }
     sessionStorage.removeItem('rv_setpw'); location.reload();
   };
 }
 $('forgot').onclick = async (e) => {
-  e.preventDefault(); const em = $('em').value.trim(); if (!em) { $('loginMsg').textContent = 'Γράψτε πρώτα το email σας.'; return; }
+  e.preventDefault(); const em = $('em').value.trim(); if (!em) { $('loginMsg').textContent = 'Γράψτε πρώτα το email σας και πατήστε ξανά.'; return; }
   await sb.auth.resetPasswordForEmail(em, { redirectTo: location.origin + '/stars/' });
-  $('loginMsg').textContent = 'Αν υπάρχει λογαριασμός, στείλαμε email για νέο κωδικό.';
+  $('loginMsg').textContent = 'Αν υπάρχει λογαριασμός, σας στείλαμε email για νέο κωδικό.';
 };
 $('pw').addEventListener('keydown', (e) => { if (e.key === 'Enter') $('loginBtn').click(); });
 $('logout').onclick = async () => { await sb.auth.signOut(); location.reload(); };
-$('tabs').onclick = (e) => { const b = e.target.closest('button[data-t]'); if (!b) return; state.tab = b.dataset.t; [...$('tabs').children].forEach((x) => x.classList.toggle('on', x === b)); render(); };
 
 function render() {
-  $('clinicName').textContent = state.clinic.name + (state.clinic.sms_mode === 'test' ? ' · δοκιμαστική λειτουργία' : '');
-  ({ reviews: viewReviews, contacts: viewContacts, reactivation: viewReactivation, settings: viewSettings })[state.tab]();
+  const c = state.clinic;
+  document.documentElement.style.setProperty('--brand', c.brand_color || '#241B14');
+  $('clinicLogo').outerHTML = logoHtml(c).replace('class="clinic-logo"', 'class="clinic-logo" id="clinicLogo"');
+  $('clinicName').textContent = c.name;
+  $('testPill').classList.toggle('hide', c.sms_mode !== 'test');
+  document.querySelectorAll('#nav button, #tabbar button').forEach((b) => b.classList.toggle('on', b.dataset.t === state.tab));
+  ({ overview: viewOverview, reviews: viewReviews, contacts: viewContacts, reactivation: viewReactivation, settings: viewSettings })[state.tab]();
+}
+function skyHead(title, sub) { $('skyBody').innerHTML = `<div class="page-head"><h1>${title}</h1>${sub ? `<p>${sub}</p>` : ''}</div>`; }
+
+// ---------- Δεδομένα κριτικών ----------
+async function loadReviews(force = false) {
+  if (state.reviews && !force) return state.reviews;
+  state.reviews = await fetchAll(() => sb.from('messages')
+    .select('id,token,status,channel,created_at,sent_at,opened_at,rating,comment,rated_at,google_clicked_at,handled_at,body,contact_id,contacts(name,phone)')
+    .eq('clinic_id', state.clinic.id).eq('kind', 'review').order('created_at', { ascending: false }));
+  return state.reviews;
+}
+const isSent = (m) => m.status === 'sent' || m.status === 'test';
+function inPeriod(list, days, offset = 0) {
+  if (!days) return offset ? [] : list;
+  const to = Date.now() - offset * days * 86400000, from = to - days * 86400000;
+  return list.filter((m) => { const t = +new Date(m.rated_at || m.created_at); return t > from && t <= to; });
 }
 
-// ---------- Αποστολή (δημιουργία μηνυμάτων) ----------
+// ---------- Σύνοψη ----------
+async function viewOverview() {
+  $('skyBody').innerHTML = `<section class="hero"><div><div class="skel" style="height:120px;max-width:340px;opacity:.12"></div></div><div class="skel" style="height:120px;opacity:.12"></div></section>`;
+  $('view').innerHTML = `<div class="panel"><div class="skel" style="height:90px"></div></div><div class="panel"><div class="skel" style="height:210px"></div></div>`;
+  let all;
+  try { all = await loadReviews(); } catch (e) { $('view').innerHTML = `<div class="panel">${esc(e.message)}</div>`; return; }
+  if (state.tab !== 'overview') return;
+  const days = state.period;
+  const cur = inPeriod(all, days), prev = inPeriod(all, days, 1);
+  const rated = cur.filter((m) => m.rating), prevRated = prev.filter((m) => m.rating);
+  const avg = rated.length ? rated.reduce((a, m) => a + m.rating, 0) / rated.length : 0;
+  const pavg = prevRated.length ? prevRated.reduce((a, m) => a + m.rating, 0) / prevRated.length : 0;
+  const dist = [5, 4, 3, 2, 1].map((s) => [s, rated.filter((m) => m.rating === s).length]);
+  const maxd = Math.max(1, ...dist.map((d) => d[1]));
+  const pLabel = { 7: '7 μέρες', 30: '30 μέρες', 90: '3 μήνες', 365: 'έτος', 0: 'από την αρχή' }[days];
+  const delta = rated.length && prevRated.length ? avg - pavg : null;
+
+  $('skyBody').innerHTML = `<section class="hero">
+    <div>
+      <div class="score">
+        <b class="num" id="avgNum">${rated.length ? nf1(reduced ? avg : 0) : '–'}</b>
+        <div class="of">
+          <div class="starrow" aria-label="${rated.length ? nf1(avg) : 'Καμία'} στα 5"><span class="base" style="display:flex;gap:4px">${[1, 2, 3, 4, 5].map(() => starSvg()).join('')}</span><span class="fillr" id="fillr" style="width:0">${[1, 2, 3, 4, 5].map(() => starSvg()).join('')}</span></div>
+          <span>${rated.length ? `${rated.length} ${rated.length === 1 ? 'βαθμολογία' : 'βαθμολογίες'} · ${pLabel}` : `Καμία βαθμολογία · ${pLabel}`}</span>
+        </div>
+      </div>
+      ${delta != null ? `<span class="delta ${delta > 0.05 ? 'up' : delta < -0.05 ? 'down' : ''}">${delta > 0.05 ? '▲' : delta < -0.05 ? '▼' : '='} ${nf1(Math.abs(delta))} από το προηγούμενο διάστημα</span>` : ''}
+      <div class="periods" id="periods">${[[7, '7 μέρες'], [30, '30 μέρες'], [90, '3 μήνες'], [365, 'Έτος'], [0, 'Όλα']].map(([d, l]) => `<button data-d="${d}" class="${d === days ? 'on' : ''}">${l}</button>`).join('')}</div>
+    </div>
+    <div class="dist">${dist.map(([s, n]) => `<div class="r ${s <= 2 ? 'low' : ''}"><span>${s} ${starSvg()}</span><span class="track"><i data-w="${(100 * n) / maxd}"></i></span><b class="num">${n}</b></div>`).join('')}</div>
+  </section>`;
+  $('periods').onclick = (e) => { const b = e.target.closest('button[data-d]'); if (!b) return; state.period = +b.dataset.d; viewOverview(); };
+
+  // Χωνί
+  const reqs = cur.filter((m) => m.channel !== 'qr' && isSent(m));
+  const opened = reqs.filter((m) => m.opened_at), ratedReq = reqs.filter((m) => m.rating), g = cur.filter((m) => m.google_clicked_at);
+  const qr = cur.filter((m) => m.channel === 'qr');
+  const conv = (a, b) => (b ? `<span class="conv">${Math.round((100 * a) / b)}%</span>` : '<span class="conv none">–</span>');
+  const open = all.filter((m) => m.rating && m.rating <= 3 && !m.handled_at);
+  const praise = all.filter((m) => m.rating >= 4 && m.comment).slice(0, 5);
+
+  $('view').innerHTML = `
+  <section class="panel">
+    <div class="funnel">
+      <div><span class="label">Αιτήματα</span><b class="num">${reqs.length}</b>${qr.length ? `<span class="conv">+ ${qr.length} από QR</span>` : '<span class="conv none">στάλθηκαν</span>'}</div>
+      <div><span class="label">Άνοιξαν</span><b class="num">${opened.length}</b>${conv(opened.length, reqs.length)}</div>
+      <div><span class="label">Βαθμολόγησαν</span><b class="num">${ratedReq.length}</b>${conv(ratedReq.length, reqs.length)}</div>
+      <div><span class="label">Πήγαν στη Google</span><b class="num">${g.length}</b>${conv(g.length, rated.length)}</div>
+    </div>
+  </section>
+  <section class="panel">
+    <div class="panel-head"><h2>Ρυθμός</h2><div class="legend"><span><i style="background:#E7D9C6"></i>Αιτήματα</span><span><i style="background:var(--gold)"></i>Μέσος όρος ★</span></div></div>
+    ${chartSvg(all, days)}
+  </section>
+  <div class="split">
+    <section class="panel">
+      <div class="panel-head"><h2>Χρειάζονται προσοχή</h2>${open.length ? `<span class="chip bad">${open.length} ανοιχτά</span>` : ''}</div>
+      <div class="feed" id="alarms">${open.length ? open.slice(0, 6).map(reviewItem).join('') : `<div class="empty">${starSvg()}<b>Κανένα ανοιχτό παράπονο.</b><p>Όταν κάποιος βάλει 1 έως 3 αστέρια, θα εμφανιστεί εδώ για να τον πάρετε τηλέφωνο.</p></div>`}</div>
+    </section>
+    <section class="panel">
+      <div class="panel-head"><h2>Τι λένε</h2></div>
+      <div>${praise.length ? praise.map((m) => `<div class="quote"><p>${esc(m.comment)}</p><div class="meta">${miniStars(m.rating)}<span>${esc(m.contacts?.name?.split(' ')[0] || (m.channel === 'qr' ? 'Πελάτης στο γκισέ' : 'Πελάτης'))} · ${ago(m.rated_at)}</span></div></div>`).join('') : `<div class="empty">${starSvg()}<b>Τα καλά λόγια θα μαζεύονται εδώ.</b><p>Ζητήστε την πρώτη σας κριτική με το κουμπί «Ζήτα κριτική».</p></div>`}</div>
+    </section>
+  </div>
+  <section class="panel">
+    <div class="qr-card">
+      <div class="qr-box" id="qrMini"></div>
+      <div>
+        <h2>QR για το γκισέ</h2>
+        <p class="soft" style="margin:8px 0 16px;max-width:52ch">Ο πελάτης σκανάρει με την κάμερα, βάζει αστέρια και σχόλιο. Χωρίς SMS, χωρίς κόστος. Τυπώστε την αφίσα και βάλτε τη δίπλα στο ταμείο.</p>
+        <div class="row"><button class="pri" id="qrPrint">${ic('print')}Αφίσα για εκτύπωση</button><button class="ghost" id="qrCopy">${ic('link')}Αντιγραφή link</button></div>
+      </div>
+    </div>
+  </section>`;
+  wireItems($('alarms'));
+  renderQr($('qrMini'));
+  $('qrPrint').onclick = printPoster;
+  $('qrCopy').onclick = async () => { await navigator.clipboard.writeText(walkinUrl()); toast('Το link αντιγράφηκε.'); };
+
+  // Η μία «στιγμή» κίνησης: ο αριθμός μετράει, τα αστέρια γεμίζουν, οι μπάρες μεγαλώνουν
+  requestAnimationFrame(() => {
+    $('fillr') && ($('fillr').style.width = `${(avg / 5) * 100}%`);
+    document.querySelectorAll('.dist i').forEach((i) => (i.style.width = i.dataset.w + '%'));
+    if (!reduced && rated.length) {
+      const t0 = performance.now(), el = $('avgNum');
+      const step = (t) => { const k = Math.min(1, (t - t0) / 1100), e = 1 - Math.pow(2, -10 * k); el.textContent = nf1(avg * (k === 1 ? 1 : e)); if (k < 1) requestAnimationFrame(step); };
+      requestAnimationFrame(step);
+    }
+  });
+}
+
+function chartSvg(all, days) {
+  const now = new Date(); now.setHours(23, 59, 59, 999);
+  let buckets = [];
+  if (days && days <= 30) {
+    for (let i = days - 1; i >= 0; i--) { const e = new Date(now - i * 86400000), s = new Date(+e - 86400000); buckets.push({ s, e, l: e.getDate() + '/' + (e.getMonth() + 1) }); }
+  } else if (days === 90) {
+    for (let i = 12; i >= 0; i--) { const e = new Date(now - i * 7 * 86400000), s = new Date(+e - 7 * 86400000); buckets.push({ s, e, l: e.getDate() + '/' + (e.getMonth() + 1) }); }
+  } else {
+    const first = all.length ? new Date(all[all.length - 1].created_at) : now;
+    const months = days === 365 ? 12 : Math.max(1, Math.min(24, (now.getFullYear() - first.getFullYear()) * 12 + now.getMonth() - first.getMonth() + 1));
+    for (let i = months - 1; i >= 0; i--) { const s = new Date(now.getFullYear(), now.getMonth() - i, 1), e = new Date(now.getFullYear(), now.getMonth() - i + 1, 1); buckets.push({ s, e, l: s.toLocaleDateString('el-GR', { month: 'short' }) }); }
+  }
+  buckets = buckets.map((b) => {
+    const req = all.filter((m) => { const t = new Date(m.created_at); return t >= b.s && t < b.e; }).length;
+    const rs = all.filter((m) => m.rating && new Date(m.rated_at) >= b.s && new Date(m.rated_at) < b.e);
+    return { ...b, req, avg: rs.length ? rs.reduce((a, m) => a + m.rating, 0) / rs.length : null, n: rs.length };
+  });
+  if (!buckets.some((b) => b.req || b.n)) return `<div class="empty">${starSvg()}<b>Δεν υπάρχουν ακόμα δεδομένα.</b><p>Μόλις στείλετε αιτήματα, εδώ θα φαίνεται ο ρυθμός ανά μέρα.</p></div>`;
+  const W = 1000, H = 200, padB = 24, padT = 10, n = buckets.length, gap = n > 20 ? 4 : 10, bw = (W - gap * (n - 1)) / n;
+  const maxR = Math.max(1, ...buckets.map((b) => b.req));
+  const y = (v) => padT + (H - padB - padT) * (1 - v / maxR);
+  const ya = (a) => padT + (H - padB - padT) * (1 - (a - 1) / 4);
+  const pts = buckets.map((b, i) => (b.avg ? [i * (bw + gap) + bw / 2, ya(b.avg)] : null));
+  const line = pts.filter(Boolean).map((p, i) => (i ? 'L' : 'M') + p[0].toFixed(1) + ' ' + p[1].toFixed(1)).join(' ');
+  const every = Math.ceil(n / 8);
+  return `<svg class="chart" viewBox="0 0 ${W} ${H}" preserveAspectRatio="none" role="img" aria-label="Αιτήματα και μέσος όρος ανά διάστημα">
+    ${buckets.map((b, i) => `<g><title>${b.l}: ${b.req} αιτήματα${b.avg ? ` · ${nf1(b.avg)}★ από ${b.n}` : ''}</title>
+      <rect x="${i * (bw + gap)}" y="${padT}" width="${bw}" height="${H - padB - padT}" fill="transparent"/>
+      <rect class="bar-r ${i === n - 1 ? 'hot' : ''}" x="${i * (bw + gap)}" y="${y(b.req)}" width="${bw}" height="${Math.max(0, H - padB - y(b.req))}" rx="${Math.min(6, bw / 3)}"/>
+      ${i % every === 0 || i === n - 1 ? `<text x="${i * (bw + gap) + bw / 2}" y="${H - 6}" text-anchor="middle">${b.l}</text>` : ''}</g>`).join('')}
+    ${line ? `<path class="line" d="${line}" vector-effect="non-scaling-stroke"/>` : ''}
+    ${pts.map((p) => (p ? `<circle class="dot" cx="${p[0]}" cy="${p[1]}" r="4" vector-effect="non-scaling-stroke"/>` : '')).join('')}
+  </svg>`;
+}
+
+function reviewItem(m) {
+  const name = m.contacts?.name || (m.channel === 'qr' ? 'Πελάτης στο γκισέ' : 'Χωρίς όνομα');
+  const phone = m.contacts?.phone || '';
+  const alarm = m.rating && m.rating <= 3 && !m.handled_at;
+  const chan = { qr: ['qr', 'QR'], sms: ['sms', 'SMS κινητού'], whatsapp: ['wa', 'WhatsApp'], auto: ['sms', 'Αυτόματο SMS'] }[m.channel] || ['sms', ''];
+  const status = m.rating ? miniStars(m.rating) : m.opened_at ? '<span class="chip gold">Το άνοιξε</span>' : m.status === 'queued' ? `<span class="chip">Φεύγει ${dt(m.sent_at || m.created_at)}</span>` : m.status === 'test' ? '<span class="chip">Δοκιμή</span>' : m.status === 'failed' ? '<span class="chip bad">Απέτυχε</span>' : '<span class="chip">Στάλθηκε</span>';
+  return `<div class="item ${alarm ? 'alarm' : ''}" data-id="${m.id}">
+    <span class="ava ${m.channel === 'qr' ? 'qr' : ''}">${m.channel === 'qr' ? ic('qr') : esc(initials(name))}</span>
+    <div>
+      <div class="who">${esc(name)} ${status} ${m.handled_at ? '<span class="chip ok">' + ic('check') + 'Λύθηκε</span>' : ''} ${m.google_clicked_at ? '<span class="chip gold">' + ic('google') + 'Google</span>' : ''}</div>
+      <div class="meta"><span>${ic(chan[0])}</span><span>${chan[1]}</span><span>·</span><span>${ago(m.rated_at || m.created_at)}</span>${phone ? `<span>·</span><span>${esc(prettyPhone(phone))}</span>` : ''}</div>
+      ${m.comment ? `<p class="say">${esc(m.comment)}</p>` : ''}
+    </div>
+    <div class="acts">
+      ${alarm && phone ? `<a class="btn ghost sm" href="tel:${esc(phone)}">${ic('phone')}Κλήση</a>` : ''}
+      ${alarm ? `<button class="ghost sm" data-act="handled">${ic('check')}Λύθηκε</button>` : ''}
+      ${m.status === 'test' && !m.rating ? `<a class="btn quiet sm" href="${linkFor(m.token)}" target="_blank" rel="noopener">${ic('link')}Σελίδα</a>` : ''}
+    </div>
+  </div>`;
+}
+function wireItems(root) {
+  if (!root) return;
+  root.onclick = async (e) => {
+    const b = e.target.closest('button[data-act]'); if (!b) return;
+    const id = b.closest('.item').dataset.id; b.disabled = true;
+    if (b.dataset.act === 'handled') {
+      const { error } = await sb.from('messages').update({ handled_at: new Date().toISOString() }).eq('id', id);
+      if (error) { toast(error.message, 'alert'); b.disabled = false; return; }
+      const m = state.reviews?.find((x) => x.id === id); if (m) m.handled_at = new Date().toISOString();
+      toast('Σημειώθηκε ως λυμένο.'); render();
+    }
+  };
+}
+
+// ---------- Κριτικές ----------
+async function viewReviews() {
+  skyHead('Κριτικές', 'Κάθε αίτημα, κάθε βαθμός, κάθε σχόλιο. Τα παράπονα έρχονται πρώτα σε εσάς.');
+  $('view').innerHTML = `<section class="panel"><div class="skel" style="height:280px"></div></section>`;
+  let all; try { all = await loadReviews(); } catch (e) { $('view').innerHTML = `<div class="panel">${esc(e.message)}</div>`; return; }
+  if (state.tab !== 'reviews') return;
+  const F = {
+    all: ['Όλες', () => true], open: ['Ανοιχτά παράπονα', (m) => m.rating && m.rating <= 3 && !m.handled_at],
+    low: ['1–3 ★', (m) => m.rating && m.rating <= 3], top: ['5 ★', (m) => m.rating === 5],
+    wait: ['Χωρίς απάντηση', (m) => !m.rating], qr: ['Από QR', (m) => m.channel === 'qr'],
+  };
+  $('view').innerHTML = `<section class="panel">
+    <div class="toolbar">
+      <div class="chips" id="chips">${Object.entries(F).map(([k, [l, f]]) => `<button data-f="${k}" class="${state.filter === k ? 'on' : ''}">${l} <span class="n">${all.filter(f).length}</span></button>`).join('')}</div>
+      <div class="search">${ic('search')}<input id="q" placeholder="Όνομα, τηλέφωνο ή λέξη" value="${esc(state.q)}"></div>
+      <button class="ghost sm" id="csv" title="Λήψη σε Excel (CSV)">${ic('download')}<span class="m-hide">CSV</span></button>
+    </div>
+    <div class="feed" id="rvFeed"></div>
+  </section>`;
+  const draw = () => {
+    const q = state.q.toLowerCase(), f = F[state.filter][1];
+    const list = all.filter(f).filter((m) => !q || [m.contacts?.name, m.contacts?.phone, m.comment].some((x) => (x || '').toLowerCase().includes(q)));
+    $('rvFeed').innerHTML = list.length ? list.slice(0, 300).map(reviewItem).join('') + (list.length > 300 ? '<p class="hint">Εμφανίζονται οι 300 πιο πρόσφατες. Χρησιμοποιήστε την αναζήτηση.</p>' : '')
+      : `<div class="empty">${starSvg()}<b>${all.length ? 'Τίποτα σε αυτό το φίλτρο.' : 'Δεν έχει σταλεί ακόμα κανένα αίτημα.'}</b><p>${all.length ? 'Δοκιμάστε άλλο φίλτρο ή αναζήτηση.' : 'Πατήστε «Ζήτα κριτική» κάτω δεξιά. Ανοίγει το κινητό σας με το μήνυμα έτοιμο.'}</p></div>`;
+  };
+  $('chips').onclick = (e) => { const b = e.target.closest('button[data-f]'); if (!b) return; state.filter = b.dataset.f; [...$('chips').children].forEach((x) => x.classList.toggle('on', x === b)); draw(); };
+  let t; $('q').oninput = () => { clearTimeout(t); t = setTimeout(() => { state.q = $('q').value.trim(); draw(); }, 180); };
+  $('csv').onclick = () => {
+    const rows = [['Ημερομηνία', 'Όνομα', 'Κινητό', 'Κανάλι', 'Αστέρια', 'Σχόλιο', 'Google', 'Λύθηκε']].concat(all.map((m) => [
+      new Date(m.created_at).toLocaleString('el-GR'), m.contacts?.name || '', m.contacts?.phone || '', m.channel, m.rating || '', m.comment || '', m.google_clicked_at ? 'ναι' : '', m.handled_at ? 'ναι' : '']));
+    const csv = '﻿' + rows.map((r) => r.map((v) => `"${String(v).replace(/"/g, '""')}"`).join(';')).join('\n');
+    const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([csv], { type: 'text/csv;charset=utf-8' }));
+    a.download = `kritikes-${new Date().toISOString().slice(0, 10)}.csv`; a.click(); URL.revokeObjectURL(a.href);
+  };
+  wireItems($('rvFeed'));
+  draw();
+}
+
+// ---------- Αποστολή ----------
+// Χειροκίνητη αποστολή από το κινητό της κλινικής: ανοίγει SMS/WhatsApp με το μήνυμα έτοιμο. Δωρεάν.
+function openPhone(via) { return via === 'wa' ? window.open('', '_blank') : null; } // μέσα στο κλικ, για να μην το μπλοκάρει ο browser
+function launch(via, phone, body, win) {
+  if (via === 'wa') { const u = `https://wa.me/${phone.replace(/\D/g, '')}?text=${encodeURIComponent(body)}`; if (win) win.location.href = u; else location.href = u; }
+  else location.href = `sms:${phone}${/iPhone|iPad|Mac/.test(navigator.userAgent) ? '&' : '?'}body=${encodeURIComponent(body)}`;
+}
+async function sendFromPhone(via, contact, template, win) {
+  const c = state.clinic; const t = token(); const body = fill(template, contact, linkFor(t)); const now = new Date().toISOString();
+  const { error } = await sb.from('messages').insert({ clinic_id: c.id, contact_id: contact.id, kind: 'review', channel: via === 'wa' ? 'whatsapp' : 'sms', token: t, body, status: 'sent', send_after: now, sent_at: now });
+  if (error) { if (win) win.close(); throw error; }
+  state.reviews = null;
+  launch(via, contact.phone, body, win);
+}
 async function queueMessages(kind, contacts, template, campaignId = null) {
   const c = state.clinic; const test = c.sms_mode === 'test';
   const delay = kind === 'review' ? c.review_delay_minutes : 0;
   const sendAfter = new Date(Date.now() + delay * 60000).toISOString();
   const rows = contacts.filter((k) => !k.opted_out && isMobile(k.phone)).map((k) => {
     const t = token();
-    return { clinic_id: c.id, contact_id: k.id, campaign_id: campaignId, kind, token: t, body: fill(template, k, linkFor(t)),
+    return { clinic_id: c.id, contact_id: k.id, campaign_id: campaignId, kind, channel: 'auto', token: t, body: fill(template, k, linkFor(t)),
       status: test ? 'test' : 'queued', send_after: sendAfter, sent_at: test ? new Date().toISOString() : null };
   });
   for (let i = 0; i < rows.length; i += 500) { const { error } = await sb.from('messages').insert(rows.slice(i, i + 500)); if (error) throw error; }
+  state.reviews = null;
   return rows.length;
 }
-
-// ---------- Αποστολή από το κινητό της κλινικής (δωρεάν) ----------
-// Ανοίγει το SMS ή το WhatsApp της συσκευής με το μήνυμα έτοιμο· η υποδοχή πατάει «αποστολή».
-function openPhone(via) { return via === 'wa' ? window.open('', '_blank') : null; } // ανοίγει αμέσως (μέσα στο κλικ) για να μην το μπλοκάρει ο browser
-async function sendFromPhone(via, contact, template, win) {
-  const c = state.clinic; const t = token(); const body = fill(template, contact, linkFor(t)); const now = new Date().toISOString();
-  const { error } = await sb.from('messages').insert({ clinic_id: c.id, contact_id: contact.id, kind: 'review', token: t, body, status: 'sent', send_after: now, sent_at: now });
-  if (error) { if (win) win.close(); throw error; }
-  const digits = contact.phone.replace(/\D/g, '');
-  if (via === 'wa') { const u = `https://wa.me/${digits}?text=${encodeURIComponent(body)}`; if (win) win.location.href = u; else location.href = u; }
-  else location.href = `sms:${contact.phone}${/iPhone|iPad|Mac/.test(navigator.userAgent) ? '&' : '?'}body=${encodeURIComponent(body)}`;
-}
 async function contactFor(name, phone) {
-  const c = state.clinic;
+  const c = state.clinic; const today = new Date().toISOString().slice(0, 10);
   const { data: ex } = await sb.from('contacts').select('*').eq('clinic_id', c.id).eq('phone', phone).maybeSingle();
   let contact;
   if (ex) { contact = ex; if (name && !ex.name) { await sb.from('contacts').update({ name }).eq('id', ex.id); contact.name = name; } }
-  else { const { data, error } = await sb.from('contacts').insert({ clinic_id: c.id, name, phone, source: 'manual', last_visit: new Date().toISOString().slice(0, 10) }).select().single(); if (error) throw error; contact = data; }
-  if (!contact.opted_out) await sb.from('contacts').update({ last_visit: new Date().toISOString().slice(0, 10) }).eq('id', contact.id);
+  else { const { data, error } = await sb.from('contacts').insert({ clinic_id: c.id, name, phone, source: 'manual', last_visit: today }).select().single(); if (error) throw error; contact = data; }
+  if (!contact.opted_out) await sb.from('contacts').update({ last_visit: today }).eq('id', contact.id);
   return contact;
 }
 
-// ---------- Κριτικές ----------
-async function viewReviews() {
-  const c = state.clinic;
-  $('view').innerHTML = `
-  <div class="kpis" id="kp"></div>
-  <div class="card">
-    <h2>Νέο αίτημα κριτικής</h2>
-    <p class="soft small" style="margin-top:0">Μόνο για όποιον θέλετε εσείς. Πατήστε <b>SMS</b> ή <b>WhatsApp</b>: ανοίγει το κινητό σας με το μήνυμα έτοιμο και πατάτε αποστολή. Χωρίς χρέωση.</p>
-    <div class="row">
-      <input id="rvName" placeholder="Όνομα" autocomplete="off">
-      <input id="rvPhone" placeholder="Κινητό" inputmode="tel" autocomplete="off">
-      <button class="pri fit" id="rvSms">SMS</button>
-      <button class="pri fit" id="rvWa">WhatsApp</button>
+// Φύλλο «Ζήτα κριτική»
+function openComposer(pre = {}) {
+  const c = state.clinic, d = $('sheet');
+  d.innerHTML = `<div class="sheet-in" style="position:relative">
+    <div>
+      <div class="row" style="justify-content:space-between;flex-wrap:nowrap"><h2>Ζήτα κριτική</h2><button class="quiet icon-btn" id="shX" aria-label="Κλείσιμο">${ic('x')}</button></div>
+      <p class="soft" style="margin-top:6px">Μόνο για όποιον θέλετε εσείς. Ανοίγει το κινητό σας με το μήνυμα έτοιμο και πατάτε αποστολή.</p>
+      <label for="shName">Όνομα</label><input id="shName" autocomplete="off" placeholder="π.χ. Μαρία Παπαδοπούλου" value="${esc(pre.name || '')}">
+      <div class="sug" id="shSug"></div>
+      <label for="shPhone">Κινητό</label><input id="shPhone" inputmode="tel" autocomplete="off" placeholder="69Χ ΧΧΧ ΧΧΧΧ" value="${esc(prettyPhone(pre.phone || ''))}">
+      <div class="send-row"><button class="pri" id="shSms">${ic('sms')}SMS</button><button class="wa" id="shWa">${ic('wa')}WhatsApp</button></div>
+      <p class="hint" style="margin-top:14px"><a href="#" id="shAuto">Ή αυτόματο SMS ${c.review_delay_minutes >= 60 ? Math.round(c.review_delay_minutes / 60) + ' ώρες' : c.review_delay_minutes + ' λεπτά'} αργότερα${c.sms_mode === 'test' ? ' (δοκιμή: δεν στέλνεται)' : ''}</a></p>
     </div>
-    <p class="small" style="margin:8px 0 0"><a href="#" id="rvSend">Ή αυτόματο SMS ${c.review_delay_minutes >= 60 ? Math.round(c.review_delay_minutes / 60) + ' ώρες' : c.review_delay_minutes + ' λεπτά'} αργότερα${c.sms_mode === 'test' ? ' (δοκιμή: δεν στέλνεται)' : ''}</a></p>
-    <div id="rvSug" class="small soft" style="margin-top:6px"></div>
-  </div>
-  <div class="card"><h2>Αιτήματα</h2><div class="tablewrap" id="rvList">Φόρτωση…</div></div>`;
-
-  const nameEl = $('rvName'), phoneEl = $('rvPhone');
-  let pick = null;
-  nameEl.oninput = async () => {
-    pick = null; const q = nameEl.value.trim(); if (q.length < 2) { $('rvSug').innerHTML = ''; return; }
-    const { data } = await sb.from('contacts').select('id,name,phone,opted_out').eq('clinic_id', c.id).ilike('name', `%${q}%`).limit(6);
-    $('rvSug').innerHTML = (data || []).map((k) => `<button class="ghost" data-id="${k.id}" data-n="${esc(k.name)}" data-p="${esc(k.phone)}">${esc(k.name)} · ${esc(k.phone)}${k.opted_out ? ' (δεν θέλει SMS)' : ''}</button>`).join('');
+    <div class="phone-col" id="shPrev"></div>
+  </div>`;
+  const prev = () => { $('shPrev').innerHTML = phoneMock(fill(c.review_template, { name: $('shName').value.trim() || 'Μαρία' }, linkFor('a1B2c3D4'))); };
+  prev();
+  let t;
+  $('shName').oninput = () => {
+    prev(); clearTimeout(t); const q = $('shName').value.trim();
+    if (q.length < 2) { $('shSug').innerHTML = ''; return; }
+    t = setTimeout(async () => {
+      const { data } = await sb.from('contacts').select('id,name,phone,opted_out').eq('clinic_id', c.id).ilike('name', `%${q}%`).limit(5);
+      $('shSug').innerHTML = (data || []).map((k) => `<button data-n="${esc(k.name)}" data-p="${esc(k.phone)}"><b>${esc(k.name)}</b>&nbsp;· ${esc(prettyPhone(k.phone))}${k.opted_out ? ' · δεν θέλει μηνύματα' : ''}</button>`).join('');
+    }, 200);
   };
-  $('rvSug').onclick = (e) => { const b = e.target.closest('button'); if (!b) return; pick = b.dataset.id; nameEl.value = b.dataset.n; phoneEl.value = b.dataset.p; $('rvSug').innerHTML = ''; };
+  $('shSug').onclick = (e) => { const b = e.target.closest('button'); if (!b) return; $('shName').value = b.dataset.n; $('shPhone').value = prettyPhone(b.dataset.p); $('shSug').innerHTML = ''; prev(); };
   const go = async (via) => {
-    const phone = normPhone(phoneEl.value); const name = nameEl.value.trim();
-    if (!isMobile(phone)) { toast('Το κινητό δεν είναι σωστό.'); return; }
+    const phone = normPhone($('shPhone').value), name = $('shName').value.trim();
+    if (!isMobile(phone)) { toast('Το κινητό δεν φαίνεται σωστό. Γράψτε 10 ψηφία, π.χ. 69…', 'alert'); $('shPhone').focus(); return; }
     const win = via === 'wa' ? openPhone('wa') : null;
     try {
       const contact = await contactFor(name, phone);
-      if (contact.opted_out) { if (win) win.close(); toast('Αυτός ο πελάτης έχει ζητήσει να μην παίρνει μηνύματα.'); return; }
-      if (via === 'auto') {
-        const n = await queueMessages('review', [contact], c.review_template);
-        toast(n ? (c.sms_mode === 'test' ? 'Δημιουργήθηκε (δοκιμή, δεν στάλθηκε SMS).' : 'Θα σταλεί σε λίγο.') : 'Δεν στάλθηκε.');
-      } else await sendFromPhone(via, contact, c.review_template, win);
-      nameEl.value = ''; phoneEl.value = ''; pick = null; loadReviewList();
-    } catch (e) { if (win) win.close(); toast(e.message); }
+      if (contact.opted_out) { if (win) win.close(); toast('Ο πελάτης έχει ζητήσει να μην παίρνει μηνύματα.', 'alert'); return; }
+      if (via === 'auto') { const n = await queueMessages('review', [contact], c.review_template); toast(n ? (c.sms_mode === 'test' ? 'Δημιουργήθηκε δοκιμαστικά. Δεν στάλθηκε SMS.' : 'Θα σταλεί αυτόματα.') : 'Δεν στάλθηκε.'); }
+      else { await sendFromPhone(via, contact, c.review_template, win); toast('Ανοίξαμε το μήνυμα. Πατήστε αποστολή.'); }
+      d.close(); if (['overview', 'reviews'].includes(state.tab)) render();
+    } catch (e) { if (win) win.close(); toast(e.message, 'alert'); }
   };
-  $('rvSms').onclick = () => go('sms');
-  $('rvWa').onclick = () => go('wa');
-  $('rvSend').onclick = (e) => { e.preventDefault(); go('auto'); };
-  loadReviewList();
-}
-
-async function loadReviewList() {
-  const c = state.clinic;
-  const { data, error } = await sb.from('messages').select('id,token,status,created_at,send_after,opened_at,rating,comment,rated_at,google_clicked_at,body,contacts(name,phone)')
-    .eq('clinic_id', c.id).eq('kind', 'review').order('created_at', { ascending: false }).limit(300);
-  if (error) { $('rvList').textContent = error.message; return; }
-  const all = data || [];
-  const rated = all.filter((m) => m.rating);
-  const avg = rated.length ? (rated.reduce((a, m) => a + m.rating, 0) / rated.length).toFixed(1) : '–';
-  const pct = (a, b) => (b ? Math.round((100 * a) / b) + '%' : '–');
-  $('kp').innerHTML = [
-    [all.length, 'αιτήματα'], [pct(all.filter((m) => m.opened_at).length, all.length), 'άνοιξαν'],
-    [rated.length, 'βαθμολόγησαν'], [avg, 'μέσος όρος ★'], [all.filter((m) => m.google_clicked_at).length, 'πήγαν στη Google'],
-    [rated.filter((m) => m.rating <= 3).length, 'παράπονα (1–3★)'],
-  ].map(([v, l]) => `<div class="kpi"><b>${v}</b><span>${l}</span></div>`).join('');
-  if (!all.length) { $('rvList').innerHTML = '<p class="soft">Δεν έχει σταλεί ακόμα κανένα αίτημα.</p>'; return; }
-  const st = (m) => m.status === 'test' ? '<span class="chip">δοκιμή</span>' : m.status === 'queued' ? `<span class="chip">φεύγει ${dt(m.send_after)}</span>` : m.status === 'sent' ? `<span class="chip ok">στάλθηκε ${dt(m.created_at)}</span>` : `<span class="chip bad">${m.status}</span>`;
-  $('rvList').innerHTML = `<table><tr><th>Πελάτης</th><th>Κατάσταση</th><th>Βαθμός</th><th>Σχόλιο</th><th class="m-hide">Google</th></tr>
-  ${all.map((m) => `<tr class="${m.rating && m.rating <= 3 ? 'bad-row' : ''}"><td>${esc(m.contacts?.name || '')}<div class="soft small">${esc(m.contacts?.phone || '')} · ${dm(m.created_at)}</div></td>
-    <td>${st(m)}${m.opened_at ? '<div class="small soft">άνοιξε ' + dt(m.opened_at) + '</div>' : ''}${m.status === 'test' ? `<div class="small"><a href="${linkFor(m.token)}" target="_blank" rel="noopener">άνοιγμα σελίδας</a></div>` : ''}</td>
-    <td class="stars">${stars(m.rating)}</td><td>${esc(m.comment)}</td><td class="m-hide">${m.google_clicked_at ? '✓' : ''}</td></tr>`).join('')}</table>`;
+  $('shSms').onclick = () => go('sms'); $('shWa').onclick = () => go('wa');
+  $('shAuto').onclick = (e) => { e.preventDefault(); go('auto'); };
+  $('shX').onclick = () => d.close();
+  d.onclick = (e) => { if (e.target === d) d.close(); };
+  d.showModal(); if (!pre.phone) setTimeout(() => $('shName').focus(), 50);
 }
 
 // ---------- Πελάτες ----------
 async function viewContacts() {
+  skyHead('Πελάτες', 'Ανεβάστε τη λίστα από το πρόγραμμα της κλινικής. Από εδώ ζητάτε κριτικές και φτιάχνετε καμπάνιες επαναφοράς.');
   $('view').innerHTML = `
-  <div class="card">
-    <h2>Εισαγωγή λίστας</h2>
-    <p class="soft small" style="margin-top:0">Excel ή CSV από το πρόγραμμα της κλινικής (π.χ. Treatwell, ημερολόγιο). Χρειάζεται τουλάχιστον στήλη με κινητό. Οι υπάρχοντες πελάτες ενημερώνονται, δεν διπλασιάζονται.</p>
-    <input type="file" id="file" accept=".csv,.xlsx,.xls,.txt">
-    <div id="map" style="margin-top:12px"></div>
-  </div>
-  <div class="card">
-    <div class="row"><h2 style="margin:0">Πελάτες <span class="soft" id="cnt"></span></h2><input id="q" placeholder="Αναζήτηση ονόματος ή τηλεφώνου" class="fit" style="max-width:320px"></div>
-    <div class="tablewrap" id="list" style="margin-top:10px">Φόρτωση…</div>
-  </div>`;
-  $('file').onchange = onFile;
+  <section class="panel">
+    <label class="drop" id="drop">${ic('upload')}<b>Σύρετε εδώ το Excel ή το CSV</b><span class="soft small">ή πατήστε για επιλογή · Treatwell, ημερολόγιο, οποιοδήποτε πρόγραμμα. Χρειάζεται στήλη με κινητό.</span><input type="file" id="file" accept=".csv,.xlsx,.xls,.txt"></label>
+    <div id="map"></div>
+  </section>
+  <section class="panel">
+    <div class="panel-head"><h2>Όλοι οι πελάτες <span class="faint num" id="cnt"></span></h2><div class="search">${ic('search')}<input id="q" placeholder="Όνομα ή τηλέφωνο"></div></div>
+    <div class="tablewrap" id="list"><div class="skel" style="height:200px"></div></div>
+  </section>`;
+  $('file').onchange = (e) => onFile(e.target.files[0]);
+  const dz = $('drop');
+  ['dragenter', 'dragover'].forEach((ev) => dz.addEventListener(ev, (e) => { e.preventDefault(); dz.classList.add('over'); }));
+  ['dragleave', 'drop'].forEach((ev) => dz.addEventListener(ev, (e) => { e.preventDefault(); dz.classList.remove('over'); }));
+  dz.addEventListener('drop', (e) => { const f = e.dataTransfer.files[0]; if (f) onFile(f); });
   let timer; $('q').oninput = () => { clearTimeout(timer); timer = setTimeout(loadContacts, 250); };
   loadContacts();
 }
@@ -235,18 +516,19 @@ async function loadContacts() {
   if (q) query = query.or(`name.ilike.%${q}%,phone.ilike.%${q.replace(/\D/g, '') || q}%`);
   const { data, count, error } = await query;
   if (error) { $('list').textContent = error.message; return; }
-  $('cnt').textContent = `(${count ?? 0})`;
-  if (!data.length) { $('list').innerHTML = '<p class="soft">Κανένας πελάτης ακόμα. Ανεβάστε λίστα παραπάνω.</p>'; return; }
-  $('list').innerHTML = `<table><tr><th>Όνομα</th><th>Κινητό</th><th>Τελευταία επίσκεψη</th><th class="m-hide">Πηγή</th><th></th></tr>
-  ${data.map((k) => `<tr><td>${esc(k.name)}</td><td>${esc(k.phone)}</td><td>${dm(k.last_visit)}</td><td class="m-hide"><span class="chip">${esc(k.source)}</span></td>
-   <td>${k.opted_out ? '<span class="chip bad">δεν θέλει SMS</span>' : `<span class="soft small">Ζήτα κριτική:</span> <button class="ghost" data-rv="${k.id}" data-via="sms">SMS</button> <button class="ghost" data-rv="${k.id}" data-via="wa">WhatsApp</button>`}</td></tr>`).join('')}</table>
-  ${count > 200 ? '<p class="soft small">Εμφανίζονται οι 200 πιο πρόσφατοι. Χρησιμοποιήστε την αναζήτηση.</p>' : ''}`;
+  $('cnt').textContent = count ? `· ${count.toLocaleString('el-GR')}` : '';
+  if (!data.length) { $('list').innerHTML = `<div class="empty">${starSvg()}<b>${q ? 'Κανένας πελάτης με αυτό.' : 'Η λίστα είναι άδεια.'}</b><p>${q ? 'Δοκιμάστε άλλη αναζήτηση.' : 'Ανεβάστε το αρχείο πελατών σας παραπάνω, ή απλώς ζητήστε την πρώτη κριτική: ο πελάτης μπαίνει μόνος του εδώ.'}</p></div>`; return; }
+  $('list').innerHTML = `<table><tr><th>Πελάτης</th><th>Τελευταία επίσκεψη</th><th class="m-hide">Πηγή</th><th style="text-align:right">Ζήτα κριτική</th></tr>
+  ${data.map((k) => `<tr><td><b style="font-weight:600">${esc(k.name || '—')}</b><div class="faint small num">${esc(prettyPhone(k.phone))}</div></td><td>${k.last_visit ? ago(k.last_visit) : '–'}<div class="faint small">${dm(k.last_visit)}</div></td>
+   <td class="m-hide"><span class="chip">${esc({ manual: 'Χειροκίνητα', csv: 'Αρχείο', treatwell: 'Treatwell', calendar: 'Ημερολόγιο' }[k.source] || k.source)}</span></td>
+   <td style="text-align:right">${k.opted_out ? '<span class="chip bad">Δεν θέλει μηνύματα</span>' : `<div class="row" style="justify-content:flex-end;flex-wrap:nowrap;gap:6px"><button class="ghost sm" data-rv="${k.id}" data-via="sms" aria-label="SMS">${ic('sms')}<span class="m-hide">SMS</span></button><button class="ghost sm" data-rv="${k.id}" data-via="wa" aria-label="WhatsApp">${ic('wa')}<span class="m-hide">WhatsApp</span></button></div>`}</td></tr>`).join('')}</table>
+  ${count > 200 ? '<p class="hint">Εμφανίζονται οι 200 πιο πρόσφατοι. Χρησιμοποιήστε την αναζήτηση.</p>' : ''}`;
   $('list').onclick = async (e) => {
     const b = e.target.closest('button[data-rv]'); if (!b) return;
     const k = data.find((x) => x.id === b.dataset.rv);
-    if (!isMobile(k.phone)) { toast('Το τηλέφωνο δεν είναι κινητό.'); return; }
+    if (!isMobile(k.phone)) { toast('Το τηλέφωνο δεν είναι κινητό.', 'alert'); return; }
     const win = b.dataset.via === 'wa' ? openPhone('wa') : null;
-    try { await sendFromPhone(b.dataset.via, k, state.clinic.review_template, win); } catch (err) { if (win) win.close(); toast(err.message); }
+    try { await sendFromPhone(b.dataset.via, k, state.clinic.review_template, win); toast('Ανοίξαμε το μήνυμα. Πατήστε αποστολή.'); } catch (err) { if (win) win.close(); toast(err.message, 'alert'); }
   };
 }
 
@@ -256,22 +538,23 @@ const GUESS = {
   phone: /(mobile|phone|tel|κινητ|τηλ)/i, email: /(e-?mail)/i,
   last_visit: /(last ?visit|last ?appointment|τελευτ|ημερομην|date|ραντεβ)/i,
 };
-async function onFile(e) {
-  const f = e.target.files[0]; if (!f) return;
+async function onFile(f) {
+  if (!f) return;
+  $('map').innerHTML = '<div class="skel" style="height:120px;margin-top:16px"></div>';
   const XLSX = await import('https://cdn.sheetjs.com/xlsx-0.20.3/package/xlsx.mjs');
   const wb = XLSX.read(await f.arrayBuffer(), { type: 'array', cellDates: true });
   const rows = XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]], { defval: '', raw: true });
-  if (!rows.length) { toast('Το αρχείο είναι άδειο.'); return; }
+  if (!rows.length) { $('map').innerHTML = ''; toast('Το αρχείο είναι άδειο.', 'alert'); return; }
   const cols = Object.keys(rows[0]);
   const guess = (k) => cols.find((c) => GUESS[k].test(c.trim())) || '';
   const phoneGuess = guess('phone') || cols.find((c) => rows.slice(0, 20).filter((r) => isMobile(normPhone(r[c]))).length >= 3) || '';
   const fields = [['name', 'Ονοματεπώνυμο'], ['first', 'ή Όνομα'], ['last', 'και Επώνυμο'], ['phone', 'Κινητό *'], ['email', 'Email'], ['last_visit', 'Τελευταία επίσκεψη']];
   const pre = { name: guess('name'), first: '', last: guess('last'), phone: phoneGuess, email: guess('email'), last_visit: guess('last_visit') };
   if (pre.name && pre.last && pre.name !== pre.last) { pre.first = pre.name; pre.name = ''; }
-  $('map').innerHTML = `<p class="small"><b>${rows.length}</b> γραμμές στο «${esc(f.name)}». Ελέγξτε ποια στήλη είναι τι:</p>
-   <div class="row">${fields.map(([k, l]) => `<div><label>${l}</label><select data-f="${k}"><option value="">—</option>${cols.map((c) => `<option ${pre[k] === c ? 'selected' : ''}>${esc(c)}</option>`).join('')}</select></div>`).join('')}</div>
-   <div id="prev" class="muted-box" style="margin-top:10px"></div>
-   <div style="margin-top:10px"><button class="pri" id="doImp">Εισαγωγή</button></div>`;
+  $('map').innerHTML = `<div style="margin-top:18px"><h3>«${esc(f.name)}» · ${rows.length.toLocaleString('el-GR')} γραμμές</h3><p class="soft small" style="margin-top:4px">Βρήκαμε μόνοι μας τις στήλες. Ελέγξτε ότι είναι σωστές.</p>
+   <div class="grid2">${fields.map(([k, l]) => `<div><label>${l}</label><select data-f="${k}"><option value="">—</option>${cols.map((c) => `<option ${pre[k] === c ? 'selected' : ''}>${esc(c)}</option>`).join('')}</select></div>`).join('')}</div>
+   <div id="prev" class="note" style="margin-top:14px"></div>
+   <div class="row" style="margin-top:14px"><button class="pri" id="doImp">${ic('upload')}Εισαγωγή</button><button class="quiet" id="cancelImp">Ακύρωση</button></div></div>`;
   const map = () => Object.fromEntries([...$('map').querySelectorAll('select')].map((s) => [s.dataset.f, s.value]));
   const build = () => {
     const m = map(); const out = new Map(); let bad = 0;
@@ -284,8 +567,9 @@ async function onFile(e) {
     }
     return { list: [...out.values()], bad };
   };
-  const preview = () => { const { list, bad } = build(); $('prev').textContent = `${list.length} πελάτες με κινητό` + (bad ? ` · ${bad} γραμμές χωρίς σωστό κινητό (παραλείπονται)` : '') + (list[0] ? `\nπ.χ. ${list[0].name} · ${list[0].phone} · ${list[0].last_visit || 'χωρίς ημερομηνία'}` : ''); };
+  const preview = () => { const { list, bad } = build(); $('prev').textContent = `${list.length.toLocaleString('el-GR')} πελάτες με κινητό` + (bad ? ` · ${bad} γραμμές χωρίς σωστό κινητό (παραλείπονται)` : '') + (list[0] ? `\nπ.χ. ${list[0].name || '—'} · ${prettyPhone(list[0].phone)} · ${list[0].last_visit ? dm(list[0].last_visit) : 'χωρίς ημερομηνία'}` : ''); $('doImp').disabled = !list.length; };
   $('map').onchange = preview; preview();
+  $('cancelImp').onclick = () => { $('map').innerHTML = ''; $('file').value = ''; };
   $('doImp').onclick = async () => {
     const { list } = build(); if (!list.length) return; $('doImp').disabled = true; $('doImp').textContent = 'Εισαγωγή…';
     try {
@@ -304,96 +588,217 @@ async function onFile(e) {
       for (let i = 0; i < upd.length; i += 500) { const { error } = await sb.from('contacts').upsert(upd.slice(i, i + 500)); if (error) throw error; }
       await sb.from('imports').insert({ clinic_id: c.id, filename: f.name, rows_total: rows.length, rows_added: added, rows_updated: updated });
       toast(`Έγινε: ${added} νέοι, ${updated} ενημερώθηκαν.`); $('map').innerHTML = ''; $('file').value = ''; loadContacts();
-    } catch (err) { toast(err.message); $('doImp').disabled = false; $('doImp').textContent = 'Εισαγωγή'; }
+    } catch (err) { toast(err.message, 'alert'); $('doImp').disabled = false; $('doImp').innerHTML = ic('upload') + 'Εισαγωγή'; }
   };
 }
 
 // ---------- Reactivation ----------
 async function viewReactivation() {
   const c = state.clinic;
+  skyHead('Επαναφορά πελατών', 'Όσοι έχουν καιρό να έρθουν, παίρνουν ένα μήνυμα με link για ραντεβού. Όσοι έχουν ζητήσει να μην παίρνουν μηνύματα εξαιρούνται πάντα.');
+  $('view').innerHTML = `<section class="panel"><div class="skel" style="height:240px"></div></section>`;
+  const contacts = await fetchAll(() => sb.from('contacts').select('id,name,phone,last_visit,opted_out').eq('clinic_id', c.id).eq('opted_out', false));
+  if (state.tab !== 'reactivation') return;
+  const monthsAgo = (m) => { const d = new Date(); d.setMonth(d.getMonth() - m); return d.toISOString().slice(0, 10); };
+  const SEG = [[3, 12, 'Λείπουν 3 έως 12 μήνες'], [6, 24, 'Λείπουν 6 έως 24 μήνες'], [12, 36, 'Λείπουν 1 έως 3 χρόνια'], [24, 0, 'Λείπουν πάνω από 2 χρόνια']];
+  const segCount = (mo, max) => contacts.filter((k) => k.last_visit && k.last_visit <= monthsAgo(mo) && (!max || k.last_visit >= monthsAgo(max)) && isMobile(k.phone)).length;
+  let sel = { mo: 6, max: 24 };
   $('view').innerHTML = `
-  <div class="card">
-    <h2>Νέα καμπάνια reactivation</h2>
-    <p class="soft small" style="margin-top:0">SMS σε πελάτες που έχουν καιρό να έρθουν. Όσοι έχουν ζητήσει να μην παίρνουν SMS εξαιρούνται πάντα.</p>
-    <div class="row">
-      <div><label>Δεν έχουν έρθει τους τελευταίους</label><select id="mo">${[2, 3, 4, 6, 9, 12, 18, 24].map((m) => `<option value="${m}" ${m === 6 ? 'selected' : ''}>${m} μήνες</option>`).join('')}</select></div>
-      <div><label>Αλλά ήρθαν μέσα στους τελευταίους</label><select id="max"><option value="0">χωρίς όριο</option>${[12, 24, 36].map((m) => `<option value="${m}" ${m === 24 ? 'selected' : ''}>${m} μήνες</option>`).join('')}</select></div>
-      <div><label>Να μην έχουν πάρει reactivation SMS τις τελευταίες</label><select id="cool">${[30, 60, 90].map((d) => `<option value="${d}" ${d === 60 ? 'selected' : ''}>${d} μέρες</option>`).join('')}</select></div>
-    </div>
-    <label>Όνομα καμπάνιας</label><input id="cname" value="Reactivation ${new Date().toLocaleDateString('el-GR', { month: 'long', year: 'numeric' })}">
-    <label>Μήνυμα ({όνομα}, {κλινική}, {link})</label><textarea id="tpl">${esc(c.reactivation_template)}</textarea>
-    <div id="rprev" class="muted-box" style="margin-top:10px">…</div>
-    <div style="margin-top:10px" class="row"><button class="pri fit" id="go" disabled>Δημιουργία</button><span class="soft small" id="rinfo"></span></div>
+  <div class="split form">
+    <section class="panel">
+      <div class="panel-head"><h2>Ποιους θα καλέσουμε πίσω;</h2></div>
+      <div class="segs" id="segs">${SEG.map(([mo, max, l]) => `<button class="seg ${mo === sel.mo && max === sel.max ? 'on' : ''}" data-mo="${mo}" data-max="${max}"><b class="num">${segCount(mo, max).toLocaleString('el-GR')}</b><span>${l}</span></button>`).join('')}</div>
+      <details class="adv"><summary>Δικό μου διάστημα</summary>
+        <div class="grid2">
+          <div><label>Δεν έχουν έρθει τους τελευταίους</label><select id="mo">${[2, 3, 4, 6, 9, 12, 18, 24].map((m) => `<option value="${m}" ${m === 6 ? 'selected' : ''}>${m} μήνες</option>`).join('')}</select></div>
+          <div><label>Αλλά ήρθαν μέσα στους τελευταίους</label><select id="max"><option value="0">χωρίς όριο</option>${[12, 24, 36].map((m) => `<option value="${m}" ${m === 24 ? 'selected' : ''}>${m} μήνες</option>`).join('')}</select></div>
+        </div>
+      </details>
+      <div><label>Χωρίς μήνυμα επαναφοράς τις τελευταίες</label><select id="cool">${[30, 60, 90].map((d) => `<option value="${d}" ${d === 60 ? 'selected' : ''}>${d} μέρες</option>`).join('')}</select></div>
+      <label for="cname">Όνομα καμπάνιας</label><input id="cname" value="Επαναφορά ${new Date().toLocaleDateString('el-GR', { month: 'long', year: 'numeric' })}">
+      <label for="tpl">Μήνυμα</label><textarea id="tpl">${esc(c.reactivation_template)}</textarea>
+      <p class="hint">Μπαίνουν αυτόματα: {όνομα}, {κλινική}, {link}</p>
+      <div class="row" style="margin-top:18px"><button class="gold" id="go" disabled>${ic('reactivation')}Δημιουργία καμπάνιας</button><span class="soft small" id="rinfo"></span></div>
+    </section>
+    <div class="sticky" id="rprev"></div>
   </div>
-  <div class="card"><h2>Καμπάνιες</h2><div class="tablewrap" id="camps">Φόρτωση…</div></div>`;
+  <section class="panel"><div class="panel-head"><h2>Καμπάνιες</h2></div><div id="camps"><div class="skel" style="height:80px"></div></div></section>`;
   let targets = [];
   const refresh = async () => {
     const mo = +$('mo').value, max = +$('max').value, cool = +$('cool').value;
-    const before = new Date(); before.setMonth(before.getMonth() - mo);
-    let q = () => { let x = sb.from('contacts').select('id,name,phone,last_visit,opted_out').eq('clinic_id', c.id).eq('opted_out', false).lte('last_visit', before.toISOString().slice(0, 10));
-      if (max) { const after = new Date(); after.setMonth(after.getMonth() - max); x = x.gte('last_visit', after.toISOString().slice(0, 10)); } return x; };
-    const list = await fetchAll(q);
+    const list = contacts.filter((k) => k.last_visit && k.last_visit <= monthsAgo(mo) && (!max || k.last_visit >= monthsAgo(max)));
     const since = new Date(Date.now() - cool * 86400000).toISOString();
     const recent = await fetchAll(() => sb.from('messages').select('contact_id').eq('clinic_id', c.id).eq('kind', 'reactivation').gte('created_at', since));
     const skip = new Set(recent.map((r) => r.contact_id));
     targets = list.filter((k) => !skip.has(k.id) && isMobile(k.phone));
-    const sample = targets[0] || { name: 'Μαρία Παπαδοπούλου' };
-    const txt = fill($('tpl').value, sample, linkFor('ΧΧΧΧΧΧ'));
-    $('rprev').textContent = `${txt}\n\n— ${txt.length} χαρακτήρες · ${smsParts(txt)} SMS ανά πελάτη`;
-    $('rinfo').textContent = `${targets.length} πελάτες` + (skip.size ? ` (εξαιρέθηκαν ${skip.size} που πήραν πρόσφατα)` : '') + ` · ~${targets.length * smsParts(txt)} SMS`;
+    const txt = fill($('tpl').value, targets[0] || { name: 'Μαρία' }, linkFor('a1B2c3D4'));
+    $('rprev').innerHTML = phoneMock(txt);
+    $('rinfo').textContent = `${targets.length.toLocaleString('el-GR')} πελάτες` + (skip.size ? ` · εξαιρέθηκαν ${skip.size} που πήραν πρόσφατα` : '');
     $('go').disabled = !targets.length;
   };
-  ['mo', 'max', 'cool'].forEach((id) => ($(id).onchange = refresh)); let t; $('tpl').oninput = () => { clearTimeout(t); t = setTimeout(refresh, 300); };
+  $('segs').onclick = (e) => { const b = e.target.closest('.seg'); if (!b) return; [...$('segs').children].forEach((x) => x.classList.toggle('on', x === b)); $('mo').value = b.dataset.mo; $('max').value = b.dataset.max; refresh(); };
+  ['mo', 'max'].forEach((id) => ($(id).onchange = () => { [...$('segs').children].forEach((x) => x.classList.remove('on')); refresh(); }));
+  $('cool').onchange = refresh;
+  let t; $('tpl').oninput = () => { clearTimeout(t); t = setTimeout(refresh, 250); };
   $('go').onclick = async () => {
-    if (!confirmInline(`Δημιουργία καμπάνιας για ${targets.length} πελάτες;`)) return;
-    $('go').disabled = true;
+    const b = $('go');
+    if (!b.dataset.armed) { b.dataset.armed = '1'; b.innerHTML = `Πατήστε ξανά: ${targets.length} πελάτες`; setTimeout(() => { if (b.dataset.armed) { delete b.dataset.armed; b.innerHTML = ic('reactivation') + 'Δημιουργία καμπάνιας'; } }, 5000); return; }
+    delete b.dataset.armed; b.disabled = true;
     try {
       const { data: camp, error } = await sb.from('campaigns').insert({ clinic_id: c.id, kind: 'reactivation', name: $('cname').value.trim(), template: $('tpl').value }).select().single();
       if (error) throw error;
       const n = await queueMessages('reactivation', targets, $('tpl').value, camp.id);
-      toast(c.sms_mode === 'test' ? `Δημιουργήθηκαν ${n} μηνύματα (δοκιμή, δεν στάλθηκαν).` : `${n} μηνύματα μπήκαν για αποστολή.`);
+      toast(c.sms_mode === 'test' ? `Η καμπάνια έτοιμη: ${n} μηνύματα. Στείλτε τα από το κινητό παρακάτω.` : `${n} μηνύματα μπήκαν για αποστολή.`);
       viewReactivation();
-    } catch (err) { toast(err.message); $('go').disabled = false; }
+    } catch (err) { toast(err.message, 'alert'); b.disabled = false; }
   };
   refresh(); loadCampaigns();
 }
-function confirmInline(msg) { const b = $('go'); if (b.dataset.armed) { delete b.dataset.armed; b.textContent = 'Δημιουργία'; return true; } b.dataset.armed = '1'; b.textContent = 'Πάτα ξανά για επιβεβαίωση'; $('rinfo').textContent = msg; setTimeout(() => { if (b.dataset.armed) { delete b.dataset.armed; b.textContent = 'Δημιουργία'; } }, 6000); return false; }
 
 async function loadCampaigns() {
   const c = state.clinic;
   const { data: camps } = await sb.from('campaigns').select('id,name,created_at').eq('clinic_id', c.id).eq('kind', 'reactivation').order('created_at', { ascending: false });
-  if (!camps?.length) { $('camps').innerHTML = '<p class="soft">Καμία καμπάνια ακόμα.</p>'; return; }
-  const msgs = await fetchAll(() => sb.from('messages').select('campaign_id,status,opened_at,booking_clicked_at').eq('clinic_id', c.id).eq('kind', 'reactivation'));
-  $('camps').innerHTML = `<table><tr><th>Καμπάνια</th><th>Μηνύματα</th><th>Άνοιξαν</th><th>Πάτησαν «ραντεβού»</th></tr>${camps.map((k) => {
+  if (!camps?.length) { $('camps').innerHTML = `<div class="empty">${starSvg()}<b>Καμία καμπάνια ακόμα.</b><p>Διαλέξτε ποιους θέλετε να ξαναδείτε και πατήστε «Δημιουργία καμπάνιας».</p></div>`; return; }
+  const msgs = await fetchAll(() => sb.from('messages').select('id,campaign_id,status,channel,body,opened_at,booking_clicked_at,contacts(name,phone)').eq('clinic_id', c.id).eq('kind', 'reactivation'));
+  $('camps').innerHTML = camps.map((k) => {
     const m = msgs.filter((x) => x.campaign_id === k.id);
-    return `<tr><td>${esc(k.name)}<div class="soft small">${dm(k.created_at)}</div></td><td>${m.length}${m.some((x) => x.status === 'test') ? ' <span class="chip">δοκιμή</span>' : ''}</td><td>${m.filter((x) => x.opened_at).length}</td><td>${m.filter((x) => x.booking_clicked_at).length}</td></tr>`;
-  }).join('')}</table>`;
+    const sent = m.filter((x) => x.status === 'sent').length, pend = m.filter((x) => x.status === 'test' || x.status === 'queued');
+    return `<div class="camp" data-c="${k.id}">
+      <div class="camp-head"><h3>${esc(k.name)}</h3><span class="faint small">${dm(k.created_at)}</span>${pend.length && c.sms_mode === 'test' ? `<button class="ghost sm" data-open="${k.id}">${ic('sms')}Αποστολή από το κινητό</button>` : ''}</div>
+      <div class="camp-stats"><span><b class="num">${m.length}</b> πελάτες</span><span><b class="num">${sent}</b> στάλθηκαν</span><span><b class="num">${m.filter((x) => x.opened_at).length}</b> άνοιξαν</span><span><b class="num">${m.filter((x) => x.booking_clicked_at).length}</b> πάτησαν «ραντεβού»</span></div>
+      <div class="progress"><i style="width:${m.length ? (100 * sent) / m.length : 0}%"></i></div>
+      <div class="recips hide" id="rc_${k.id}">${m.map((x) => `<div class="recip ${x.status === 'sent' ? 'done' : ''}" data-m="${x.id}"><span>${esc(x.contacts?.name || '—')} · <span class="num">${esc(prettyPhone(x.contacts?.phone))}</span></span>
+        ${x.status === 'sent' ? `<span class="chip ok">${ic('check')}Στάλθηκε</span>` : x.status === 'cancelled' ? '<span class="chip">Ακυρώθηκε</span>' : `<button class="ghost sm" data-via="sms">${ic('sms')}</button><button class="ghost sm" data-via="wa">${ic('wa')}</button>`}</div>`).join('')}</div>
+    </div>`;
+  }).join('');
+  $('camps').onclick = async (e) => {
+    const o = e.target.closest('button[data-open]'); if (o) { $('rc_' + o.dataset.open).classList.toggle('hide'); return; }
+    const b = e.target.closest('.recip button[data-via]'); if (!b) return;
+    const row = b.closest('.recip'), m = msgs.find((x) => x.id === row.dataset.m);
+    const win = b.dataset.via === 'wa' ? openPhone('wa') : null;
+    const { error } = await sb.from('messages').update({ status: 'sent', sent_at: new Date().toISOString(), channel: b.dataset.via === 'wa' ? 'whatsapp' : 'sms' }).eq('id', m.id);
+    if (error) { if (win) win.close(); toast(error.message, 'alert'); return; }
+    m.status = 'sent'; row.classList.add('done'); row.querySelectorAll('button').forEach((x) => x.remove()); row.insertAdjacentHTML('beforeend', `<span class="chip ok">${ic('check')}Στάλθηκε</span>`);
+    launch(b.dataset.via, m.contacts?.phone || '', m.body, win);
+  };
+}
+
+// ---------- QR ----------
+let QR;
+async function qrSvg(text) { QR ||= (await import('https://esm.sh/qrcode@1.5.4')).default; return QR.toString(text, { type: 'svg', margin: 1, errorCorrectionLevel: 'M', color: { dark: '#19130E', light: '#FFFFFF' } }); }
+async function renderQr(el) { if (!el) return; try { el.innerHTML = await qrSvg(walkinUrl()); } catch { el.innerHTML = '<p class="hint">Δεν φόρτωσε το QR.</p>'; } }
+async function printPoster() {
+  const c = state.clinic, svg = await qrSvg(walkinUrl());
+  const w = window.open('', '_blank'); if (!w) { toast('Ο browser μπλόκαρε το νέο παράθυρο.', 'alert'); return; }
+  w.document.write(`<!DOCTYPE html><html lang="el"><head><meta charset="utf-8"><title>${esc(c.name)} · Αφίσα κριτικών</title>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Commissioner:wght@400..750&display=swap">
+  <style>@page{size:A5;margin:0}*{box-sizing:border-box}body{margin:0;font-family:Commissioner,Arial,sans-serif;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+  .p{width:148mm;height:210mm;background:#19130E;color:#FBF4EA;display:flex;flex-direction:column;align-items:center;justify-content:space-between;padding:16mm 14mm 12mm;text-align:center;position:relative;overflow:hidden}
+  .logo{width:22mm;height:22mm;border-radius:6mm;background:${esc(c.brand_color)};display:grid;place-items:center;font-weight:700;font-size:9mm;overflow:hidden;color:#fff}.logo img{width:100%;height:100%;object-fit:cover}
+  h1{font-size:15mm;line-height:.98;letter-spacing:-.04em;font-weight:700;margin:8mm 0 4mm}p{font-size:4.6mm;opacity:.75;margin:0;line-height:1.4}
+  .st{display:flex;gap:2.4mm;justify-content:center;margin:6mm 0}.st svg{width:9mm;height:9mm;fill:#EDB04A}
+  .q{background:#fff;border-radius:6mm;padding:5mm;width:70mm}.q svg{display:block;width:100%;height:auto}
+  .f{font-size:3.4mm;opacity:.55;letter-spacing:.04em}</style></head><body onload="setTimeout(()=>print(),400)"><div class="p">
+  <div style="display:flex;flex-direction:column;align-items:center">${c.logo_data ? `<div class="logo"><img src="${esc(c.logo_data)}"></div>` : `<div class="logo">${esc(initials(c.name))}</div>`}
+  <h1>Πώς ήταν<br>η επίσκεψή σας;</h1><p>Σκανάρετε με την κάμερα του κινητού.<br>Χρειάζονται μόνο 10 δευτερόλεπτα.</p></div>
+  <div class="st">${[1, 2, 3, 4, 5].map(() => `<svg viewBox="0 0 24 24"><path d="${STAR}"/></svg>`).join('')}</div>
+  <div class="q">${svg}</div><div class="f">${esc(c.name)}</div></div></body></html>`);
+  w.document.close();
 }
 
 // ---------- Ρυθμίσεις ----------
+const SWATCHES = ['#241B14', '#1F3A5F', '#2E6A48', '#7A2E3B', '#5B3F8C', '#0F6E74', '#B05A2A', '#8A6A3A'];
 function viewSettings() {
   const c = state.clinic;
-  const f = (k, l, type = 'text', hint = '') => `<label>${l}</label><input id="s_${k}" type="${type}" value="${esc(c[k])}">${hint ? `<div class="soft small">${hint}</div>` : ''}`;
-  $('view').innerHTML = `<div class="card"><h2>Ρυθμίσεις κλινικής</h2>
-    ${f('name', 'Όνομα κλινικής')}
-    ${f('sender_name', 'Όνομα αποστολέα SMS', 'text', 'Έως 11 λατινικοί χαρακτήρες, π.χ. EPDermaCare. Εγκρίνεται από τον πάροχο SMS.')}
-    ${f('google_review_url', 'Link κριτικής Google', 'url', 'Google Business Profile → «Ζητήστε κριτικές» → αντιγραφή link.')}
-    ${f('booking_url', 'Link για ραντεβού (reactivation)', 'url', 'Σελίδα κρατήσεων ή tel:+30210…')}
-    ${f('phone', 'Τηλέφωνο κλινικής', 'tel')}
-    ${f('review_delay_minutes', 'Πόσα λεπτά μετά το αίτημα να φεύγει το SMS κριτικής', 'number')}
-    <label>Μήνυμα κριτικής ({όνομα}, {κλινική}, {link})</label><textarea id="s_review_template">${esc(c.review_template)}</textarea>
-    <label>Μήνυμα reactivation (προεπιλογή)</label><textarea id="s_reactivation_template">${esc(c.reactivation_template)}</textarea>
-    <p class="small">Λειτουργία SMS: <b>${c.sms_mode === 'test' ? 'δοκιμαστική: δεν στέλνεται κανένα SMS' : 'κανονική'}</b></p>
-    <button class="pri" id="save">Αποθήκευση</button></div>`;
+  skyHead('Ρυθμίσεις', 'Πώς εμφανίζεται η κλινική στον πελάτη: όνομα, χρώμα, λογότυπο και τα μηνύματα που στέλνετε.');
+  const f = (k, l, type = 'text', hint = '', ph = '') => `<label for="s_${k}">${l}</label><input id="s_${k}" type="${type}" value="${esc(c[k])}" placeholder="${esc(ph)}">${hint ? `<p class="hint">${hint}</p>` : ''}`;
+  let brand = c.brand_color || '#241B14', logo = c.logo_data || '';
+  $('view').innerHTML = `
+  <div class="split form">
+    <div style="display:grid;gap:18px">
+      <section class="panel">
+        <h2>Η κλινική</h2>
+        ${f('name', 'Όνομα κλινικής')}
+        <label>Λογότυπο</label>
+        <div class="logo-up"><span id="logoPrev"></span><label class="btn ghost sm" style="margin:0">${ic('upload')}Ανέβασμα<input type="file" id="logoFile" accept="image/*" hidden></label>${logo ? '<button class="quiet sm" id="logoDel">Αφαίρεση</button>' : ''}</div>
+        <label>Χρώμα</label>
+        <div class="swatches" id="sw">${SWATCHES.map((s) => `<button class="sw ${s.toLowerCase() === brand.toLowerCase() ? 'on' : ''}" data-c="${s}" style="background:${s}" aria-label="Χρώμα ${s}"></button>`).join('')}<input type="color" id="swc" value="${esc(brand)}" aria-label="Δικό σας χρώμα"></div>
+        <p class="hint">Φαίνεται στη σελίδα που ανοίγει ο πελάτης και στην αφίσα QR.</p>
+        ${f('phone', 'Τηλέφωνο κλινικής', 'tel', '', '210 …')}
+      </section>
+      <section class="panel">
+        <h2>Google & ραντεβού</h2>
+        ${f('google_review_url', 'Link κριτικής Google', 'url', 'Google Business Profile → «Ζητήστε κριτικές» → αντιγραφή link. Χωρίς αυτό δεν εμφανίζεται το κουμπί Google.', 'https://g.page/r/…')}
+        ${f('booking_url', 'Link για ραντεβού', 'url', 'Για την επαναφορά πελατών: σελίδα κρατήσεων ή tel:+30210…', 'https://…')}
+      </section>
+      <section class="panel">
+        <h2>Μηνύματα</h2>
+        <label for="s_review_template">Αίτημα κριτικής</label><textarea id="s_review_template">${esc(c.review_template)}</textarea>
+        <p class="hint">Μπαίνουν αυτόματα: {όνομα}, {κλινική}, {link}</p>
+        <label for="s_reactivation_template">Επαναφορά (προεπιλογή)</label><textarea id="s_reactivation_template">${esc(c.reactivation_template)}</textarea>
+        <div class="grid2">
+          <div>${f('sender_name', 'Αποστολέας αυτόματου SMS', 'text', 'Έως 11 λατινικοί, π.χ. EPDermaCare.')}</div>
+          <div>${f('review_delay_minutes', 'Αυτόματο SMS μετά από (λεπτά)', 'number')}</div>
+        </div>
+        <p class="hint">Αυτόματα SMS: ${c.sms_mode === 'test' ? 'ανενεργά (δοκιμή). Όλα στέλνονται από το κινητό σας, δωρεάν.' : 'ενεργά.'}</p>
+      </section>
+      <section class="panel">
+        <div class="qr-card"><div class="qr-box" id="qrSet"></div><div>
+          <h2>QR στο γκισέ</h2>
+          <p class="soft" style="margin:8px 0 14px">Κριτική χωρίς μήνυμα: ο πελάτης σκανάρει και βαθμολογεί.</p>
+          <label class="switch"><input type="checkbox" id="walk" ${c.walkin_enabled ? 'checked' : ''}>Ενεργό</label>
+          <div class="row" style="margin-top:14px"><button class="pri sm" id="qrP">${ic('print')}Αφίσα</button><button class="ghost sm" id="qrD">${ic('download')}Εικόνα QR</button><button class="ghost sm" id="qrC">${ic('copy')}Link</button></div>
+        </div></div>
+      </section>
+    </div>
+    <div class="sticky"><p class="label" style="text-align:center;margin-bottom:10px">Έτσι το βλέπει ο πελάτης</p><div id="sprev"></div></div>
+  </div>
+  <div class="save-bar"><button class="gold" id="save">${ic('check')}Αποθήκευση</button></div>`;
+  const draft = () => ({ ...c, name: $('s_name').value.trim() || c.name, brand_color: brand, logo_data: logo, sender_name: $('s_sender_name').value.trim() });
+  const prev = () => {
+    const d = draft();
+    $('logoPrev').innerHTML = logoHtml(d);
+    $('sprev').innerHTML = phoneMock(fill($('s_review_template').value, { name: 'Μαρία' }, linkFor('a1B2c3D4')).replaceAll(c.name, d.name), d);
+  };
+  prev(); renderQr($('qrSet'));
+  ['s_name', 's_review_template', 's_sender_name'].forEach((id) => ($(id).oninput = prev));
+  $('sw').onclick = (e) => { const b = e.target.closest('.sw'); if (!b) return; brand = b.dataset.c; $('swc').value = brand; [...$('sw').querySelectorAll('.sw')].forEach((x) => x.classList.toggle('on', x === b)); prev(); };
+  $('swc').oninput = () => { brand = $('swc').value; $('sw').querySelectorAll('.sw').forEach((x) => x.classList.remove('on')); prev(); };
+  $('logoFile').onchange = async (e) => {
+    const file = e.target.files[0]; if (!file) return;
+    try { logo = await shrinkImage(file, 256); prev(); toast('Το λογότυπο μπήκε. Πατήστε «Αποθήκευση».'); } catch { toast('Δεν διαβάστηκε η εικόνα.', 'alert'); }
+  };
+  $('logoDel') && ($('logoDel').onclick = () => { logo = ''; prev(); $('logoDel').remove(); });
+  $('qrP').onclick = printPoster;
+  $('qrC').onclick = async () => { await navigator.clipboard.writeText(walkinUrl()); toast('Το link αντιγράφηκε.'); };
+  $('qrD').onclick = async () => {
+    const svg = await qrSvg(walkinUrl()); const img = new Image(); img.src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svg);
+    await img.decode(); const cv = document.createElement('canvas'); cv.width = cv.height = 1200; const x = cv.getContext('2d'); x.imageSmoothingEnabled = false; x.drawImage(img, 0, 0, 1200, 1200);
+    const a = document.createElement('a'); a.href = cv.toDataURL('image/png'); a.download = `qr-${c.name.replace(/\s+/g, '-')}.png`; a.click();
+  };
   $('save').onclick = async () => {
     const keys = ['name', 'sender_name', 'google_review_url', 'booking_url', 'phone', 'review_template', 'reactivation_template'];
     const upd = Object.fromEntries(keys.map((k) => [k, $('s_' + k).value.trim()]));
     upd.review_delay_minutes = Math.max(0, parseInt($('s_review_delay_minutes').value, 10) || 0);
-    if (!/^[A-Za-z0-9 .\-]{0,11}$/.test(upd.sender_name)) { toast('Ο αποστολέας: έως 11 λατινικοί χαρακτήρες.'); return; }
+    upd.brand_color = brand; upd.logo_data = logo; upd.walkin_enabled = $('walk').checked;
+    if (!upd.name) { toast('Το όνομα της κλινικής δεν μπορεί να είναι κενό.', 'alert'); return; }
+    if (!/^[A-Za-z0-9 .\-]{0,11}$/.test(upd.sender_name)) { toast('Αποστολέας: έως 11 λατινικοί χαρακτήρες ή αριθμοί.', 'alert'); return; }
+    if (upd.google_review_url && !/^https:\/\//.test(upd.google_review_url)) { toast('Το link της Google πρέπει να ξεκινά με https://', 'alert'); return; }
+    $('save').disabled = true;
     const { error } = await sb.from('clinics').update(upd).eq('id', c.id);
-    if (error) { toast(error.message); return; }
+    $('save').disabled = false;
+    if (error) { toast(error.message, 'alert'); return; }
     Object.assign(c, upd); toast('Αποθηκεύτηκε.'); render();
   };
+}
+function shrinkImage(file, size) {
+  return new Promise((res, rej) => {
+    const img = new Image(); img.onload = () => {
+      const k = Math.min(1, size / Math.max(img.width, img.height)); const cv = document.createElement('canvas');
+      cv.width = Math.round(img.width * k); cv.height = Math.round(img.height * k); cv.getContext('2d').drawImage(img, 0, 0, cv.width, cv.height);
+      const webp = cv.toDataURL('image/webp', 0.9); res(webp.startsWith('data:image/webp') ? webp : cv.toDataURL('image/png')); URL.revokeObjectURL(img.src);
+    }; img.onerror = rej; img.src = URL.createObjectURL(file);
+  });
 }
 
 boot();

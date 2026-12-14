@@ -4,34 +4,54 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="robots" content="noindex">
+<meta name="theme-color" content="#19130E">
 <title>Astra Stars · Κριτικές & Reactivation</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Commissioner:wght@400..750&display=swap">
 <link rel="stylesheet" href="/stars/styles.css">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Crect width='24' height='24' rx='6' fill='%2319130E'/%3E%3Cpath fill='%23EDB04A' d='M12 4.2l2.3 4.8 5.2.7-3.8 3.7.9 5.2L12 16.1l-4.6 2.5.9-5.2-3.8-3.7 5.2-.7z'/%3E%3C/svg%3E">
 </head>
 <body>
 <div id="login" class="login hide">
-  <div class="card">
-    <h2>Σύνδεση</h2>
-    <label for="em">Email</label><input id="em" type="email" autocomplete="username">
-    <label for="pw">Κωδικός</label><input id="pw" type="password" autocomplete="current-password">
-    <div style="margin-top:14px"><button class="pri" id="loginBtn" style="width:100%">Σύνδεση</button></div>
-    <p class="small"><a href="#" id="forgot">Ξέχασα τον κωδικό</a></p>
-    <p class="soft small" id="loginMsg"></p>
+  <div class="field" id="loginField"></div>
+  <div class="login-box">
+    <div class="mark"><svg viewBox="0 0 24 24"><path d="M12 2.8l2.7 5.6 6.1.9-4.4 4.3 1 6.1L12 16.9l-5.4 2.8 1-6.1-4.4-4.3 6.1-.9z"/></svg>astra stars</div>
+    <div id="loginInner">
+      <h1>Οι κριτικές σας, σε μια ματιά.</h1>
+      <p class="lede">Ζητήστε κριτική με ένα πάτημα. Δείτε τι λένε οι πελάτες σας, πριν το δει η Google.</p>
+      <label for="em">Email</label><input id="em" type="email" autocomplete="username" inputmode="email">
+      <label for="pw">Κωδικός</label><input id="pw" type="password" autocomplete="current-password">
+      <button class="gold" id="loginBtn">Σύνδεση</button>
+      <p style="margin-top:16px"><a href="#" id="forgot">Ξέχασα τον κωδικό</a></p>
+      <p class="login-msg" id="loginMsg" role="status"></p>
+    </div>
   </div>
 </div>
-<div id="app" class="wrap hide">
-  <header class="top">
-    <h1 id="clinicName">…</h1>
-    <select id="clinicSel" class="hide fit" style="width:auto"></select>
-    <button class="ghost fit" id="logout">Αποσύνδεση</button>
+
+<div id="app" class="hide">
+  <header class="sky" id="sky">
+    <div class="field" id="field"></div>
+    <div class="bar">
+      <span class="mark"><svg viewBox="0 0 24 24"><path d="M12 2.8l2.7 5.6 6.1.9-4.4 4.3 1 6.1L12 16.9l-5.4 2.8 1-6.1-4.4-4.3 6.1-.9z"/></svg>astra stars</span>
+      <span class="grow"></span>
+      <div class="clinic-pick">
+        <span class="clinic-logo" id="clinicLogo"></span>
+        <span class="clinic-name" id="clinicName"></span>
+        <select id="clinicSel" class="hide" aria-label="Κλινική"></select>
+        <span class="test-pill hide" id="testPill">Δοκιμή</span>
+      </div>
+      <button class="quiet icon-btn" id="logout" title="Αποσύνδεση" aria-label="Αποσύνδεση"></button>
+    </div>
+    <nav class="nav" id="nav"></nav>
+    <div id="skyBody"></div>
   </header>
-  <nav class="tabs" id="tabs">
-    <button data-t="reviews" class="on">Κριτικές</button>
-    <button data-t="contacts">Πελάτες</button>
-    <button data-t="reactivation">Reactivation</button>
-    <button data-t="settings">Ρυθμίσεις</button>
-  </nav>
   <main id="view"></main>
+  <nav class="tabbar" id="tabbar"></nav>
+  <button class="gold fab" id="fab"></button>
 </div>
+
+<dialog class="sheet" id="sheet"></dialog>
 <script type="module" src="/stars/app.js"></script>
 </body>
 </html>
