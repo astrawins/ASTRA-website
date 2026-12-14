@@ -1,5 +1,6 @@
 # astramarketing.gr — open to search engines and AI assistants.
 User-agent: *
+Disallow: /stars/
 Allow: /
 Disallow: /portal/
 Disallow: /client-portal/
