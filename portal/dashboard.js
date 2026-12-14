@@ -5457,11 +5457,11 @@ function cgNotesLoad(force) {
   fetch('/portal/precall-notes.json?t=' + Date.now(), { cache: 'no-store' }).then((r) => (r.ok ? r.json() : {})).then((j) => { cgNotes = j || {}; if (activeTab === 'clinicgrowth') cgRenderTomorrow(); }).catch(() => {});
 }
 const cgVoiceText = (r) => {
-  const note = cgNotes[r.key] || '';
+  const note = cgNotes[r.key] || ''; const today = r.day === todayISO();
   return `${cgGreet()} σας ${cgSal(r.name)}, ο Πέτρος από την astra είμαι. `
-    + `Είδα στο site σας ότι ${note || '[τι laser έχουν, π.χ. κάνετε αποτρίχωση με Αλεξανδρίτη Candela]'}. `
-    + `Τα λέμε ${cgDayWord(r.day)} στις ${r.time} στην κλήση: θα συζητήσουμε και θα δούμε αν αυτό που κάνουμε ταιριάζει και σε εσάς, για να δουλέψουμε μαζί. `
-    + `Σας στέλνω τώρα και το link!`;
+    + `Είδα στο site σας ότι ${note || '[τι laser έχουν, π.χ. δουλεύετε με τον Αλεξανδρίτη της Candela, εξαιρετικό μηχάνημα]'}. `
+    + `${today ? 'Σήμερα' : 'Αύριο'} στις ${r.time} θα σας δείξω, με πραγματικά παραδείγματα, πώς γεμίζουμε το πρόγραμμα σε κέντρα laser σαν το δικό σας. `
+    + `Σας περιμένω, τα λέμε ${today ? 'σε λίγο' : 'αύριο'}!`;
 };
 const cgLsGet = (k) => { try { return JSON.parse(localStorage.getItem(k) || '[]'); } catch { return []; } };
 const cgLsMark = (store, k) => { try { const s = cgLsGet(store); if (!s.includes(k)) s.push(k); localStorage.setItem(store, JSON.stringify(s.slice(-400))); } catch { /* storage blocked */ } };
