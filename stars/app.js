@@ -50,6 +50,7 @@ const P = {
   bell: '<path d="M6 16.5V11a6 6 0 0 1 12 0v5.5l1.5 2h-15z"/><path d="M10 20.5a2 2 0 0 0 4 0"/>',
   flame: '<path d="M12 21c-3.9 0-6.5-2.6-6.5-6.2 0-3.4 2.6-5.5 3.7-8.8.9 1.6 2 2.6 3.3 3 .3-2 .9-4 2.3-5.5.5 3.4 3.7 6 3.7 10.9 0 3.9-2.7 6.6-6.5 6.6z"/>',
   install: '<rect x="6" y="2.5" width="12" height="19" rx="2.5"/><path d="M12 7.5v7M9 11.5l3 3 3-3M10.5 18.5h3"/>',
+  gift: '<rect x="3.5" y="8.5" width="17" height="4" rx="1"/><path d="M5 12.5v7a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-7M12 8.5v12M12 8.5c-1.5-3.5-5.5-4-5.5-1.5S9.5 8.5 12 8.5zM12 8.5c1.5-3.5 5.5-4 5.5-1.5S14.5 8.5 12 8.5z"/>',
   google: '<path d="M20 12.2c0-.6 0-1.1-.1-1.7H12v3.3h4.5a3.9 3.9 0 0 1-1.7 2.5v2h2.7c1.6-1.4 2.5-3.6 2.5-6.1z"/><path d="M12 20.5c2.3 0 4.2-.8 5.5-2.1l-2.7-2a5 5 0 0 1-7.5-2.7H4.6v2.1A8.5 8.5 0 0 0 12 20.5z"/><path d="M7.3 13.7a5 5 0 0 1 0-3.4V8.2H4.6a8.5 8.5 0 0 0 0 7.6z"/><path d="M12 6.9c1.3 0 2.4.4 3.3 1.3l2.4-2.4A8.5 8.5 0 0 0 4.6 8.2l2.7 2.1A5 5 0 0 1 12 6.9z"/>',
 };
 const ic = (k, cls = '') => `<svg class="i ${cls}" viewBox="0 0 24 24" aria-hidden="true">${P[k]}</svg>`;
@@ -272,6 +273,36 @@ function themesBlock(all) {
     : `<div class="empty">${starSvg()}<b>Μόλις μαζευτούν σχόλια, εδώ θα φανεί τι επαινούν και τι τους ενοχλεί.</b><p>Προσωπικό, αναμονή, πόνος, τιμή, αποτέλεσμα.</p></div>`;
   return `<section class="panel"><div class="panel-head"><h2>Τι σχολιάζουν</h2></div>${body}</section>`;
 }
+function redeemBlock(all) {
+  const issued = all.filter((m) => m.reward_code), used = issued.filter((m) => m.reward_redeemed_at);
+  return `<section class="panel"><div class="panel-head"><h2>${ic('gift')}Εξαργύρωση δώρου</h2><span class="chip gold">${issued.length} δώρα · ${used.length} εξαργυρώθηκαν</span></div>
+    <p class="soft" style="margin:4px 0 14px">Όταν ο πελάτης έρθει ξανά και δείξει τον κωδικό του, γράψτε τον εδώ.</p>
+    <div class="redeem"><input id="rcode" placeholder="π.χ. K7MQ2X" maxlength="8" autocomplete="off" autocapitalize="characters" spellcheck="false"><button class="pri" id="rbtn">Έλεγχος</button></div>
+    <div id="rres"></div></section>`;
+}
+function wireRedeem() {
+  const inp = $('rcode'); if (!inp) return;
+  const go = async () => {
+    const code = inp.value.trim().toUpperCase().replace(/[^A-Z0-9]/g, ''); const out = $('rres');
+    if (code.length < 4) { out.innerHTML = ''; return; }
+    const { data, error } = await sb.from('messages').select('id,reward_code,reward_until,reward_redeemed_at,rating,rated_at,contacts(name,phone)').eq('clinic_id', state.clinic.id).eq('reward_code', code).maybeSingle();
+    if (error) { toast(error.message, 'alert'); return; }
+    if (!data) { out.innerHTML = `<div class="rcard bad">${ic('alert')}<div><b>Δεν βρέθηκε ο κωδικός ${esc(code)}.</b><p>Ελέγξτε ότι γράφτηκε σωστά.</p></div></div>`; return; }
+    const who = data.contacts?.name || 'Πελάτης στο γκισέ', exp = data.reward_until && new Date(data.reward_until + 'T23:59:59') < new Date();
+    const until = data.reward_until ? new Date(data.reward_until).toLocaleDateString('el-GR', { day: 'numeric', month: 'long', year: 'numeric' }) : '';
+    if (data.reward_redeemed_at) { out.innerHTML = `<div class="rcard bad">${ic('alert')}<div><b>Ο κωδικός έχει ήδη χρησιμοποιηθεί</b><p>${esc(who)} · στις ${new Date(data.reward_redeemed_at).toLocaleDateString('el-GR')}</p></div></div>`; return; }
+    out.innerHTML = `<div class="rcard ${exp ? 'bad' : 'ok'}">${ic(exp ? 'alert' : 'gift')}<div><b>${exp ? 'Ο κωδικός έληξε' : 'Ισχύει'}: ${esc(state.clinic.reward_text)}</b><p>${esc(who)} · ${miniStars(data.rating)} · ${until ? (exp ? 'έληξε ' : 'έως ') + until : ''}</p></div>${exp ? '' : '<button class="gold sm" id="rok">Εξαργύρωση</button>'}</div>`;
+    const ok = $('rok'); if (ok) ok.onclick = async () => {
+      ok.disabled = true;
+      const now = new Date().toISOString();
+      const { error: e2 } = await sb.from('messages').update({ reward_redeemed_at: now }).eq('id', data.id).is('reward_redeemed_at', null);
+      if (e2) { toast(e2.message, 'alert'); ok.disabled = false; return; }
+      const m = state.reviews?.find((x) => x.id === data.id); if (m) m.reward_redeemed_at = now;
+      toast('Το δώρο εξαργυρώθηκε.', 'gift'); inp.value = ''; render();
+    };
+  };
+  $('rbtn').onclick = go; inp.onkeydown = (e) => { if (e.key === 'Enter') go(); };
+}
 const needsReminder = (m) => !m.rating && !m.reminded_at && m.contacts?.phone && (m.status === 'sent') && Date.now() - new Date(m.sent_at || m.created_at) > 864e5 && Date.now() - new Date(m.sent_at || m.created_at) < 14 * 864e5;
 function skyHead(title, sub) { $('skyBody').innerHTML = `<div class="page-head"><h1>${title}</h1>${sub ? `<p>${sub}</p>` : ''}</div>`; }
 
@@ -279,7 +310,7 @@ function skyHead(title, sub) { $('skyBody').innerHTML = `<div class="page-head">
 async function loadReviews(force = false) {
   if (state.reviews && !force) return state.reviews;
   state.reviews = await fetchAll(() => sb.from('messages')
-    .select('id,token,status,channel,created_at,sent_at,opened_at,rating,comment,rated_at,google_clicked_at,handled_at,reminded_at,body,contact_id,contacts(name,phone)')
+    .select('id,token,status,channel,created_at,sent_at,opened_at,rating,comment,rated_at,google_clicked_at,handled_at,reminded_at,reward_code,reward_until,reward_redeemed_at,body,contact_id,contacts(name,phone)')
     .eq('clinic_id', state.clinic.id).eq('kind', 'review').order('created_at', { ascending: false }));
   return state.reviews;
 }
@@ -357,6 +388,7 @@ async function viewOverview() {
       <div id="praise">${praise.length ? praise.map((m) => `<div class="quote"><p>${esc(m.comment)}</p><div class="meta">${miniStars(m.rating)}<span>${esc(m.contacts?.name?.split(' ')[0] || (m.channel === 'qr' ? 'Πελάτης στο γκισέ' : 'Πελάτης'))} · ${ago(m.rated_at)}</span><button class="quiet sm story" data-story="${m.id}" title="Εικόνα για Instagram story">${ic('share')}Story</button></div></div>`).join('') : `<div class="empty">${starSvg()}<b>Τα καλά λόγια θα μαζεύονται εδώ.</b><p>Ζητήστε την πρώτη σας κριτική με το κουμπί «Ζήτα κριτική».</p></div>`}</div>
     </section>
   </div>
+  ${state.clinic.reward_enabled ? redeemBlock(all) : ''}
   ${themesBlock(all)}
   <section class="panel">
     <div class="qr-card">
@@ -369,6 +401,7 @@ async function viewOverview() {
     </div>
   </section>`;
   wireItems($('alarms'));
+  wireRedeem();
   $('praise').onclick = (e) => { const b = e.target.closest('[data-story]'); if (b) makeStory(all.find((m) => m.id === b.dataset.story), b); };
   $('nudge') && ($('nudge').onclick = () => { state.filter = 'remind'; state.tab = 'reviews'; render(); });
   renderQr($('qrMini'));
@@ -431,7 +464,7 @@ function reviewItem(m) {
   return `<div class="item ${alarm ? 'alarm' : ''}" data-id="${m.id}">
     <span class="ava ${m.channel === 'qr' ? 'qr' : ''}">${m.channel === 'qr' ? ic('qr') : esc(initials(name))}</span>
     <div>
-      <div class="who">${esc(name)} ${status} ${m.handled_at ? '<span class="chip ok">' + ic('check') + 'Λύθηκε</span>' : ''} ${m.google_clicked_at ? '<span class="chip gold">' + ic('google') + 'Google</span>' : ''}</div>
+      <div class="who">${esc(name)} ${status} ${m.handled_at ? '<span class="chip ok">' + ic('check') + 'Λύθηκε</span>' : ''} ${m.google_clicked_at ? '<span class="chip gold">' + ic('google') + 'Google</span>' : ''} ${m.reward_code ? `<span class="chip ${m.reward_redeemed_at ? 'ok' : ''}" title="Κωδικός δώρου">${ic('gift')}${esc(m.reward_code)}${m.reward_redeemed_at ? ' · εξαργυρώθηκε' : ''}</span>` : ''}</div>
       <div class="meta"><span>${ic(chan[0])}</span><span>${chan[1]}</span><span>·</span><span>${ago(m.rated_at || m.created_at)}</span>${phone ? `<span>·</span><span>${esc(prettyPhone(phone))}</span>` : ''}</div>
       ${m.comment ? `<p class="say">${esc(m.comment)}</p>` : ''}
     </div>
@@ -875,6 +908,14 @@ function viewSettings() {
         ${f('weekly_goal', 'Στόχος αιτημάτων την εβδομάδα', 'number', 'Φαίνεται στη Σύνοψη, με σερί εβδομάδων. Ένα καλό ξεκίνημα: όσα ραντεβού κάνετε τη μέρα.')}
       </section>
       <section class="panel">
+        <h2>Δώρο για την κριτική</h2>
+        <p class="soft" style="margin:6px 0 14px">Όποιος βαθμολογεί παίρνει κωδικό δώρου για την επόμενη επίσκεψη. Τον εξαργυρώνετε από τη Σύνοψη.</p>
+        <label class="switch"><input type="checkbox" id="rew" ${c.reward_enabled ? 'checked' : ''}>Ενεργό</label>
+        ${f('reward_text', 'Τι κερδίζει', 'text', '', '5% έκπτωση στην επόμενη επίσκεψή σας')}
+        ${f('reward_days', 'Ισχύει για (μέρες)', 'number')}
+        <p class="hint">Το δώρο το παίρνουν όλοι, όποια βαθμολογία κι αν βάλουν, και δεν εξαρτάται από κριτική στη Google. Έτσι το επιτρέπει η Google: δώρο μόνο για θετική ή για Google κριτική απαγορεύεται και μπορεί να σβήσει τις κριτικές σας.</p>
+      </section>
+      <section class="panel">
         <h2>Αυτή η συσκευή</h2>
         <p class="soft" style="margin:6px 0 14px">Ήχος και ειδοποίηση τη στιγμή που γράφεται νέα κριτική, και εγκατάσταση σαν εφαρμογή στο κινητό της υποδοχής.</p>
         <div class="row">
@@ -940,6 +981,9 @@ function viewSettings() {
     const upd = Object.fromEntries(keys.map((k) => [k, $('s_' + k).value.trim()]));
     upd.review_delay_minutes = Math.max(0, parseInt($('s_review_delay_minutes').value, 10) || 0);
     upd.brand_color = brand; upd.logo_data = logo; upd.walkin_enabled = $('walk').checked;
+    upd.reward_enabled = $('rew').checked;
+    upd.reward_text = ($('s_reward_text').value || '').trim() || '5% έκπτωση στην επόμενη επίσκεψή σας';
+    upd.reward_days = Math.max(1, Math.min(730, parseInt($('s_reward_days').value, 10) || 60));
     upd.weekly_goal = Math.max(1, Math.min(500, parseInt($('s_weekly_goal').value, 10) || 10));
     if (!upd.name) { toast('Το όνομα της κλινικής δεν μπορεί να είναι κενό.', 'alert'); return; }
     if (!/^[A-Za-z0-9 .\-]{0,11}$/.test(upd.sender_name)) { toast('Αποστολέας: έως 11 λατινικοί χαρακτήρες ή αριθμοί.', 'alert'); return; }

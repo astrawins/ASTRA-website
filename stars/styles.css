@@ -389,3 +389,14 @@ dialog.sheet[open] { animation: rise 0.5s var(--ease); }
   .theme > span:last-child { display: none; }
   .nudge .go { display: none; }
 }
+
+/* Δώρο */
+.panel-head h2 svg { width: 20px; height: 20px; vertical-align: -4px; margin-right: 6px; color: var(--gold-deep); }
+.redeem { display: flex; gap: 10px; }
+.redeem input { flex: 1; min-width: 0; font-size: 20px; font-weight: 700; letter-spacing: .14em; text-transform: uppercase; }
+.rcard { display: flex; align-items: center; gap: 14px; margin-top: 14px; padding: 14px 16px; border-radius: 12px; }
+.rcard > svg { width: 24px; height: 24px; flex: none; }
+.rcard > div { flex: 1; }
+.rcard p { margin: 4px 0 0; font-size: 13.5px; color: var(--soft); display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+.rcard.ok { background: #E6F1E8; } .rcard.ok > svg { color: var(--green); }
+.rcard.bad { background: #FBE7E3; } .rcard.bad > svg { color: var(--red); }
