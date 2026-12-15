@@ -1057,7 +1057,7 @@ async function smsPanel(clinics, allMsgs) {
       <p class="hint">Τμήμα = ένα SMS στον πάροχο (ένα ελληνικό μήνυμα με link πιάνει συνήθως 2–3). Όπου ο πάροχος δεν έδωσε κόστος, υπολογίζεται με το «Κόστος Yuboto ανά τμήμα». Ποσά χωρίς ΦΠΑ.</p>
     </div>`;
   const billCost = $('billCost'), billPrice = $('billPrice');
-  billCost.value = localStorage.getItem('rv_bill_cost') || '0.045'; billPrice.value = localStorage.getItem('rv_bill_price') || '0.07';
+  billCost.value = localStorage.getItem('rv_bill_cost') || '0.045'; billPrice.value = localStorage.getItem('rv_bill_price2') || '0.10';
   let billOff = 0;
   const billRows = () => {
     const a = new Date(m0.getFullYear(), m0.getMonth() + billOff, 1), b = new Date(m0.getFullYear(), m0.getMonth() + billOff + 1, 1);
@@ -1071,7 +1071,7 @@ async function smsPanel(clinics, allMsgs) {
     return { rows, label: a.toLocaleDateString('el-GR', { month: 'long', year: 'numeric' }) };
   };
   const drawBill = () => {
-    localStorage.setItem('rv_bill_cost', billCost.value); localStorage.setItem('rv_bill_price', billPrice.value);
+    localStorage.setItem('rv_bill_cost', billCost.value); localStorage.setItem('rv_bill_price2', billPrice.value);
     const { rows } = billRows();
     if (!rows.length) { $('billTable').innerHTML = `<p class="hint" style="margin:6px 0 0">Καμία κλινική δεν έστειλε αυτόματα SMS αυτόν τον μήνα.</p>`; return; }
     const T = rows.reduce((t, r) => ({ n: t.n + r.n, pt: t.pt + r.pt, cost: t.cost + r.cost, charge: t.charge + r.charge }), { n: 0, pt: 0, cost: 0, charge: 0 });
