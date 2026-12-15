@@ -1029,8 +1029,10 @@ function openSmsSheet(c, after) {
     $('sheet').close(); toast('Αποθηκεύτηκε.'); after && after();
   };
 }
-async function smsPanel(clinics, monthMsgs) {
+async function smsPanel(clinics, allMsgs) {
   const el = $('smsPanel'); if (!el) return;
+  const m0 = new Date(); m0.setDate(1); m0.setHours(0, 0, 0, 0);
+  const monthMsgs = allMsgs.filter((m) => new Date(m.sent_at || m.created_at) >= m0);
   const sent = monthMsgs.filter((m) => m.channel === 'auto' && (m.status === 'sent' || m.status === 'failed'));
   const parts = sent.reduce((a, m) => a + (m.segments || 1), 0), cost = sent.reduce((a, m) => a + (Number(m.cost) || 0), 0);
   const deliv = sent.filter((m) => m.delivered_at).length, failed = sent.filter((m) => m.status === 'failed').length;
@@ -1046,7 +1048,45 @@ async function smsPanel(clinics, monthMsgs) {
     <p class="hint">${live.length ? `Αυτόματα SMS ενεργά σε: ${live.map((c) => esc(c.name)).join(', ')}.` : 'Καμία κλινική δεν έχει ακόμα αυτόματα SMS. Ενεργοποιούνται από το κουμπί «SMS» κάθε κλινικής.'} Φεύγουν μόνο 09:00–21:00.</p>
     <details class="sms-test"><summary>Δοκιμαστικό SMS</summary>
       <div class="grid2"><div><label for="stPhone">Κινητό</label><input id="stPhone" type="tel" inputmode="tel" placeholder="69…"></div><div><label for="stSender">Αποστολέας</label><input id="stSender" maxlength="11" value="ASTRA"></div></div>
-      <button class="ghost" id="stGo" style="margin-top:12px">${ic('sms')}Στείλε δοκιμή</button></details>`;
+      <button class="ghost" id="stGo" style="margin-top:12px">${ic('sms')}Στείλε δοκιμή</button></details>
+    <div class="bill">
+      <div class="panel-head" style="margin-top:18px"><h3>Χρέωση SMS ανά κλινική</h3>
+        <div class="row"><div class="seg" id="billMonth"><button data-m="0" class="on">Αυτός ο μήνας</button><button data-m="-1">Προηγούμενος</button></div><button class="ghost sm" id="billCsv">${ic('download')}Excel</button></div></div>
+      <div class="bill-set"><label>Κόστος Yuboto ανά τμήμα <input id="billCost" type="number" step="0.005" min="0"></label><label>Χρεώνουμε ανά τμήμα <input id="billPrice" type="number" step="0.005" min="0"></label></div>
+      <div id="billTable"></div>
+      <p class="hint">Τμήμα = ένα SMS στον πάροχο (ένα ελληνικό μήνυμα με link πιάνει συνήθως 2–3). Όπου ο πάροχος δεν έδωσε κόστος, υπολογίζεται με το «Κόστος Yuboto ανά τμήμα». Ποσά χωρίς ΦΠΑ.</p>
+    </div>`;
+  const billCost = $('billCost'), billPrice = $('billPrice');
+  billCost.value = localStorage.getItem('rv_bill_cost') || '0.045'; billPrice.value = localStorage.getItem('rv_bill_price') || '0.07';
+  let billOff = 0;
+  const billRows = () => {
+    const a = new Date(m0.getFullYear(), m0.getMonth() + billOff, 1), b = new Date(m0.getFullYear(), m0.getMonth() + billOff + 1, 1);
+    const uc = Number(billCost.value) || 0, up = Number(billPrice.value) || 0;
+    const ms = allMsgs.filter((m) => m.channel === 'auto' && (m.status === 'sent' || m.status === 'failed') && (d => d >= a && d < b)(new Date(m.sent_at || m.created_at)));
+    const rows = clinics.map((c) => {
+      const x = ms.filter((m) => m.clinic_id === c.id), pt = x.reduce((t, m) => t + (m.segments || 1), 0);
+      const cost = x.reduce((t, m) => t + (m.cost != null ? Number(m.cost) : (m.segments || 1) * uc), 0);
+      return { c, n: x.length, pt, cost, charge: pt * up };
+    }).filter((r) => r.n || r.c.sms_mode === 'live');
+    return { rows, label: a.toLocaleDateString('el-GR', { month: 'long', year: 'numeric' }) };
+  };
+  const drawBill = () => {
+    localStorage.setItem('rv_bill_cost', billCost.value); localStorage.setItem('rv_bill_price', billPrice.value);
+    const { rows } = billRows();
+    if (!rows.length) { $('billTable').innerHTML = `<p class="hint" style="margin:6px 0 0">Καμία κλινική δεν έστειλε αυτόματα SMS αυτόν τον μήνα.</p>`; return; }
+    const T = rows.reduce((t, r) => ({ n: t.n + r.n, pt: t.pt + r.pt, cost: t.cost + r.cost, charge: t.charge + r.charge }), { n: 0, pt: 0, cost: 0, charge: 0 });
+    $('billTable').innerHTML = `<div class="tbl-wrap"><table class="tbl bill-t"><thead><tr><th>Κλινική</th><th>SMS</th><th>Τμήματα</th><th>Κόστος μας</th><th>Προς χρέωση</th><th>Κέρδος</th></tr></thead><tbody>
+      ${rows.map((r) => `<tr><td>${esc(r.c.name)}${r.c.sms_monthly_cap ? `<small> · όριο ${r.c.sms_monthly_cap}</small>` : ''}</td><td>${r.n}</td><td>${r.pt}</td><td>${eur(r.cost)}</td><td><b>${eur(r.charge)}</b></td><td>${eur(r.charge - r.cost)}</td></tr>`).join('')}
+      </tbody><tfoot><tr><td>Σύνολο</td><td>${T.n}</td><td>${T.pt}</td><td>${eur(T.cost)}</td><td><b>${eur(T.charge)}</b></td><td>${eur(T.charge - T.cost)}</td></tr></tfoot></table></div>`;
+  };
+  billCost.oninput = billPrice.oninput = drawBill;
+  $('billMonth').onclick = (e) => { const b = e.target.closest('button'); if (!b) return; billOff = Number(b.dataset.m); [...$('billMonth').children].forEach((x) => x.classList.toggle('on', x === b)); drawBill(); };
+  $('billCsv').onclick = () => {
+    const { rows, label } = billRows(); const f = (n) => n.toFixed(2).replace('.', ',');
+    const csv = '\ufeff' + ['Κλινική;SMS;Τμήματα;Κόστος μας €;Προς χρέωση €;Κέρδος €', ...rows.map((r) => [r.c.name.replace(/;/g, ','), r.n, r.pt, f(r.cost), f(r.charge), f(r.charge - r.cost)].join(';'))].join('\n');
+    const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([csv], { type: 'text/csv;charset=utf-8' })); a.download = `sms-xrewsi-${label.replace(/\s+/g, '-')}.csv`; a.click();
+  };
+  drawBill();
   const b = await smsCall({ action: 'balance' });
   if (!$('smsConn')) return;
   if (b.connected) { $('smsConn').textContent = 'Συνδεδεμένο'; $('smsConn').className = 'chip ok'; $('smsBal').textContent = b.type && /money|euro/i.test(b.type) ? eur(b.balance) : (b.balance ?? 0).toLocaleString('el-GR') + (b.type ? ' ' + (/credit/i.test(b.type) ? 'μονάδες' : b.type) : ''); }
@@ -1113,7 +1153,7 @@ async function viewAdmin() {
     fetchAll(() => sb.from('messages').select('clinic_id,rating,created_at,kind').gte('created_at', since)),
     sb.from('demo_requests').select('*').order('created_at', { ascending: false }).limit(50),
     sb.from('clinic_users').select('clinic_id,role'),
-    fetchAll(() => sb.from('messages').select('clinic_id,channel,status,segments,cost,delivered_at').gte('created_at', monthStart.toISOString())),
+    fetchAll(() => sb.from('messages').select('clinic_id,channel,status,segments,cost,delivered_at,sent_at,created_at').gte('created_at', new Date(monthStart.getFullYear(), monthStart.getMonth() - 1, 1).toISOString())),
   ]);
   if (state.tab !== 'admin') return;
   const st = (id) => { const m = msgs.filter((x) => x.clinic_id === id && x.kind === 'review'), r = m.filter((x) => x.rating); return { n: m.length, r: r.length, avg: r.length ? r.reduce((a, x) => a + x.rating, 0) / r.length : 0 }; };

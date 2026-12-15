@@ -670,3 +670,16 @@ img.ava { object-fit: cover; }
 .pick:hover { box-shadow: inset 0 0 0 1.5px var(--gold); }
 .pick b { display: block; font-size: 15px; } .pick small { display: block; color: var(--soft); font-size: 13px; margin-top: 3px; }
 @media (max-width: 860px) { .g-stats { grid-template-columns: 1fr 1fr; } .g-stat b { font-size: 30px; } }
+
+/* Χρέωση SMS ανά κλινική */
+.bill h3 { font-size: 16px; font-weight: 650; }
+.bill-set { display: flex; flex-wrap: wrap; gap: 10px 18px; margin: 4px 0 12px; }
+.bill-set label { display: flex; align-items: center; gap: 8px; font-size: 13px; color: var(--soft); font-weight: 500; }
+.bill-set input { width: 92px; min-height: 36px; padding: 0 10px; }
+.tbl-wrap { overflow-x: auto; -webkit-overflow-scrolling: touch; }
+.bill-t { width: 100%; border-collapse: collapse; font-size: 14px; font-variant-numeric: tabular-nums; }
+.bill-t th { text-align: left; font-size: 12px; font-weight: 600; color: var(--soft); padding: 8px 10px; border-bottom: 1px solid rgba(36, 27, 20, 0.1); white-space: nowrap; }
+.bill-t td { padding: 10px; border-bottom: 1px solid rgba(36, 27, 20, 0.06); white-space: nowrap; }
+.bill-t td small { color: var(--soft); }
+.bill-t th:not(:first-child), .bill-t td:not(:first-child) { text-align: right; }
+.bill-t tfoot td { font-weight: 650; border-bottom: 0; border-top: 1.5px solid rgba(36, 27, 20, 0.15); }
