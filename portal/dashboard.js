@@ -249,7 +249,7 @@ function applyRoles() {
 const TABS = ['leads', 'today', 'tasks', 'calendar', 'overview', 'clinics', 'calls', 'campaigns', 'finance', 'clinicgrowth', 'goals', 'videoads', 'reports', 'settings'];
 const TAB_LABELS = { today: 'Σήμερα', tasks: 'Tasks', calendar: 'Ημερολόγιο', overview: 'Επισκόπηση', clinics: 'Κλινικές', leads: 'Leads', calls: 'Στατιστικά κλήσεων', campaigns: 'Campaigns', finance: 'Οικονομικά', clinicgrowth: 'astra leads', goals: 'GOALS', videoads: 'Video ads', reports: 'Αναφορές', settings: 'Ρυθμίσεις' };
 /* Οι καρτέλες Tasks και Campaigns βγήκαν από το μενού (οδηγία 4/12/2026)· παλιά links (#tasks, #campaigns) πάνε αλλού. */
-const GONE_TABS = { today: 'leads', tasks: 'leads', campaigns: 'finance', overview: 'leads' }; // + Σήμερα (4/12/2026): τα meetings της ημέρας έρχονται με email 07:30 // + Επισκόπηση (4/12/2026): τα γραφήματά της πήγαν στα Οικονομικά
+const GONE_TABS = { today: 'leads', tasks: 'leads', campaigns: 'finance', overview: 'leads', videoads: 'leads' }; // + Video ads (16/12/2026): η καρτέλα βγήκε από το μενού, ο κώδικας μένει // + Σήμερα (4/12/2026): τα meetings της ημέρας έρχονται με email 07:30 // + Επισκόπηση (4/12/2026): τα γραφήματά της πήγαν στα Οικονομικά
 function showTab(t) {
   t = GONE_TABS[t] || t;
   activeTab = t;
