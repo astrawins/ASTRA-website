@@ -1033,8 +1033,8 @@ async function viewEmail() {
     const d = draft(); if (!d.subject) return toast('Γράψτε θέμα.', 'alert');
     $('etest').disabled = true;
     try {
-      const { data, error } = await sb.functions.invoke('stars-email', { body: { action: 'test', clinic_id: c.id, subject: d.subject.replaceAll('{κλινική}', c.name), html: finalHtml() } });
-      if (error || data?.error) throw new Error(data?.error || (await error.context?.json?.().catch(() => null))?.error || error.message);
+      const data = await emailCall({ action: 'test', clinic_id: c.id, subject: d.subject.replaceAll('{κλινική}', c.name), html: finalHtml() });
+      if (data.error) throw new Error(data.error);
       toast(`Η δοκιμή στάλθηκε στο ${data.to}.`, 'mail');
     } catch (err) { toast(err.message, 'alert'); }
     $('etest').disabled = false;
@@ -1049,7 +1049,7 @@ async function viewEmail() {
       if (error) throw error;
       const rows = list.map((k) => ({ campaign_id: camp.id, clinic_id: c.id, contact_id: k.id, email: k.email.trim(), name: k.name || '' }));
       for (let i = 0; i < rows.length; i += 500) { const { error: e2 } = await sb.from('email_sends').insert(rows.slice(i, i + 500)); if (e2) throw e2; }
-      sb.functions.invoke('stars-email', { body: { action: 'run' } }).catch(() => {});
+      emailCall({ action: 'run' }).catch(() => {});
       toast(`${rows.length} email μπήκαν για αποστολή. Φεύγουν σταδιακά, 09:00–21:00.`, 'mail');
       viewEmail();
     } catch (err) { toast(err.message, 'alert'); b.disabled = false; refresh(); }
@@ -1155,6 +1155,13 @@ async function adminCall(body) {
   const r = await fetch(`${SUPABASE_URL}/functions/v1/stars-admin`, { method: 'POST', headers: { 'Content-Type': 'application/json', apikey: SUPABASE_ANON_KEY, Authorization: 'Bearer ' + session.access_token }, body: JSON.stringify(body) });
   const j = await r.json().catch(() => ({}));
   if (!r.ok || j.error) throw new Error(j.error || 'Κάτι πήγε στραβά.');
+  return j;
+}
+async function emailCall(body) {
+  const { data: { session } } = await sb.auth.getSession();
+  const r = await fetch(`${SUPABASE_URL}/functions/v1/stars-email`, { method: 'POST', headers: { 'Content-Type': 'application/json', apikey: SUPABASE_ANON_KEY, Authorization: 'Bearer ' + session.access_token }, body: JSON.stringify(body) });
+  const j = await r.json().catch(() => ({}));
+  if (!r.ok && !j.error) j.error = 'Η υπηρεσία email δεν απάντησε (' + r.status + ').';
   return j;
 }
 async function smsCall(body) {
