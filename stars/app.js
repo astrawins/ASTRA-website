@@ -72,7 +72,7 @@ function starField(el, n = 14) {
 
 const TABS = [
   ['overview', 'Σύνοψη', 'overview'], ['reviews', 'Κριτικές', 'reviews'], ['google', 'Google', 'google'], ['contacts', 'Πελάτες', 'contacts'],
-  ['reactivation', 'Επαναφορά', 'reactivation'], ['settings', 'Ρυθμίσεις', 'settings'],
+  ['reactivation', 'Επαναφορά', 'reactivation'], ['email', 'Email', 'mail'], ['settings', 'Ρυθμίσεις', 'settings'],
 ];
 const state = { user: null, clinics: [], clinic: null, tab: localStorage.getItem('rv_tab') || 'overview', period: 30, reviews: null, filter: 'all', q: '' };
 
@@ -229,7 +229,7 @@ function render() {
   document.querySelectorAll('#nav button, #tabbar button').forEach((b) => b.classList.toggle('on', b.dataset.t === state.tab));
   $('fab').classList.toggle('hide', state.tab === 'settings' || state.tab === 'admin'); // στις ρυθμίσεις κάτω δεξιά είναι η «Αποθήκευση»
   if (state.tab === 'admin' && !state.isAdmin) state.tab = 'overview';
-  ({ overview: viewOverview, reviews: viewReviews, contacts: viewContacts, reactivation: viewReactivation, settings: viewSettings, admin: viewAdmin, google: viewGoogle })[state.tab]();
+  ({ overview: viewOverview, reviews: viewReviews, contacts: viewContacts, reactivation: viewReactivation, settings: viewSettings, admin: viewAdmin, google: viewGoogle, email: viewEmail })[state.tab]();
   live();
 }
 
@@ -925,6 +925,161 @@ async function loadCampaigns() {
   };
 }
 
+// ---------- Email marketing ----------
+const EMAIL_RE = /^[^@\s,;]+@[^@\s,;]+\.[a-z]{2,}$/i;
+const EMAIL_TPL = [
+  { k: 'holidays', l: 'Ευχές γιορτών', subject: 'Χρόνια πολλά από την {κλινική}', pre: 'Ευχαριστούμε που ήσασταν μαζί μας φέτος.', title: 'Καλές γιορτές!',
+    body: 'Γεια σας {όνομα},\n\nΣας ευχαριστούμε που μας εμπιστευτήκατε φέτος. Σας ευχόμαστε υγεία, χαρά και μια υπέροχη νέα χρονιά.\n\nΣας περιμένουμε και το 2027!', btn: 'Κλείστε ραντεβού' },
+  { k: 'new', l: 'Νέα θεραπεία', subject: 'Κάτι νέο στην {κλινική}', pre: 'Μια νέα θεραπεία που αξίζει να γνωρίσετε.', title: 'Νέα θεραπεία στην κλινική μας',
+    body: 'Γεια σας {όνομα},\n\nΘέλαμε να είστε από τους πρώτους που θα το μάθουν: ξεκινάμε [όνομα θεραπείας].\n\n[Τι κάνει, σε 1–2 προτάσεις, και για ποιον είναι.]\n\nΑν θέλετε να μάθετε αν σας ταιριάζει, κλείστε ένα ραντεβού.', btn: 'Κλείστε ραντεβού' },
+  { k: 'back', l: 'Σας έχουμε χάσει', subject: '{όνομα}, έχουμε καιρό να σας δούμε', pre: 'Το επόμενο ραντεβού σας είναι ένα πάτημα μακριά.', title: 'Έχουμε καιρό να σας δούμε',
+    body: 'Γεια σας {όνομα},\n\nΈχει περάσει καιρός από την τελευταία σας επίσκεψη στην {κλινική} και θα χαρούμε πολύ να σας ξαναδούμε.\n\nΚλείστε το επόμενο ραντεβού σας όποτε σας βολεύει.', btn: 'Κλείστε ραντεβού' },
+  { k: 'news', l: 'Ενημέρωση', subject: 'Νέα από την {κλινική}', pre: 'Τι νέο υπάρχει αυτόν τον μήνα.', title: 'Τα νέα μας',
+    body: 'Γεια σας {όνομα},\n\n[Γράψτε εδώ τα νέα σας: ωράριο γιορτών, νέο μέλος της ομάδας, συμβουλή για την εποχή.]', btn: 'Μάθετε περισσότερα' },
+];
+
+function emailHtml(d, c = state.clinic) {
+  const brand = c.brand_color || '#241B14', from = c.email_from_name || c.name;
+  const p = (s) => esc(s).replaceAll('{κλινική}', esc(c.name));
+  const paras = String(d.body || '').split(/\n\s*\n/).map((x) => x.trim()).filter(Boolean)
+    .map((x) => `<p style="margin:0 0 16px;font-size:16px;line-height:1.6;color:#3A2E24">${p(x).replace(/\n/g, '<br>')}</p>`).join('');
+  const btn = d.btn && d.url ? `<table role="presentation" cellpadding="0" cellspacing="0" style="margin:26px 0 6px"><tr><td style="border-radius:12px;background:${esc(brand)}">
+      <a href="{click}" style="display:inline-block;padding:15px 28px;font-size:16px;font-weight:700;color:#ffffff;text-decoration:none;border-radius:12px">${p(d.btn)}</a></td></tr></table>` : '';
+  return `<!DOCTYPE html><html lang="el"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${p(d.subject)}</title></head>
+<body style="margin:0;padding:0;background:#F4EEE6;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Arial,sans-serif">
+<span style="display:none!important;opacity:0;color:transparent;height:0;width:0;overflow:hidden">${p(d.pre)}</span>
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#F4EEE6"><tr><td align="center" style="padding:28px 14px">
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:600px;background:#ffffff;border-radius:18px;overflow:hidden">
+<tr><td style="background:${esc(brand)};padding:22px 32px"><span style="font-size:19px;font-weight:700;color:#ffffff;letter-spacing:-.01em">${esc(from)}</span></td></tr>
+<tr><td style="padding:34px 32px 30px">
+${d.title ? `<h1 style="margin:0 0 20px;font-size:27px;line-height:1.2;color:#1E1610;font-weight:700;letter-spacing:-.02em">${p(d.title)}</h1>` : ''}
+${paras}${btn}
+</td></tr>
+<tr><td style="padding:20px 32px 26px;border-top:1px solid #EFE6DA;font-size:12.5px;line-height:1.6;color:#8A7A69">
+<b style="color:#5A4936">${esc(c.name)}</b>${c.email_footer ? '<br>' + esc(c.email_footer).replace(/\n/g, '<br>') : c.phone ? ' · ' + esc(c.phone) : ''}<br>
+Λαμβάνετε αυτό το email επειδή είστε πελάτης μας. <a href="{unsub}" style="color:#8A7A69">Δεν θέλω άλλα email</a>
+</td></tr></table></td></tr></table></body></html>`;
+}
+
+async function viewEmail() {
+  const c = state.clinic;
+  skyHead('Email', 'Ενημερωτικά email στους πελάτες σας: ευχές, νέες θεραπείες, επαναφορά. Όποιος δεν θέλει, διαγράφεται με ένα πάτημα.');
+  $('view').innerHTML = `<section class="panel"><div class="skel" style="height:260px"></div></section>`;
+  const contacts = await fetchAll(() => sb.from('contacts').select('id,name,email,last_visit,email_opted_out').eq('clinic_id', c.id).neq('email', ''));
+  if (state.tab !== 'email') return;
+  const seen = new Set();
+  const pool = contacts.filter((k) => !k.email_opted_out && EMAIL_RE.test(k.email.trim()) && !seen.has(k.email.trim().toLowerCase()) && seen.add(k.email.trim().toLowerCase()));
+  const mAgo = (m) => { const d = new Date(); d.setMonth(d.getMonth() - m); return d.toISOString().slice(0, 10); };
+  const AUD = [
+    ['all', 'Όλοι', () => true],
+    ['recent', 'Ήρθαν τους τελευταίους 3 μήνες', (k) => k.last_visit && k.last_visit >= mAgo(3)],
+    ['lapsed', 'Λείπουν 3–12 μήνες', (k) => k.last_visit && k.last_visit < mAgo(3) && k.last_visit >= mAgo(12)],
+    ['lost', 'Λείπουν πάνω από 1 χρόνο', (k) => k.last_visit && k.last_visit < mAgo(12)],
+  ];
+  let aud = 'all', tpl = EMAIL_TPL[0], view = 'mobile';
+  const optedOut = contacts.filter((k) => k.email_opted_out).length;
+  $('view').innerHTML = `
+  <div class="split form email-split">
+    <section class="panel">
+      <div class="panel-head"><h2>Νέο email</h2></div>
+      <label>Ξεκινήστε από</label>
+      <div class="chips" id="etpl">${EMAIL_TPL.map((t, i) => `<button data-i="${i}" class="${i === 0 ? 'on' : ''}">${t.l}</button>`).join('')}</div>
+      <label>Ποιοι θα το λάβουν</label>
+      <div class="segs" id="eaud">${AUD.map(([k, l, f]) => `<button class="rseg ${k === aud ? 'on' : ''}" data-k="${k}"><b class="num">${pool.filter(f).length.toLocaleString('el-GR')}</b><span>${l}</span></button>`).join('')}</div>
+      <p class="hint">${pool.length ? `Μετράνε μόνο όσοι έχουν email στους Πελάτες.` : `Κανένας πελάτης δεν έχει email ακόμα. Ανεβάστε το πελατολόγιο με στήλη email στην καρτέλα Πελάτες.`}${optedOut ? ` ${optedOut} έχουν ζητήσει να μην παίρνουν email και εξαιρούνται πάντα.` : ''}</p>
+      <label for="esub">Θέμα</label><input id="esub" maxlength="120">
+      <label for="epre">Κείμενο προεπισκόπησης</label><input id="epre" maxlength="140">
+      <p class="hint">Η γκρι γραμμή που φαίνεται δίπλα στο θέμα, στα εισερχόμενα.</p>
+      <label for="etit">Τίτλος</label><input id="etit" maxlength="90">
+      <label for="ebody">Κείμενο</label><textarea id="ebody" style="min-height:190px"></textarea>
+      <p class="hint">Κενή γραμμή = νέα παράγραφος. Μπαίνουν αυτόματα: {όνομα}, {κλινική}</p>
+      <div class="grid2">
+        <div><label for="ebtn">Κουμπί</label><input id="ebtn" maxlength="40"></div>
+        <div><label for="eurl">Το κουμπί ανοίγει</label><input id="eurl" type="url" placeholder="https://… ή tel:+30…" value="${esc(c.booking_url || (c.phone ? 'tel:' + c.phone.replace(/[^\d+]/g, '') : ''))}"></div>
+      </div>
+      <div class="row" style="margin-top:20px;gap:10px;flex-wrap:wrap">
+        <button class="gold" id="esend" disabled>${ic('mail')}Αποστολή</button>
+        <button class="ghost" id="etest">${ic('mail')}Δοκιμή στο email μου</button>
+        <span class="soft small" id="einfo"></span>
+      </div>
+    </section>
+    <div class="sticky">
+      <div class="seg email-view" id="evw"><button data-v="mobile" class="on">Κινητό</button><button data-v="desktop">Υπολογιστής</button></div>
+      <div class="inbox-row" id="einbox"></div>
+      <div class="email-frame mobile" id="eframe"><iframe id="eprev" title="Προεπισκόπηση email" sandbox=""></iframe></div>
+    </div>
+  </div>
+  <section class="panel"><div class="panel-head"><h2>Σταλμένα email</h2></div><div id="ecamps"><div class="skel" style="height:80px"></div></div></section>`;
+  const draft = () => ({ subject: $('esub').value.trim(), pre: $('epre').value.trim(), title: $('etit').value.trim(), body: $('ebody').value, btn: $('ebtn').value.trim(), url: $('eurl').value.trim() });
+  const targets = () => pool.filter(AUD.find((a) => a[0] === aud)[2]);
+  const subjFill = (s) => s.replaceAll('{κλινική}', c.name).replaceAll('{όνομα}', 'Μαρία');
+  const refresh = () => {
+    const d = draft();
+    $('eprev').srcdoc = emailHtml(d).replaceAll('{όνομα}', 'Μαρία');
+    $('einbox').innerHTML = `${logoHtml(c)}<div><b>${esc(c.email_from_name || c.name)}</b><span>${esc(subjFill(d.subject) || 'Χωρίς θέμα')}</span><small>${esc(d.pre)}</small></div>`;
+    const n = targets().length;
+    $('esend').disabled = !n || !d.subject || !d.body.trim();
+    $('esend').innerHTML = `${ic('mail')}Αποστολή σε ${n.toLocaleString('el-GR')}`;
+    $('einfo').textContent = !d.subject ? 'Γράψτε θέμα.' : '';
+  };
+  const useTpl = (t) => { tpl = t; $('esub').value = t.subject; $('epre').value = t.pre; $('etit').value = t.title; $('ebody').value = t.body; $('ebtn').value = t.btn; refresh(); };
+  useTpl(tpl);
+  $('etpl').onclick = (e) => { const b = e.target.closest('button[data-i]'); if (!b) return; [...$('etpl').children].forEach((x) => x.classList.toggle('on', x === b)); useTpl(EMAIL_TPL[+b.dataset.i]); };
+  $('eaud').onclick = (e) => { const b = e.target.closest('.rseg'); if (!b) return; aud = b.dataset.k; [...$('eaud').children].forEach((x) => x.classList.toggle('on', x === b)); refresh(); };
+  $('evw').onclick = (e) => { const b = e.target.closest('button[data-v]'); if (!b) return; view = b.dataset.v; [...$('evw').children].forEach((x) => x.classList.toggle('on', x === b)); $('eframe').className = 'email-frame ' + view; };
+  let t; ['esub', 'epre', 'etit', 'ebody', 'ebtn', 'eurl'].forEach((id) => ($(id).oninput = () => { clearTimeout(t); t = setTimeout(refresh, 200); }));
+  const finalHtml = () => { const d = draft(); return emailHtml(d).replaceAll('{κλινική}', esc(c.name)); };
+  $('etest').onclick = async () => {
+    const d = draft(); if (!d.subject) return toast('Γράψτε θέμα.', 'alert');
+    $('etest').disabled = true;
+    try {
+      const { data, error } = await sb.functions.invoke('stars-email', { body: { action: 'test', clinic_id: c.id, subject: d.subject.replaceAll('{κλινική}', c.name), html: finalHtml() } });
+      if (error || data?.error) throw new Error(data?.error || (await error.context?.json?.().catch(() => null))?.error || error.message);
+      toast(`Η δοκιμή στάλθηκε στο ${data.to}.`, 'mail');
+    } catch (err) { toast(err.message, 'alert'); }
+    $('etest').disabled = false;
+  };
+  $('esend').onclick = async () => {
+    const b = $('esend'), list = targets(), d = draft();
+    if (d.url && !/^(https:\/\/|tel:|mailto:)/.test(d.url)) return toast('Το link του κουμπιού πρέπει να ξεκινά με https://, tel: ή mailto:', 'alert');
+    if (!b.dataset.armed) { b.dataset.armed = '1'; b.innerHTML = `Πατήστε ξανά: ${list.length} email`; setTimeout(() => { if (b.dataset.armed) { delete b.dataset.armed; refresh(); } }, 5000); return; }
+    delete b.dataset.armed; b.disabled = true;
+    try {
+      const { data: camp, error } = await sb.from('email_campaigns').insert({ clinic_id: c.id, name: d.title || d.subject, subject: d.subject.replaceAll('{κλινική}', c.name), preheader: d.pre, html: finalHtml(), button_url: d.url, audience: AUD.find((a) => a[0] === aud)[1], status: 'queued' }).select().single();
+      if (error) throw error;
+      const rows = list.map((k) => ({ campaign_id: camp.id, clinic_id: c.id, contact_id: k.id, email: k.email.trim(), name: k.name || '' }));
+      for (let i = 0; i < rows.length; i += 500) { const { error: e2 } = await sb.from('email_sends').insert(rows.slice(i, i + 500)); if (e2) throw e2; }
+      sb.functions.invoke('stars-email', { body: { action: 'run' } }).catch(() => {});
+      toast(`${rows.length} email μπήκαν για αποστολή. Φεύγουν σταδιακά, 09:00–21:00.`, 'mail');
+      viewEmail();
+    } catch (err) { toast(err.message, 'alert'); b.disabled = false; refresh(); }
+  };
+  loadEmailCampaigns();
+}
+
+async function loadEmailCampaigns() {
+  const c = state.clinic;
+  const { data: camps } = await sb.from('email_campaigns').select('id,name,subject,audience,status,created_at').eq('clinic_id', c.id).order('created_at', { ascending: false }).limit(30);
+  if (!camps?.length) { $('ecamps').innerHTML = `<div class="empty">${starSvg()}<b>Κανένα email ακόμα.</b><p>Διαλέξτε πρότυπο, γράψτε το μήνυμά σας και πατήστε «Δοκιμή στο email μου» για να το δείτε όπως θα το δει ο πελάτης.</p></div>`; return; }
+  const sends = await fetchAll(() => sb.from('email_sends').select('campaign_id,status,opened_at,clicked_at,unsubscribed_at,bounced_at').in('campaign_id', camps.map((x) => x.id)));
+  const pct = (a, b) => (b ? Math.round((100 * a) / b) + '%' : '—');
+  $('ecamps').innerHTML = camps.map((k) => {
+    const s = sends.filter((x) => x.campaign_id === k.id), sent = s.filter((x) => x.status === 'sent'), q = s.filter((x) => x.status === 'queued').length;
+    const op = sent.filter((x) => x.opened_at).length, cl = sent.filter((x) => x.clicked_at).length, un = s.filter((x) => x.unsubscribed_at).length, fail = s.filter((x) => x.status === 'failed' || x.bounced_at).length;
+    return `<div class="camp">
+      <div class="camp-head"><h3>${esc(k.subject)}</h3><span class="faint small">${dm(k.created_at)} · ${esc(k.audience)}</span>${q ? `<span class="chip gold">Σε αποστολή · ${q} μένουν</span>` : '<span class="chip ok">' + ic('check') + 'Στάλθηκε</span>'}${q ? `<button class="quiet sm" data-stop="${k.id}">Διακοπή</button>` : ''}</div>
+      <div class="camp-stats"><span><b class="num">${s.length}</b> παραλήπτες</span><span><b class="num">${sent.length}</b> στάλθηκαν</span><span><b class="num">${pct(op, sent.length)}</b> άνοιξαν</span><span><b class="num">${cl}</b> πάτησαν το κουμπί</span>${un ? `<span><b class="num">${un}</b> διαγράφηκαν</span>` : ''}${fail ? `<span><b class="num">${fail}</b> απέτυχαν</span>` : ''}</div>
+      <div class="progress"><i style="width:${s.length ? (100 * sent.length) / s.length : 0}%"></i></div>
+    </div>`;
+  }).join('');
+  $('ecamps').onclick = async (e) => {
+    const b = e.target.closest('button[data-stop]'); if (!b) return;
+    await sb.from('email_campaigns').update({ status: 'cancelled' }).eq('id', b.dataset.stop);
+    await sb.from('email_sends').update({ status: 'cancelled' }).eq('campaign_id', b.dataset.stop).eq('status', 'queued');
+    toast('Η αποστολή σταμάτησε.'); loadEmailCampaigns();
+  };
+}
+
 // ---------- QR ----------
 let QR;
 async function qrSvg(text) { QR ||= (await import('https://esm.sh/qrcode@1.5.4')).default; return QR.toString(text, { type: 'svg', margin: 1, errorCorrectionLevel: 'M', color: { dark: '#19130E', light: '#FFFFFF' } }); }
@@ -1368,6 +1523,13 @@ function viewSettings() {
         <p class="hint">Αυτόματα SMS: ${c.sms_mode === 'test' ? 'ανενεργά. Όλα στέλνονται από το κινητό σας, δωρεάν. Για αυτόματα SMS με το όνομα της κλινικής, μιλήστε με την Astra.' : `ενεργά, με αποστολέα «${esc(c.sender_name || 'INFO')}». Φεύγουν μόνο 09:00–21:00· ό,τι μπει αργότερα φεύγει το πρωί.`}</p>
       </section>
       <section class="panel">
+        <h2>Email</h2>
+        <p class="soft" style="margin:6px 0 14px">Πώς εμφανίζονται τα email που στέλνετε από την καρτέλα Email.</p>
+        ${f('email_from_name', 'Όνομα αποστολέα', 'text', 'Αυτό βλέπει ο πελάτης στα εισερχόμενα. Κενό = το όνομα της κλινικής.', c.name)}
+        ${f('email_reply_to', 'Οι απαντήσεις έρχονται στο', 'email', 'Όταν ο πελάτης πατήσει «Απάντηση», το μήνυμα έρχεται εδώ.', 'info@clinic.gr')}
+        <label for="s_email_footer">Υπογραφή (διεύθυνση, τηλέφωνο)</label><textarea id="s_email_footer" style="min-height:70px" placeholder="Οδός 12, Αθήνα · 210 …">${esc(c.email_footer || '')}</textarea>
+      </section>
+      <section class="panel">
         <div class="qr-card"><div class="qr-box" id="qrSet"></div><div>
           <h2>QR στο γκισέ</h2>
           <p class="soft" style="margin:8px 0 14px">Κριτική χωρίς μήνυμα: ο πελάτης σκανάρει και βαθμολογεί.</p>
@@ -1405,7 +1567,7 @@ function viewSettings() {
   };
   wireGbpBox(c);
   $('save').onclick = async () => {
-    const keys = ['name', 'sender_name', 'google_review_url', 'booking_url', 'phone', 'review_template', 'reactivation_template'];
+    const keys = ['name', 'sender_name', 'google_review_url', 'booking_url', 'phone', 'review_template', 'reactivation_template', 'email_from_name', 'email_reply_to', 'email_footer'];
     const upd = Object.fromEntries(keys.map((k) => [k, $('s_' + k).value.trim()]));
     upd.review_delay_minutes = Math.max(0, parseInt($('s_review_delay_minutes').value, 10) || 0);
     upd.brand_color = brand; upd.logo_data = logo; upd.walkin_enabled = $('walk').checked;
@@ -1414,6 +1576,7 @@ function viewSettings() {
     upd.reward_days = Math.max(1, Math.min(730, parseInt($('s_reward_days').value, 10) || 60));
     upd.weekly_goal = Math.max(1, Math.min(500, parseInt($('s_weekly_goal').value, 10) || 10));
     if (!upd.name) { toast('Το όνομα της κλινικής δεν μπορεί να είναι κενό.', 'alert'); return; }
+    if (upd.email_reply_to && !EMAIL_RE.test(upd.email_reply_to)) { toast('Γράψτε σωστό email για τις απαντήσεις.', 'alert'); return; }
     if (!/^[A-Za-z0-9 .\-]{0,11}$/.test(upd.sender_name)) { toast('Αποστολέας: έως 11 λατινικοί χαρακτήρες ή αριθμοί.', 'alert'); return; }
     if (upd.google_review_url && !/^https:\/\//.test(upd.google_review_url)) { toast('Το link της Google πρέπει να ξεκινά με https://', 'alert'); return; }
     $('save').disabled = true;
