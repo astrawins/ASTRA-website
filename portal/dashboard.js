@@ -2282,7 +2282,7 @@ function openClinicEdit(id) {
   $('clinicForm').hidden = false; window.scrollTo({ top: 0 });
 }
 let confirmDelete = null;
-let clinicFilter = '';
+let clinicFilter = 'active'; // οι Κλινικές ανοίγουν πάντα στις ενεργές (16/12/2026)· «Όλες» = data-cf ''
 $('clinicFilters').addEventListener('click', (e) => {
   const b = e.target.closest('[data-cf]'); if (!b) return;
   clinicFilter = b.dataset.cf; renderClinics();
