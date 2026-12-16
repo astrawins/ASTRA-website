@@ -93,6 +93,15 @@ async function refresh() {
         S.clinics = S.clinics.filter((c) => !gone.has(c.id));
       }
     }
+    { // Κλινικές «Σε παύση» (π.χ. Aroa, 16/12/2026): η κλινική και τα οικονομικά της μένουν, τα leads της (και κλήσεις/ιστορικό/upsells τους) κρύβονται από το dashboard. Τα δεδομένα μένουν στη βάση.
+      const paused = new Set(S.clinics.filter((c) => c.status === 'paused').map((c) => c.id));
+      if (paused.size) {
+        const hid = new Set(S.leads.filter((l) => paused.has(l.clinicId)).map((l) => l.id));
+        const keep = (x) => !(x && paused.has(x.clinicId));
+        ['leads', 'calls', 'ups', 'blocked', 'archive'].forEach((k) => { if (Array.isArray(S[k])) S[k] = S[k].filter(keep); });
+        S.act = S.act.filter((x) => !x.leadId || !hid.has(x.leadId));
+      }
+    }
     notifyRemoteLeads();
     S.settings = (all.settings && all.settings[0]) || null;
     $('dbBanner').hidden = true;
