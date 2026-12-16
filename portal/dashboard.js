@@ -5854,9 +5854,9 @@ const hm = (iso) => new Date(iso).toLocaleTimeString('el-GR', { hour: '2-digit',
    για να μετράνε στο Goal από τη στιγμή που κλείνουν, χωρίς να μετρηθούν δύο φορές όταν φτιαχτεί η καρτέλα (7/12/2026: Σπυριδάκη 1.000 €). */
 const cgDealsIn = (mk) => S.cgLeads.filter((l) => cgIsWon(l) && +l.amount > 0 && cgWonMonth(l) === mk && !(cgClinicOf(l) && hasDeal(cgClinicOf(l))));
 const cgDealsValue = (mk) => +cgDealsIn(mk).reduce((s, l) => s + +l.amount, 0).toFixed(2);
-function goal1Now() { // 16/12/2026: ο στόχος μετράει CASH COLLECTED (ό,τι εισπράχθηκε μέσα στον μήνα), όχι κλεισμένες συμφωνίες
+function goal1Now() { // 16/12/2026: ο στόχος μετράει CASH COLLECTED από συμφωνίες (δόσεις που εισπράχθηκαν) + αμοιβές ολοκληρωμένων ραντεβού του μήνα, όχι κλεισμένες συμφωνίες
   const mk = GOAL1.month, inM = (d) => String(d || '').slice(0, 7) === mk;
-  const cl = +S.billing.filter((b) => b.payStatus === 'paid' && inM(b.paidAt)).reduce((s, b) => s + (+b.total || 0), 0).toFixed(2), // χρεώσεις ραντεβού που πληρώθηκαν τον μήνα (καθαρό ποσό)
+  const cl = clinicEarnings(mk).fees || 0, // αμοιβές από ραντεβού που ολοκληρώθηκαν μέσα στον μήνα (καθαρό ποσό, χωρίς να αφαιρείται διαφήμιση)
     cg = +S.clinics.filter(hasDeal).reduce((s, c) => s + dealInst(c).filter((i) => inM(i.paidAt)).reduce((t, i) => t + i.amount, 0), 0).toFixed(2); // δόσεις συμφωνιών που εισπράχθηκαν τον μήνα
   const got = +(cl + cg).toFixed(2), last = new Date(+GOAL1.month.slice(0, 4), +GOAL1.month.slice(5, 7), 0).getDate();
   const t = todayISO(), inMonth = t.slice(0, 7) === GOAL1.month, daysLeft = inMonth ? last - +t.slice(8, 10) + 1 : (t.slice(0, 7) < GOAL1.month ? last : 0);
@@ -5941,7 +5941,7 @@ function renderGoals() {
   const goal = `<div class="card goalcard"><div class="gtop"><div><div class="glb">${GOAL1.title}</div><div class="gname">${GOAL1.label}</div></div><div class="gnum"><b>${eur(g.got)}</b><span>από ${eur(GOAL1.target)} · ${g.pct.toFixed(1)}%</span></div></div>
     ${goalBarHTML(g)}
     <div class="gmeta">${g.left ? '' : '<b>Βγήκε! 🎉</b> '}Μένουν <b>${eur(g.left)}</b>${g.daysLeft ? ` σε <b>${g.daysLeft}</b> ${g.daysLeft === 1 ? 'μέρα' : 'μέρες'} · χρειάζονται <b>${eur(g.left / g.daysLeft)}</b> τη μέρα` : ''}</div>
-    <div class="gmeta soft">Μετράει μόνο ό,τι εισπράχθηκε μέσα στον μήνα: δόσεις συμφωνιών ${eur(g.cg)} + χρεώσεις ραντεβού που πληρώθηκαν ${eur(g.cl)}.</div></div>`;
+    <div class="gmeta soft">Μετράει: δόσεις συμφωνιών που εισπράχθηκαν μέσα στον μήνα ${eur(g.cg)} + αμοιβές από ραντεβού που ολοκληρώθηκαν ${eur(g.cl)}.</div></div>`;
   el.innerHTML = goal + goal2HTML(g); // 12/12/2026: μόνο οι χρηματικοί στόχοι· χωρίς check-in/ιστορικό (οδηγία χρήστη)
   return;
   if (!whoAmI) {
