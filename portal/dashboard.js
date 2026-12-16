@@ -31,7 +31,7 @@ const clinicById = (id) => S.clinics.find((c) => c.id === id);
 /* Κλινικές «Ολοκληρώθηκε» (status ended, π.χ. Beauticon): κρυφές από Leads/Σήμερα/λίστες/επιλογές· τα οικονομικά τους μένουν. */
 const isEnded = (c) => !!c && c.status === 'ended';
 const teamLead = (l) => { const c = clinicById(l.clinicId); return !(c && (c.billingModel === 'leads' || isEnded(c))); };
-const teamClinic = (c) => c.billingModel !== 'leads' && !isEnded(c);
+const teamClinic = (c) => c.billingModel !== 'leads' && (c.status || 'active') === 'active'; // μόνο ενεργές (16/12/2026): Leads, Σήμερα, Στατιστικά κλήσεων
 const workLeads = () => S.leads.filter(teamLead);
 /* Αναζήτηση: ονόματα χωρίς τόνους/κεφαλαία· τηλέφωνα μόνο με τα ψηφία τους — «694 456 2359», «+30 6944562359», «0030694…» βρίσκουν το ίδιο νούμερο. */
 const normTxt = (v) => String(v || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/ς/g, 'σ');
@@ -2791,7 +2791,7 @@ $('clinicView').addEventListener('click', async (e) => {
 /* ============ LEADS ============ */
 $('btnNewLead').onclick = () => {
   if (!S.clinics.length) { toast('Φτιάξε πρώτα μια κλινική.'); showTab('clinics'); return; }
-  $('leadForm').hidden = false; fillClinicSelect($('lf_clinic')); $('lf_name').focus();
+  $('leadForm').hidden = false; fillClinicSelect($('lf_clinic'), '', true); $('lf_name').focus();
 };
 $('btnCancelLead').onclick = () => { $('leadForm').hidden = true; };
 $('btnSaveLead').onclick = async () => {
@@ -2811,9 +2811,9 @@ $('btnSaveLead').onclick = async () => {
   $('leadForm').hidden = true; toast('Το lead προστέθηκε.');
   await refresh();
 };
-function fillClinicSelect(sel, withEmpty) {
+function fillClinicSelect(sel, withEmpty, activeOnly) {
   const cur = sel.value;
-  sel.innerHTML = (withEmpty ? `<option value="">${withEmpty}</option>` : '') + S.clinics.filter((c) => !isEnded(c) || c.id === cur).map((c) => `<option value="${c.id}">${esc(c.name)}</option>`).join('');
+  sel.innerHTML = (withEmpty ? `<option value="">${withEmpty}</option>` : '') + S.clinics.filter((c) => (activeOnly ? (c.status || 'active') === 'active' : !isEnded(c)) || c.id === cur).map((c) => `<option value="${c.id}">${esc(c.name)}</option>`).join('');
   if (cur && [...sel.options].some((o) => o.value === cur)) sel.value = cur;
 }
 ['flClinic', 'flStatus', 'flSearch'].forEach((i) => $(i).addEventListener('input', renderLeads));
@@ -3119,7 +3119,7 @@ kb.addEventListener('drop', async (e) => {
 });
 kb.addEventListener('click', (e) => { const c = e.target.closest('.kcard'); if (c) openLeadModal(c.dataset.id); });
 function renderLeads() {
-  fillClinicSelect($('flClinic'), 'Όλες οι κλινικές');
+  fillClinicSelect($('flClinic'), 'Όλες οι κλινικές', true);
   renderLeadDayBar();
   renderLeadClinicBar();
   renderLeadSubBar();
