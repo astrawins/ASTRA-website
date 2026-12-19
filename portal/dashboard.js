@@ -747,7 +747,7 @@ function leadPlace(l, c = clinicById(l.clinicId)) {
   if (ps.length < 2) return ps[0] || '';
   if (l.apptPlace && ps.includes(l.apptPlace)) return l.apptPlace;
   // 1) τι απάντησε ο ίδιος στη φόρμα· 2) από ποια περιοχή τον έφερε η Meta: κοινό (ad set), όνομα διαφήμισης, καμπάνια (π.χ. «AA | Cold | Περιστέρι 5km», «Laser/c5/gerakas/ad1»)
-  for (const src of [noteField(l, 'Μπορεί να έρθει'), [noteField(l, 'Κοινό'), l.adName, l.campaign].join(' ')]) {
+  for (const src of [noteField(l, 'Μπορεί να έρθει'), [noteField(l, 'Κοινό'), l.adName, l.campaign].join(' '), leadOffer(l)]) { // + «Προσφορά: Περιστέρι 110» (η landing του σημείου)
     const want = String(src || '').split(/[\s_|/&,·\-]+/).map(phonKey).filter((k) => k.length >= 5);
     const hit = ps.filter((p) => want.some((k) => phonKey(p).includes(k)));
     if (hit.length === 1) return hit[0];
@@ -758,6 +758,23 @@ function leadPlace(l, c = clinicById(l.clinicId)) {
 function placePhones(l, c = clinicById(l.clinicId)) {
   const parts = String((c && c.phone) || '').split(/\s+&\s+/), ps = clinicPlaces(c), i = ps.indexOf(leadPlace(l, c));
   return parts.length > 1 && parts.length === ps.length ? (i >= 0 ? clinicPhones({ phone: parts[i] }) : []) : clinicPhones(c);
+}
+/* Κουτί «Για την κλήση» στην καρτέλα κάθε lead: διεύθυνση (μόνο το σημείο του lead όταν η κλινική έχει δύο), προσφορά, μηχάνημα.
+   Προσφορές: μία ανά γραμμή («Όνομα: λεπτομέρειες») στην καρτέλα της κλινικής· αν ταιριάζει ΜΙΑ με την καμπάνια/διαφήμιση/«Προσφορά» του lead, μπαίνει πρώτη και τονισμένη. */
+function clinicInfoHTML(l, c = clinicById(l.clinicId)) {
+  if (!c) return '';
+  const ps = clinicPlaces(c), cur = leadPlace(l, c);
+  const addr = !ps.length ? '<span class="chip lost">δεν έχει μπει διεύθυνση στην κλινική</span>'
+    : cur ? esc(cur)
+    : ps.length > 1 ? '<span class="chip lost">δεν ξέρουμε σημείο · ρώτα</span> ' + ps.map(esc).join(' <i>ή</i> ') : esc(ps[0]);
+  const offers = String(c.offer || '').split(/\n+/).map((x) => x.trim()).filter(Boolean);
+  const hay = phonKey([leadOffer(l), noteField(l, 'Κοινό'), l.campaign, l.adName].join(' '));
+  const hits = offers.filter((o) => String(o.split(':')[0]).split(/[\s_|/&,·\-+()]+/).map(phonKey).filter((k) => k.length >= 4).some((k) => hay.includes(k)));
+  const hit = offers.length > 1 && hits.length === 1 ? hits[0] : '';
+  const offerHTML = !offers.length ? '<span class="chip lost">δεν έχει μπει προσφορά στην κλινική</span>'
+    : (hit ? [hit, ...offers.filter((o) => o !== hit)] : offers).map((o) => `<div${hit && o !== hit ? ' style="opacity:.55"' : ''}>${hit === o ? '<strong>' + esc(o) + '</strong>' : esc(o)}</div>`).join('');
+  const row = (label, html) => `<div style="margin-bottom:7px"><b>${label}</b>${html}</div>`;
+  return row('📍 Διεύθυνση', addr) + row('🎁 Προσφορά', offerHTML) + `<div><b>⚙ Μηχάνημα</b>${c.machine ? esc(c.machine) : '<span class="chip lost">δεν έχει μπει μηχάνημα στην κλινική</span>'}</div>`;
 }
 const needsPlace = (l) => clinicPlaces(clinicById(l.clinicId)).length > 1 && !leadPlace(l);
 /* Κείμενο μηνύματος ραντεβού (w=4) ή υπενθύμισης (w=6/7/8) */
@@ -1256,6 +1273,7 @@ function openLeadModal(id) {
     l.campaign ? 'Καμπάνια: ' + esc(l.campaign) : null,
     d && !isNaN(d) ? 'Ήρθε ' + d.toLocaleDateString('el-GR', { day: 'numeric', month: 'long' }) : null,
   ].filter(Boolean).join(' · ');
+  const info = clinicInfoHTML(l, c); $('lmInfo').hidden = !info; $('lmInfo').innerHTML = info;
   const sc = c && c.script;
   $('lmScript').hidden = !sc;
   if (sc) $('lmScript').innerHTML = '<b>Σενάριο κλήσης</b>' + esc(sc);
@@ -2039,7 +2057,7 @@ const obCallRead = () => Object.fromEntries(OB_CALL_KEYS.map((k) => [k, ($('ob_'
 let editClinicId = null;
 $('btnNewClinic').onclick = () => {
   editClinicId = null; $('clinicFormTitle').textContent = 'Νέα κλινική';
-  ['cf_name', 'cf_doctor', 'cf_spec', 'cf_phone', 'cf_address', 'cf_mapUrl', 'cf_followSender', 'cf_email', 'cf_portalEmail', 'cf_fee', 'cf_apptFee', 'cf_sharePct', 'cf_dailyBudget', 'cf_monthlyBudget', 'cf_goalLeads', 'cf_goalSales', 'cf_contractStart', 'cf_contractEnd', 'cf_nextTouch', 'cf_tags', 'cf_contacts', 'cf_sheet', 'cf_metaAd', 'cf_metaSince', 'cf_metaFilter', 'cf_spendShare', 'cf_gcalId', 'cf_script', 'cf_templates', 'cf_notes'].forEach((i) => { $(i).value = ''; });
+  ['cf_name', 'cf_doctor', 'cf_spec', 'cf_phone', 'cf_address', 'cf_mapUrl', 'cf_followSender', 'cf_email', 'cf_portalEmail', 'cf_fee', 'cf_apptFee', 'cf_sharePct', 'cf_dailyBudget', 'cf_monthlyBudget', 'cf_goalLeads', 'cf_goalSales', 'cf_contractStart', 'cf_contractEnd', 'cf_nextTouch', 'cf_tags', 'cf_contacts', 'cf_sheet', 'cf_metaAd', 'cf_metaSince', 'cf_metaFilter', 'cf_spendShare', 'cf_gcalId', 'cf_script', 'cf_offer', 'cf_machine', 'cf_templates', 'cf_notes'].forEach((i) => { $(i).value = ''; });
   $('cf_dealAmount').value = '3000'; $('cf_dealDate').value = todayISO(); $('cf_dealPlan').value = ''; $('cf_billingModel').value = 'package'; // νέος πελάτης = νέο offer· ρωτάμε πώς πληρώνει
   obCallFill(null);
   $('clinicForm').hidden = false; $('cf_name').focus();
@@ -2075,6 +2093,8 @@ $('btnSaveClinic').onclick = async () => {
       return p[0] ? { name: p[0], role: p[1] || '', phone: p[2] || '', email: p[3] || '' } : null;
     }).filter(Boolean),
     script: $('cf_script').value.trim(),
+    offer: $('cf_offer').value.trim(),
+    machine: $('cf_machine').value.trim(),
     gcalId: gcalIdFrom($('cf_gcalId').value),
     address: $('cf_address').value.trim(),
     mapUrl: $('cf_mapUrl').value.trim(),
@@ -2282,6 +2302,8 @@ function openClinicEdit(id) {
   $('cf_tags').value = (Array.isArray(c.tags) ? c.tags : []).join(', ');
   $('cf_contacts').value = (Array.isArray(c.contacts) ? c.contacts : []).map((x) => [x.name, x.role, x.phone, x.email].join(' | ')).join('\n');
   $('cf_script').value = c.script || '';
+  $('cf_offer').value = c.offer || '';
+  $('cf_machine').value = c.machine || '';
   $('cf_gcalId').value = c.gcalId || '';
   $('cf_address').value = c.address || '';
   $('cf_mapUrl').value = c.mapUrl || '';
