@@ -1172,33 +1172,27 @@ async function smsCall(body) {
   return j;
 }
 const eur = (n) => (n || 0).toLocaleString('el-GR', { style: 'currency', currency: 'EUR' });
-// Προπληρωμένο υπόλοιπο SMS: τι έχει η κλινική, τι ξόδεψε, πότε ανανεώθηκε
+// Χρεώσεις SMS: τι έστειλε η κλινική και τι θα πληρώσει την 1η του μήνα μαζί με τη συνδρομή
 async function smsBillPanel(c) {
   const el = $('smsBill'); if (!el) return;
-  el.innerHTML = `<h2>SMS: υπόλοιπο και χρεώσεις</h2><div class="skel" style="height:90px;margin-top:14px"></div>`;
+  el.innerHTML = `<h2>Χρεώσεις SMS</h2><div class="skel" style="height:90px;margin-top:14px"></div>`;
   const m0 = new Date(); m0.setDate(1); m0.setHours(0, 0, 0, 0); const p0 = new Date(m0.getFullYear(), m0.getMonth() - 1, 1);
-  let bals, tops, msgs;
-  try {
-    const r = await Promise.all([sb.rpc('sms_balances'),
-      sb.from('sms_topups').select('amount,note,created_at').eq('clinic_id', c.id).order('created_at', { ascending: false }).limit(12),
-      fetchAll(() => sb.from('messages').select('segments,charge,sent_at').eq('clinic_id', c.id).eq('channel', 'auto').eq('status', 'sent').gte('sent_at', p0.toISOString()))]);
-    if (r[0].error || r[1].error) throw 0; bals = r[0].data || []; tops = r[1].data || []; msgs = r[2];
-  } catch { el.remove(); return; }
+  let msgs;
+  try { msgs = await fetchAll(() => sb.from('messages').select('segments,charge,sent_at').eq('clinic_id', c.id).eq('channel', 'auto').eq('status', 'sent').gte('sent_at', p0.toISOString())); } catch { el.remove(); return; }
   if (!$('smsBill') || state.clinic?.id !== c.id) return;
-  const b = bals.find((x) => x.clinic_id === c.id) || { topped: 0, spent: 0 }, bal = Number(b.topped) - Number(b.spent), price = Number(c.sms_price ?? 0.1);
-  const sum = (a, z) => { const x = msgs.filter((m) => { const d = new Date(m.sent_at); return d >= a && d < z; }); return { n: x.length, pt: x.reduce((t, m) => t + (m.segments || 1), 0), eur: x.reduce((t, m) => t + (m.charge != null ? Number(m.charge) : 0), 0) }; };
-  const cur = sum(m0, new Date(8.64e15)), prv = sum(p0, m0), left = price > 0 ? Math.max(0, Math.floor(bal / (price * 2))) : 0;
-  const low = bal < 5;
-  el.innerHTML = `<div class="panel-head"><h2>SMS: υπόλοιπο και χρεώσεις</h2>${c.sms_mode === 'live' && low ? '<span class="chip bad">Χαμηλό υπόλοιπο</span>' : ''}</div>
-    <p class="soft" style="margin:6px 0 14px">Τα αυτόματα SMS με το όνομα της κλινικής πληρώνονται από προπληρωμένο υπόλοιπο. Όσα στέλνετε από το κινητό σας δεν χρεώνονται.</p>
+  const price = Number(c.sms_price ?? 0.1), cap = c.sms_monthly_cap || 0;
+  const sum = (a, z) => { const x = msgs.filter((m) => { const d = new Date(m.sent_at); return d >= a && d < z; }); return { n: x.length, eur: x.reduce((t, m) => t + (m.charge != null ? Number(m.charge) : (m.segments || 1) * price), 0) }; };
+  const cur = sum(m0, new Date(8.64e15)), prv = sum(p0, m0);
+  const mon = (d) => ['Ιανουάριος', 'Φεβρουάριος', 'Μάρτιος', 'Απρίλιος', 'Μάιος', 'Ιούνιος', 'Ιούλιος', 'Αύγουστος', 'Σεπτέμβριος', 'Οκτώβριος', 'Νοέμβριος', 'Δεκέμβριος'][d.getMonth()];
+  el.innerHTML = `<div class="panel-head"><h2>Χρεώσεις SMS</h2></div>
+    <p class="soft" style="margin:6px 0 14px">Τα αυτόματα SMS με το όνομα της κλινικής χρεώνονται την 1η κάθε μήνα, μαζί με τη συνδρομή σας. Όσα στέλνετε από το κινητό σας δεν χρεώνονται.</p>
     <div class="sms-stats">
-      <div><b>${eur(bal)}</b><small>Υπόλοιπο${bal > 0 ? ` · περίπου ${left} μηνύματα` : ''}</small></div>
-      <div><b>${eur(cur.eur)}</b><small>Αυτόν τον μήνα · ${cur.n} SMS</small></div>
-      <div><b>${eur(prv.eur)}</b><small>Προηγούμενος μήνας · ${prv.n} SMS</small></div>
+      <div><b>${eur(cur.eur)}</b><small>${mon(m0)}, μέχρι σήμερα · ${cur.n} SMS</small></div>
+      <div><b>${eur(prv.eur)}</b><small>${mon(p0)} · ${prv.n} SMS</small></div>
       <div><b>${eur(price)}</b><small>Ανά τμήμα SMS</small></div>
+      <div><b>${Math.max(0, cap - cur.n)}</b><small>SMS ακόμα αυτόν τον μήνα · όριο ${cap}</small></div>
     </div>
-    ${tops.length ? `<div class="tbl-wrap" style="margin-top:14px"><table class="tbl bill-t"><thead><tr><th>Ανανέωση</th><th>Σημείωση</th><th>Ποσό</th></tr></thead><tbody>${tops.map((t) => `<tr><td>${new Date(t.created_at).toLocaleDateString('el-GR')}</td><td>${esc(t.note || '')}</td><td><b>${eur(Number(t.amount))}</b></td></tr>`).join('')}</tbody></table></div>` : ''}
-    <p class="hint" style="margin-top:12px">Ένα μήνυμα με link πιάνει συνήθως 2–3 τμήματα. Όταν τελειώσει το υπόλοιπο, τα αυτόματα μηνύματα περιμένουν μέχρι την ανανέωση. Για ανανέωση μιλήστε με την Astra: info@astramarketing.gr. Ποσά χωρίς ΦΠΑ.</p>`;
+    <p class="hint" style="margin-top:12px">Ένα μήνυμα με link πιάνει συνήθως 2–3 τμήματα. Το όριο του μήνα σάς προστατεύει από απρόβλεπτη χρέωση· αλλάζει αν το ζητήσετε από την Astra. Ποσά χωρίς ΦΠΑ.</p>`;
 }
 function openSmsSheet(c, after) {
   sheetShell('Αυτόματα SMS', `Για την ${esc(c.name)}. Τα SMS φεύγουν από τον λογαριασμό της Astra στον πάροχο, με το όνομα της κλινικής ως αποστολέα.`,
@@ -1208,21 +1202,7 @@ function openSmsSheet(c, after) {
     <label for="smCap">Μέγιστα SMS τον μήνα</label><input id="smCap" type="number" inputmode="numeric" min="0" step="50" value="${c.sms_monthly_cap ?? 500}">
     <p class="hint">Ασφάλεια για τον λογαριασμό: πάνω από αυτό η ουρά περιμένει τον επόμενο μήνα.</p>
     <label for="smPrice">Τιμή ανά τμήμα SMS (€, χωρίς ΦΠΑ)</label><input id="smPrice" type="number" inputmode="decimal" min="0" step="0.005" value="${c.sms_price ?? 0.1}">
-    <button class="gold" id="smSave" style="width:100%;margin-top:20px;min-height:50px">Αποθήκευση</button>
-    <div style="border-top:1px solid var(--line, #e8ddd0);margin-top:22px;padding-top:6px">
-      <label for="smTop">Προπληρωμένο υπόλοιπο: <b id="smBal">${c._bal != null ? eur(c._bal) : '–'}</b></label>
-      <div class="grid2"><input id="smTop" type="number" inputmode="decimal" step="1" placeholder="Ποσό € που πλήρωσε"><input id="smNote" placeholder="Σημείωση, π.χ. τιμολόγιο 12"></div>
-      <p class="hint">Γράψτε το ποσό χωρίς ΦΠΑ που εισπράξαμε. Χωρίς υπόλοιπο τα αυτόματα SMS περιμένουν. Αρνητικό ποσό = διόρθωση.</p>
-      <button class="ghost" id="smAdd" style="width:100%;margin-top:10px">${ic('plus')}Προσθήκη υπολοίπου</button>
-    </div>`);
-  $('smAdd').onclick = async () => {
-    const amount = Number(String($('smTop').value).replace(',', '.'));
-    if (!amount) return toast('Γράψτε το ποσό.', 'alert');
-    $('smAdd').disabled = true;
-    const { error } = await sb.from('sms_topups').insert({ clinic_id: c.id, amount, note: $('smNote').value.trim() });
-    if (error) { $('smAdd').disabled = false; return toast(error.message, 'alert'); }
-    $('sheet').close(); toast(`Προστέθηκαν ${eur(amount)} στην ${c.name}.`); after && after();
-  };
+    <button class="gold" id="smSave" style="width:100%;margin-top:20px;min-height:50px">Αποθήκευση</button>`);
   $('smSave').onclick = async () => {
     const sender = $('smSender').value.replace(/[^A-Za-z0-9 .\-&]/g, '').trim().slice(0, 11);
     if ($('smLive').checked && !sender) return toast('Γράψτε όνομα αποστολέα.', 'alert');
@@ -1255,7 +1235,7 @@ async function smsPanel(clinics, allMsgs) {
       <div class="grid2"><div><label for="stPhone">Κινητό</label><input id="stPhone" type="tel" inputmode="tel" placeholder="69…"></div><div><label for="stSender">Αποστολέας</label><input id="stSender" maxlength="11" value="ASTRA"></div></div>
       <button class="ghost" id="stGo" style="margin-top:12px">${ic('sms')}Στείλε δοκιμή</button></details>
     <div class="bill">
-      <div class="panel-head" style="margin-top:18px"><h3>Χρέωση SMS ανά κλινική (από το προπληρωμένο υπόλοιπο)</h3>
+      <div class="panel-head" style="margin-top:18px"><h3>Χρέωση SMS ανά κλινική (τιμολογείται την 1η, μαζί με τη συνδρομή)</h3>
         <div class="row"><div class="seg" id="billMonth"><button data-m="0" class="on">Αυτός ο μήνας</button><button data-m="-1">Προηγούμενος</button></div><button class="ghost sm" id="billCsv">${ic('download')}Excel</button></div></div>
       <div class="bill-set"><label>Κόστος Yuboto ανά τμήμα <input id="billCost" type="number" step="0.005" min="0"></label><label>Χρεώνουμε ανά τμήμα <input id="billPrice" type="number" step="0.005" min="0"></label></div>
       <div id="billTable"></div>
@@ -1280,7 +1260,7 @@ async function smsPanel(clinics, allMsgs) {
     const { rows } = billRows();
     if (!rows.length) { $('billTable').innerHTML = `<p class="hint" style="margin:6px 0 0">Καμία κλινική δεν έστειλε αυτόματα SMS αυτόν τον μήνα.</p>`; return; }
     const T = rows.reduce((t, r) => ({ n: t.n + r.n, pt: t.pt + r.pt, cost: t.cost + r.cost, charge: t.charge + r.charge }), { n: 0, pt: 0, cost: 0, charge: 0 });
-    $('billTable').innerHTML = `<div class="tbl-wrap"><table class="tbl bill-t"><thead><tr><th>Κλινική</th><th>SMS</th><th>Τμήματα</th><th>Κόστος μας</th><th>Χρεώθηκαν</th><th>Κέρδος</th></tr></thead><tbody>
+    $('billTable').innerHTML = `<div class="tbl-wrap"><table class="tbl bill-t"><thead><tr><th>Κλινική</th><th>SMS</th><th>Τμήματα</th><th>Κόστος μας</th><th>Προς χρέωση</th><th>Κέρδος</th></tr></thead><tbody>
       ${rows.map((r) => `<tr><td>${esc(r.c.name)}${r.c.sms_monthly_cap ? `<small> · όριο ${r.c.sms_monthly_cap}</small>` : ''}</td><td>${r.n}</td><td>${r.pt}</td><td>${eur(r.cost)}</td><td><b>${eur(r.charge)}</b></td><td>${eur(r.charge - r.cost)}</td></tr>`).join('')}
       </tbody><tfoot><tr><td>Σύνολο</td><td>${T.n}</td><td>${T.pt}</td><td>${eur(T.cost)}</td><td><b>${eur(T.charge)}</b></td><td>${eur(T.charge - T.cost)}</td></tr></tfoot></table></div>`;
   };
@@ -1353,15 +1333,13 @@ async function viewAdmin() {
   $('view').innerHTML = `<div class="panel"><div class="skel" style="height:220px"></div></div>`;
   const since = new Date(Date.now() - 30 * 864e5).toISOString();
   const monthStart = new Date(); monthStart.setDate(1); monthStart.setHours(0, 0, 0, 0);
-  const [{ data: clinics }, msgs, { data: reqs }, { data: members }, monthMsgs, { data: bals }] = await Promise.all([
+  const [{ data: clinics }, msgs, { data: reqs }, { data: members }, monthMsgs] = await Promise.all([
     sb.from('clinics').select('id,name,brand_color,logo_data,created_at,google_review_url,sms_mode,sender_name,sms_monthly_cap,sms_price,gbp_title,gbp_location,gbp_error').order('created_at', { ascending: false }),
     fetchAll(() => sb.from('messages').select('clinic_id,rating,created_at,kind').gte('created_at', since)),
     sb.from('demo_requests').select('*').order('created_at', { ascending: false }).limit(50),
     sb.from('clinic_users').select('clinic_id,role'),
     fetchAll(() => sb.from('messages').select('clinic_id,channel,status,segments,cost,charge,delivered_at,sent_at,created_at').gte('created_at', new Date(monthStart.getFullYear(), monthStart.getMonth() - 1, 1).toISOString())),
-    sb.rpc('sms_balances'),
   ]);
-  for (const c of clinics) { const b = (bals || []).find((x) => x.clinic_id === c.id); c._bal = b ? Number(b.topped) - Number(b.spent) : 0; }
   if (state.tab !== 'admin') return;
   const st = (id) => { const m = msgs.filter((x) => x.clinic_id === id && x.kind === 'review'), r = m.filter((x) => x.rating); return { n: m.length, r: r.length, avg: r.length ? r.reduce((a, x) => a + x.rating, 0) / r.length : 0 }; };
   const open = (reqs || []).filter((x) => !x.handled);
@@ -1374,7 +1352,7 @@ async function viewAdmin() {
   <section class="panel">
     <div class="panel-head"><h2>Κλινικές (${clinics.length})</h2><div class="row"><button class="ghost sm" id="gMaster">${ic('google')}Λογαριασμός Google της Astra</button><button class="gold sm" id="newClinic">${ic('plus')}Νέα κλινική</button></div></div>
     <div class="feed" id="cls">${clinics.map((c) => { const s0 = st(c.id), mem = (members || []).filter((m) => m.clinic_id === c.id).length; return `<div class="item" data-id="${c.id}">${logoHtml(c, 'ava')}<div>
-      <div class="who">${esc(c.name)} ${!c.google_review_url ? '<span class="chip bad">χωρίς link Google</span>' : ''} ${mem ? `<span class="chip">${mem} ${mem === 1 ? 'χρήστης' : 'χρήστες'}</span>` : '<span class="chip bad">χωρίς χρήστη</span>'} ${c.sms_mode === 'live' ? `<span class="chip ok">SMS · ${esc(c.sender_name)}</span>` : ''} ${c.sms_mode === 'live' || c._bal ? `<span class="chip ${c._bal < 5 ? 'bad' : ''}">Υπόλοιπο ${eur(c._bal)}</span>` : ''} ${c.gbp_location ? `<span class="chip ${c.gbp_error ? 'bad' : 'ok'}">Google · ${esc(c.gbp_title)}</span>` : ''}</div>
+      <div class="who">${esc(c.name)} ${!c.google_review_url ? '<span class="chip bad">χωρίς link Google</span>' : ''} ${mem ? `<span class="chip">${mem} ${mem === 1 ? 'χρήστης' : 'χρήστες'}</span>` : '<span class="chip bad">χωρίς χρήστη</span>'} ${c.sms_mode === 'live' ? `<span class="chip ok">SMS · ${esc(c.sender_name)}</span>` : ''} ${c.gbp_location ? `<span class="chip ${c.gbp_error ? 'bad' : 'ok'}">Google · ${esc(c.gbp_title)}</span>` : ''}</div>
       <div class="meta">30 μέρες: ${s0.n} αιτήματα · ${s0.r} βαθμολογίες${s0.r ? ` · ${nf1(s0.avg)}★` : ''} · από ${new Date(c.created_at).toLocaleDateString('el-GR')}</div></div>
       <div class="acts"><button class="ghost sm" data-act="open">Άνοιγμα</button><button class="ghost sm" data-act="google">${ic('google')}Google</button><button class="ghost sm" data-act="sms">${ic('sms')}SMS</button><button class="ghost sm" data-act="access">${ic('link')}Link πρόσβασης</button></div></div>`; }).join('')}</div>
   </section>
