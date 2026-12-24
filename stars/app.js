@@ -252,6 +252,7 @@ function render() {
   buildNav();
   document.documentElement.style.setProperty('--brand', c.brand_color || '#241B14');
   applyTheme(state.tab === 'admin' ? null : c);
+  if (!setupShown && state.tab !== 'admin' && (state.isAdmin ? /[?&]setup=1/.test(location.search) : needsSetup(c))) { setupShown = true; setTimeout(() => openSetup(state.clinic), 700); }
   $('clinicLogo').outerHTML = logoHtml(c).replace('class="clinic-logo"', 'class="clinic-logo" id="clinicLogo"');
   $('clinicName').textContent = c.name;
   $('testPill').classList.toggle('hide', c.sms_mode !== 'test');
@@ -3373,6 +3374,82 @@ function openThemeSheet(c, after) {
   };
   $('thSave').onclick = async () => { if (!t) { toast('Πατήστε πρώτα «Διάβασε» ή διαλέξτε χρώματα.', 'alert'); return; } $('thSave').disabled = true; await store(t); if ($('thSave')) $('thSave').disabled = false; };
   if ($('thOff')) $('thOff').onclick = () => store(null);
+}
+// ---- Στήσιμο νέου λογαριασμού: ερωτήσεις την πρώτη φορά που μπαίνει η κλινική ----
+// Εμφανίζεται μόνο σε κλινικές που φτιάχτηκαν από τις 24/12/2026 και δεν το έχουν ολοκληρώσει (clinics.setup κενό). Οι παλιές δεν ρωτιούνται.
+const SETUP_FROM = '2026-12-24';
+let setupShown = false;
+function needsSetup(c) { return !!c && !c.setup && String(c.created_at || '') >= SETUP_FROM; }
+function openSetup(c) {
+  setupShown = true;
+  const a = { url: c.website || '', name: c.name || '', phone: c.phone || '', sender: c.sender_requested || '', google: c.google_review_url || '' };
+  let step = 0, found = null, theme = cleanTheme(c.theme), logoPick = '';
+  const d = $('sheet');
+  const STEPS = [
+    ['Η ιστοσελίδα σας', 'Γράψτε τη διεύθυνση και το Astra Stars θα πάρει τα χρώματα, τη γραμματοσειρά και το λογότυπό σας.'],
+    ['Η κλινική σας', 'Έτσι θα σας βλέπουν οι πελάτες σας στα μηνύματα και στη σελίδα κριτικής.'],
+    ['Από ποιο όνομα φεύγουν τα SMS', 'Αντί για αριθμό, ο πελάτης βλέπει ένα όνομα. Το εγκρίνει ο πάροχος, συνήθως μέσα σε μία εργάσιμη.'],
+    ['Οι κριτικές σας στη Google', 'Εκεί στέλνουμε όσους μείνουν ευχαριστημένοι.'],
+  ];
+  const body = () => {
+    if (step === 0) return `<label for="suUrl">Ιστοσελίδα</label>
+      <div class="row" style="gap:8px;flex-wrap:nowrap"><input id="suUrl" inputmode="url" autocomplete="url" placeholder="www.klinikimou.gr" value="${esc(a.url)}" style="flex:1;min-width:0"><button class="pri" id="suRead" type="button">Διάβασε</button></div>
+      ${found ? `<div class="su-found"><b>Βρέθηκαν:</b> ${found.style ? `φόντο <i class="th-dot" style="background:${esc(found.style.bg)}"></i> γράμματα <i class="th-dot" style="background:${esc(found.style.ink)}"></i>` : ''} ${(found.colors || []).slice(0, 4).map((x) => `<i class="th-dot" style="background:${esc(x)}"></i>`).join('')}${found.style?.font ? ` · ${esc(found.style.font)}` : ''}</div>
+        ${found.logos?.length ? `<label style="margin-top:14px">Ποιο είναι το λογότυπό σας;</label><div class="th-logos">${found.logos.map((l, i) => `<button type="button" class="th-logo ${logoPick === l.url ? 'on' : ''}" data-i="${i}"><img src="${esc(l.url)}" alt="" referrerpolicy="no-referrer"></button>`).join('')}</div><p class="hint">Αν δεν είναι κανένα, το ανεβάζετε μετά από τις Ρυθμίσεις.</p>` : ''}
+        <p class="hint">Το dashboard πίσω από αυτό το παράθυρο πήρε ήδη το ύφος σας. Το αλλάζετε όποτε θέλετε από τις Ρυθμίσεις.</p>` : '<p class="hint">Δεν έχετε ιστοσελίδα; Πατήστε «Συνέχεια» και μένει η κλασική εμφάνιση.</p>'}`;
+    if (step === 1) return `<label for="suName">Όνομα κλινικής</label><input id="suName" value="${esc(a.name)}" maxlength="80">
+      <label for="suPhone">Τηλέφωνο κλινικής</label><input id="suPhone" inputmode="tel" value="${esc(a.phone)}" placeholder="210 ...">`;
+    if (step === 2) return `<label for="suSender">Όνομα αποστολέα SMS</label><input id="suSender" maxlength="11" value="${esc(a.sender)}" placeholder="π.χ. DrPapadakis">
+      <p class="hint">Έως 11 λατινικοί χαρακτήρες ή αριθμοί. Μέχρι να εγκριθεί, τα SMS είναι σε δοκιμαστική λειτουργία και δεν φεύγει τίποτα.</p>`;
+    return `<label for="suGoogle">Link κριτικής Google</label><input id="suGoogle" inputmode="url" value="${esc(a.google)}" placeholder="https://g.page/r/...">
+      <p class="hint">Το βρίσκετε στο προφίλ της επιχείρησής σας στη Google, στο «Ζητήστε κριτικές». Αν δεν το έχετε τώρα, αφήστε το κενό και το βάζετε μετά.</p>`;
+  };
+  const keep = () => {
+    if ($('suUrl')) a.url = $('suUrl').value.trim();
+    if ($('suName')) { a.name = $('suName').value.trim(); a.phone = $('suPhone').value.trim(); }
+    if ($('suSender')) a.sender = $('suSender').value.trim();
+    if ($('suGoogle')) a.google = $('suGoogle').value.trim();
+  };
+  const check = () => {
+    if (step === 1 && !a.name) return 'Γράψτε το όνομα της κλινικής.';
+    if (step === 2 && !/^[A-Za-z0-9 .\-]{0,11}$/.test(a.sender)) return 'Αποστολέας: έως 11 λατινικοί χαρακτήρες ή αριθμοί.';
+    if (step === 3 && a.google && !/^https:\/\//.test(a.google)) return 'Το link της Google πρέπει να ξεκινά με https://';
+    return '';
+  };
+  const draw = () => {
+    d.innerHTML = `<div class="sheet-in one" style="position:relative"><div>
+      <div class="su-dots">${STEPS.map((_, i) => `<i class="${i === step ? 'on' : i < step ? 'done' : ''}"></i>`).join('')}<span class="faint small">Βήμα ${step + 1} από ${STEPS.length}</span></div>
+      <h2 style="margin-top:14px">${STEPS[step][0]}</h2><p class="soft" style="margin-top:6px">${STEPS[step][1]}</p>
+      ${body()}
+      <div class="row" style="margin-top:22px;gap:8px">${step ? '<button class="ghost" id="suBack" type="button">Πίσω</button>' : ''}<button class="gold" id="suNext" style="flex:1;min-height:48px">${step === STEPS.length - 1 ? 'Τέλος' : 'Συνέχεια'}</button></div>
+      ${step === 0 ? '<button class="quiet small" id="suLater" type="button" style="margin-top:12px">Θα το κάνω αργότερα</button>' : ''}
+    </div></div>`;
+    if ($('suBack')) $('suBack').onclick = () => { keep(); step--; draw(); };
+    if ($('suLater')) $('suLater').onclick = () => { applyTheme(state.clinic); d.close(); };
+    d.querySelectorAll('.th-logo').forEach((b) => { b.onclick = () => { keep(); const u = found.logos[+b.dataset.i].url; logoPick = logoPick === u ? '' : u; draw(); }; });
+    if ($('suRead')) $('suRead').onclick = async () => {
+      keep(); if (!a.url) { toast('Γράψτε τη διεύθυνση της ιστοσελίδας.', 'alert'); return; }
+      $('suRead').disabled = true; $('suRead').textContent = 'Διαβάζω…';
+      const j = await brandCall({ url: a.url });
+      if (j.error || !j.style) { toast(j.error || 'Δεν βρέθηκε ύφος σε αυτή τη σελίδα.', 'alert'); if ($('suRead')) { $('suRead').disabled = false; $('suRead').textContent = 'Διάβασε'; } return; }
+      found = j; logoPick = '';
+      theme = cleanTheme({ bg: j.style.bg, ink: j.style.ink, accent: j.colors?.[0] || j.style.ink, font: j.style.font, googleFont: j.style.googleFont, weight: j.style.weight && j.style.weight <= 300 ? 300 : 0, radius: theme?.radius ?? null, caps: !!theme?.caps });
+      applyTheme({ ...c, theme }); draw();
+    };
+    $('suNext').onclick = async () => {
+      keep(); const bad = check(); if (bad) { toast(bad, 'alert'); return; }
+      if (step < STEPS.length - 1) { step++; draw(); return; }
+      $('suNext').disabled = true;
+      const upd = { name: a.name, phone: a.phone, website: a.url.slice(0, 200), google_review_url: a.google, setup: { done_at: new Date().toISOString() } };
+      if (theme && found) { upd.theme = theme; upd.brand_color = theme.bg; }
+      if (logoPick) { const l = await brandCall({ action: 'logo', url: logoPick }); if (l.data) upd.logo_data = l.data; }
+      if (a.sender && a.sender !== c.sender_name && a.sender !== c.sender_requested) { upd.sender_requested = a.sender; upd.sender_requested_at = new Date().toISOString(); }
+      const { error } = await sb.from('clinics').update(upd).eq('id', c.id);
+      if (error) { toast(error.message, 'alert'); $('suNext').disabled = false; return; }
+      Object.assign(c, upd); d.close(); toast('Ο λογαριασμός σας είναι έτοιμος.'); render();
+    };
+  };
+  d.onclick = null; draw(); d.showModal();
 }
 function viewSettings() {
   const c = state.clinic;
