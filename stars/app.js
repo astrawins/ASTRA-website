@@ -1185,7 +1185,7 @@ async function smsBillPanel(c) {
   const cur = sum(m0, new Date(8.64e15)), prv = sum(p0, m0);
   const mon = (d) => ['Ιανουάριος', 'Φεβρουάριος', 'Μάρτιος', 'Απρίλιος', 'Μάιος', 'Ιούνιος', 'Ιούλιος', 'Αύγουστος', 'Σεπτέμβριος', 'Οκτώβριος', 'Νοέμβριος', 'Δεκέμβριος'][d.getMonth()];
   el.innerHTML = `<div class="panel-head"><h2>Χρεώσεις SMS</h2></div>
-    <p class="soft" style="margin:6px 0 14px">Τα αυτόματα SMS με το όνομα της κλινικής χρεώνονται την 1η κάθε μήνα, μαζί με τη συνδρομή σας. Όσα στέλνετε από το κινητό σας δεν χρεώνονται.</p>
+    <p class="soft" style="margin:6px 0 14px">Τα αυτόματα SMS με το όνομα της κλινικής χρεώνονται την 1η κάθε μήνα, μαζί με το μηνιαίο πάγιο. Όσα στέλνετε από το κινητό σας δεν χρεώνονται.</p>
     <div class="sms-stats">
       <div><b>${eur(cur.eur)}</b><small>${mon(m0)}, μέχρι σήμερα · ${cur.n} SMS</small></div>
       <div><b>${eur(prv.eur)}</b><small>${mon(p0)} · ${prv.n} SMS</small></div>
@@ -1238,7 +1238,7 @@ async function smsPanel(clinics, allMsgs) {
       <div class="grid2"><div><label for="stPhone">Κινητό</label><input id="stPhone" type="tel" inputmode="tel" placeholder="69…"></div><div><label for="stSender">Αποστολέας</label><input id="stSender" maxlength="11" value="ASTRA"></div></div>
       <button class="ghost" id="stGo" style="margin-top:12px">${ic('sms')}Στείλε δοκιμή</button></details>
     <div class="bill">
-      <div class="panel-head" style="margin-top:18px"><h3>Χρέωση SMS ανά κλινική (τιμολογείται την 1η, μαζί με τη συνδρομή)</h3>
+      <div class="panel-head" style="margin-top:18px"><h3>Χρέωση SMS ανά κλινική (τιμολογείται την 1η, μαζί με το πάγιο των 50 €)</h3>
         <div class="row"><div class="seg" id="billMonth"><button data-m="0" class="on">Αυτός ο μήνας</button><button data-m="-1">Προηγούμενος</button></div><button class="ghost sm" id="billCsv">${ic('download')}Excel</button></div></div>
       <div class="bill-set"><label>Κόστος Yuboto ανά τμήμα <input id="billCost" type="number" step="0.005" min="0"></label><label>Χρεώνουμε ανά τμήμα <input id="billPrice" type="number" step="0.005" min="0"></label></div>
       <div id="billTable"></div>
