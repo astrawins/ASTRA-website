@@ -1661,8 +1661,7 @@ function openReceipt(cfg, pre = {}) {
     <div class="grid2"><div><label for="rcAmt">Ποσό που πλήρωσε (€, με ΦΠΑ)</label><input id="rcAmt" inputmode="decimal" placeholder="π.χ. 50" value="${pre.amount ?? ''}"></div>
     <div><label for="rcPay">Τρόπος πληρωμής</label><select id="rcPay">${Object.entries(PAY).map(([k, l]) => `<option value="${k}">${l}</option>`).join('')}</select></div></div>
     <label for="rcDesc">Περιγραφή</label><input id="rcDesc" value="${esc(pre.description || localStorage.getItem('rv_rc_desc_' + c.id) || 'Παροχή υπηρεσιών')}">
-    <label class="switch" style="margin-top:14px"><input type="checkbox" id="rcInv">Τιμολόγιο σε επιχείρηση (με ΑΦΜ)</label>
-    <div id="rcInvBox" class="hide"><div class="grid2"><div><label for="rcCvat">ΑΦΜ λήπτη</label><input id="rcCvat" inputmode="numeric" maxlength="9"></div><div><label for="rcCname">Επωνυμία λήπτη</label><input id="rcCname"></div></div></div>
+    <p class="hint" style="margin-top:12px">Για πελάτη-ιδιώτη. Τιμολόγιο σε επιχείρηση (με ΑΦΜ) κόβεται από το timologio της ΑΑΔΕ: από 1/2/2027 δεν γίνεται δεκτό από άλλο πρόγραμμα.</p>
     <label class="switch" style="margin-top:14px"><input type="checkbox" id="rcRev" checked>Ζήτα και κριτική με αυτόματο SMS</label>
     <p class="hint" id="rcRevHint">Διαλέξτε πελάτη από τη λίστα για να σταλεί αίτημα κριτικής.</p>
     <button class="gold" id="rcGo" style="width:100%;margin-top:18px;min-height:50px">${ic('receipt')}Έκδοση απόδειξης</button>`);
@@ -1678,13 +1677,12 @@ function openReceipt(cfg, pre = {}) {
       $('rcSug').onclick = (e) => { const b = e.target.closest('button'); if (!b) return; picked = data.find((k) => k.id === b.dataset.id); $('rcName').value = picked.name; $('rcSug').innerHTML = ''; hint(); };
     }, 200);
   };
-  $('rcInv').onchange = () => { $('rcInvBox').classList.toggle('hide', !$('rcInv').checked); $('rcGo').lastChild.textContent = $('rcInv').checked ? 'Έκδοση τιμολογίου' : 'Έκδοση απόδειξης'; };
   $('rcGo').onclick = async () => {
     const amount = Number(String($('rcAmt').value).replace(',', '.')), description = $('rcDesc').value.trim();
     if (!(amount > 0)) { toast('Γράψτε το ποσό.', 'alert'); $('rcAmt').focus(); return; }
     if (!description) { toast('Γράψτε περιγραφή.', 'alert'); return; }
     const b = $('rcGo'); b.disabled = true;
-    const j = await mdCall({ action: 'issue', kind: $('rcInv').checked ? 'invoice' : 'receipt', amount, description, payment_method: $('rcPay').value, customer_name: $('rcName').value.trim(), contact_id: picked?.id || null, counterpart_vat: $('rcCvat').value, counterpart_name: $('rcCname').value.trim() }).catch((e) => ({ error: e.message }));
+    const j = await mdCall({ action: 'issue', kind: 'receipt', amount, description, payment_method: $('rcPay').value, customer_name: $('rcName').value.trim(), contact_id: picked?.id || null }).catch((e) => ({ error: e.message }));
     b.disabled = false;
     if (!j.receipt) return toast(j.error || 'Η απόδειξη δεν εκδόθηκε.', 'alert');
     if (!pre.description) localStorage.setItem('rv_rc_desc_' + c.id, description);
@@ -1696,6 +1694,48 @@ function openReceipt(cfg, pre = {}) {
     render();
   };
 }
+// Απόδειξη για τον πελάτη: σελίδα Α4 έτοιμη για εκτύπωση ή «Αποθήκευση ως PDF» από το παράθυρο εκτύπωσης του browser.
+async function printReceipt(r) {
+  const c = state.clinic, w = window.open('', '_blank'); if (!w) return toast('Ο browser μπλόκαρε το νέο παράθυρο.', 'alert');
+  const { data: cfg } = await sb.from('clinic_mydata').select('legal_name,issuer_vat,profession,address,tax_office').eq('clinic_id', c.id).maybeSingle();
+  const m = cfg || {}, sent = r.mydata_status === 'sent', isVoid = r.status === 'void', inv = r.kind === 'invoice';
+  let qr = ''; if (sent && r.qr_url) { try { qr = await qrSvg(r.qr_url); } catch { qr = ''; } }
+  const stamp = isVoid ? 'ΑΚΥΡΩΜΕΝΟ' : r.env === 'sandbox' ? 'ΔΟΚΙΜΑΣΤΙΚΟ' : !sent ? 'ΔΕΝ ΕΧΕΙ ΔΙΑΒΙΒΑΣΤΕΙ' : '';
+  const note = isVoid ? 'Το παραστατικό έχει ακυρωθεί.' : r.env === 'sandbox' ? 'Δοκιμαστικό παραστατικό, χωρίς φορολογική ισχύ.' : !sent ? 'Το παραστατικό δεν έχει διαβιβαστεί ακόμα στο myDATA.' : '';
+  const dt = new Date(r.issued_at).toLocaleString('el-GR', { dateStyle: 'long', timeStyle: 'short' });
+  const title = `${inv ? 'Τιμολόγιο' : 'Απόδειξη'} ${r.number}`;
+  w.document.write(`<!DOCTYPE html><html lang="el"><head><meta charset="utf-8"><title>${esc(title)}</title>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Commissioner:wght@400..700&display=swap">
+  <style>@page{size:A4;margin:16mm}*{box-sizing:border-box}body{margin:0;font-family:Commissioner,Arial,sans-serif;color:#1a1a1a;font-size:11pt;line-height:1.45;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+  .pg{max-width:178mm;margin:0 auto;padding:10mm 0;position:relative}
+  .top{display:flex;justify-content:space-between;gap:10mm;align-items:flex-start;padding-bottom:7mm;border-bottom:.4mm solid #1a1a1a}
+  .who{display:flex;gap:5mm;align-items:flex-start}.lg{width:20mm;height:20mm;object-fit:contain;flex:none}
+  h1{font-size:15pt;margin:0 0 1mm;font-weight:700}.sm{font-size:9.5pt;color:#555}
+  .doc{text-align:right}.doc b{display:block;font-size:10pt;letter-spacing:.08em}.doc .no{font-size:17pt;font-weight:700;margin-top:1mm}
+  .to{margin:7mm 0 5mm}.to span{display:block;font-size:9pt;color:#777;letter-spacing:.06em}
+  table{width:100%;border-collapse:collapse;margin-top:2mm}th{font-size:9pt;color:#777;text-align:left;font-weight:500;padding:2.5mm 0;border-bottom:.2mm solid #bbb}td{padding:3.5mm 0;border-bottom:.2mm solid #e2e2e2;vertical-align:top}th.r,td.r{text-align:right;white-space:nowrap;padding-left:6mm}
+  .sum{margin:5mm 0 0 auto;width:74mm}.sum div{display:flex;justify-content:space-between;padding:1.4mm 0}.sum .t{border-top:.4mm solid #1a1a1a;margin-top:1.5mm;padding-top:2.5mm;font-size:14pt;font-weight:700}
+  .aade{display:flex;gap:6mm;align-items:center;margin-top:10mm;padding-top:6mm;border-top:.2mm solid #bbb;font-size:9.5pt;color:#444}.aade svg{width:30mm;height:30mm;flex:none}.aade b{color:#1a1a1a}
+  .note{margin-top:6mm;font-size:9.5pt;color:#a3261f}
+  .stamp{position:absolute;left:50%;top:92mm;transform:translate(-50%,-50%) rotate(-18deg);font-size:34pt;font-weight:700;letter-spacing:.08em;color:rgba(163,38,31,.16);border:1.4mm solid rgba(163,38,31,.16);padding:3mm 8mm;white-space:nowrap;pointer-events:none}
+  .bar{position:fixed;top:0;left:0;right:0;background:#1a1a1a;color:#fff;padding:10px 16px;display:flex;gap:12px;align-items:center;justify-content:center;font-size:14px}.bar button{font:inherit;padding:8px 16px;border-radius:99px;border:0;background:#EDB04A;color:#1a1a1a;font-weight:600;cursor:pointer}
+  @media screen{body{background:#eee;padding-top:56px}.pg{background:#fff;padding:16mm;margin:8mm auto;box-shadow:0 2px 14px rgba(0,0,0,.12)}}@media print{.bar{display:none}}</style></head><body>
+  <div class="bar"><span>Στο παράθυρο εκτύπωσης διαλέξτε «Αποθήκευση ως PDF» για να τη στείλετε στον πελάτη.</span><button onclick="print()">Εκτύπωση / PDF</button></div>
+  <div class="pg">${stamp ? `<div class="stamp">${stamp}</div>` : ''}
+    <div class="top"><div class="who">${c.logo_data ? `<img class="lg" src="${esc(c.logo_data)}" alt="">` : ''}<div><h1>${esc(m.legal_name || c.name)}</h1>
+      <div class="sm">${[m.profession, m.address, c.phone ? 'Τηλ. ' + c.phone : ''].filter(Boolean).map(esc).join(' · ')}</div>
+      <div class="sm">${[m.issuer_vat ? 'ΑΦΜ ' + m.issuer_vat : '', m.tax_office ? 'ΔΟΥ ' + m.tax_office : ''].filter(Boolean).map(esc).join(' · ')}</div></div></div>
+      <div class="doc"><b>${inv ? 'ΤΙΜΟΛΟΓΙΟ ΠΑΡΟΧΗΣ ΥΠΗΡΕΣΙΩΝ' : 'ΑΠΟΔΕΙΞΗ ΠΑΡΟΧΗΣ ΥΠΗΡΕΣΙΩΝ'}</b><div class="no">${esc(r.number)}</div><div class="sm">${esc(dt)}</div></div></div>
+    <div class="to"><span>${inv ? 'ΛΗΠΤΗΣ' : 'ΠΕΛΑΤΗΣ'}</span><b>${esc(r.customer_name || r.counterpart_name || 'Πελάτης λιανικής')}</b>${r.counterpart_vat ? `<div class="sm">ΑΦΜ ${esc(r.counterpart_vat)}</div>` : ''}</div>
+    <table><thead><tr><th>Περιγραφή</th><th class="r">Καθαρή αξία</th><th class="r">ΦΠΑ</th><th class="r">Σύνολο</th></tr></thead>
+      <tbody><tr><td>${esc(r.description)}</td><td class="r">${eur(Number(r.net))}</td><td class="r">${Number(r.vat_rate)}%</td><td class="r">${eur(Number(r.gross))}</td></tr></tbody></table>
+    <div class="sum"><div><span>Καθαρή αξία</span><span>${eur(Number(r.net))}</span></div><div><span>ΦΠΑ ${Number(r.vat_rate)}%${Number(r.vat_rate) === 0 ? ' (απαλλαγή)' : ''}</span><span>${eur(Number(r.vat))}</span></div>
+      <div class="t"><span>Πληρωτέο</span><span>${eur(Number(r.gross))}</span></div><div class="sm"><span>Τρόπος πληρωμής</span><span>${esc(PAY[r.payment_method] || '')}</span></div></div>
+    ${sent ? `<div class="aade">${qr}<div><div><b>ΜΑΡΚ</b> ${esc(r.mark)}</div>${r.uid ? `<div style="word-break:break-all"><b>UID</b> ${esc(r.uid)}</div>` : ''}<div>Διαβιβάστηκε στην ψηφιακή πλατφόρμα myDATA της ΑΑΔΕ.${qr ? ' Σαρώστε τον κωδικό για έλεγχο του παραστατικού.' : ''}</div></div></div>` : ''}
+    ${note ? `<p class="note">${note}</p>` : ''}
+  </div></body></html>`);
+  w.document.close();
+}
 function openReceiptView(r) {
   if (!r) return;
   const sent = r.mydata_status === 'sent', live = r.status === 'issued';
@@ -1703,7 +1743,8 @@ function openReceiptView(r) {
     `<div class="rcard" style="background:#FBF6EE"><div><b>${esc(r.customer_name || r.counterpart_name || 'Πελάτης')}</b><p>${esc(r.description)} · ${PAY[r.payment_method] || ''}${r.counterpart_vat ? ' · ΑΦΜ ' + esc(r.counterpart_vat) : ''}</p>
       <p>Καθαρό ${eur(Number(r.net))} · ΦΠΑ ${Number(r.vat_rate)}% ${eur(Number(r.vat))}</p></div><b style="font-size:20px">${eur(Number(r.gross))}</b></div>
     ${r.status === 'void' ? `<p class="hint">Ακυρωμένη${r.cancel_mark ? ' στο myDATA (ΜΑΡΚ ακύρωσης ' + esc(r.cancel_mark) + ')' : ''}.</p>` : sent ? `<p class="hint">ΜΑΡΚ ${esc(r.mark)}${r.qr_url ? ` · <a href="${esc(r.qr_url)}" target="_blank" rel="noopener">Προβολή στην ΑΑΔΕ</a>` : ''}</p>` : `<p class="hint" style="color:var(--red)">Δεν διαβιβάστηκε: ${esc(r.mydata_error || 'άγνωστο σφάλμα')}</p>`}
-    <div class="row" style="margin-top:16px">${live && !sent ? `<button class="gold" id="rvRetry">Διαβίβαση ξανά</button>` : ''}${live ? `<button class="ghost" id="rvVoid">Ακύρωση</button>` : ''}</div>`);
+    <div class="row" style="margin-top:16px"><button class="${live && sent ? 'gold' : 'ghost'}" id="rvPdf">${ic('receipt')}Απόδειξη για τον πελάτη (PDF)</button>${live && !sent ? `<button class="gold" id="rvRetry">Διαβίβαση ξανά</button>` : ''}${live ? `<button class="ghost" id="rvVoid">Ακύρωση</button>` : ''}</div>`);
+  $('rvPdf').onclick = () => printReceipt(r);
   const run = async (action, okMsg, btn) => {
     btn.disabled = true; const j = await mdCall({ action, receiptId: r.id }).catch((e) => ({ error: e.message })); btn.disabled = false;
     if (!j.ok) return toast(j.error || 'Δεν ολοκληρώθηκε.', 'alert');
