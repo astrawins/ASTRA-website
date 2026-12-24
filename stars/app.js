@@ -160,7 +160,7 @@ async function boot() {
   state.user = session.user;
   const { data: clinics, error } = await sb.from('clinics').select('*').order('name');
   if (error) { toast(error.message, 'alert'); return; }
-  state.clinics = clinics || [];
+  state.clinics = noRetired(clinics || []);
   const { data: adm } = await sb.from('admins').select('user_id').eq('user_id', session.user.id).maybeSingle();
   state.isAdmin = !!adm;
   // Ο λογαριασμός της Astra ανοίγει στις κλινικές-πελάτες· οι υπόλοιπες ενότητες φαίνονται μόνο όταν ανοίξει μια κλινική
@@ -240,14 +240,18 @@ $('pw').addEventListener('keydown', (e) => { if (e.key === 'Enter') $('loginBtn'
 $('logout').onclick = async () => { await sb.auth.signOut(); location.reload(); };
 
 let navLast = '';
+// Πρόσθετα που αποσύρθηκαν (οδηγία 24/12/2026): δεν φαίνονται πουθενά, ο κώδικας και τα δεδομένα τους μένουν.
+const RETIRED = ['consulting', 'ergani', 'automations', 'assistant', 'leads'];
+const noRetired = (list) => { for (const c of list || []) for (const k of RETIRED) { if (c.addons) delete c.addons[k]; if (c.addon_requests) delete c.addon_requests[k]; } return list; };
 function buildNav() {
   const on = state.clinic?.addons || {};
-  const html = TABS.filter(([k]) => !(k in ADDONS) || on[k]).map(([k, l, i]) => `<button data-t="${k}">${ic(i)}${l}</button>`).join('');
+  const html = TABS.filter(([k]) => !RETIRED.includes(k) && (!(k in ADDONS) || on[k])).map(([k, l, i]) => `<button data-t="${k}">${ic(i)}${l}</button>`).join('');
   if (html === navLast) return; navLast = html;
   $('nav').innerHTML = `<span class="rail-brand"><svg viewBox="0 0 24 24"><path d="M12 2.8l2.7 5.6 6.1.9-4.4 4.3 1 6.1L12 16.9l-5.4 2.8 1-6.1-4.4-4.3 6.1-.9z"/></svg>astra stars</span>` + html; $('tabbar').innerHTML = html;
 }
 function render() {
   const c = state.clinic;
+  if (RETIRED.includes(state.tab)) state.tab = 'overview';
   if ((state.tab in ADDONS) && !c.addons?.[state.tab]) state.tab = 'addons';
   buildNav();
   document.documentElement.style.setProperty('--brand', c.brand_color || '#241B14');
@@ -1350,7 +1354,7 @@ function openNewClinic(pre = {}) {
     $('ncGo').disabled = true; $('ncGo').textContent = 'Δημιουργία…';
     try {
       const j = await adminCall({ action: 'create', name, email });
-      const { data } = await sb.from('clinics').select('*').order('name'); state.clinics = data || state.clinics;
+      const { data } = await sb.from('clinics').select('*').order('name'); state.clinics = noRetired(data || state.clinics);
       if (pre.id) await sb.from('demo_requests').update({ handled: true }).eq('id', pre.id);
       showAccessLink(name, email, j.link); viewAdmin();
     } catch (e) { toast(e.message, 'alert'); $('ncGo').disabled = false; $('ncGo').textContent = 'Δημιουργία και link πρόσβασης'; }
@@ -1566,6 +1570,7 @@ const ADDONS = {
   receipts: { name: 'Αποδείξεις & myDATA', icon: 'receipt', sub: 'Απόδειξη σε 10 δευτερόλεπτα, διαβίβαση στην ΑΑΔΕ, εκτύπωση για τον πελάτη και αίτημα κριτικής με το ίδιο πάτημα.' },
   receipts_plus: { name: 'Αποδείξεις Plus', icon: 'mail', tab: 'receipts', sub: 'Η απόδειξη φεύγει μόνη της στο email του πελάτη. Νέος πελάτης αποκτά αυτόματα καρτέλα, και κάθε απόδειξη μένει στο ιστορικό του. Θέλει το πρόσθετο «Αποδείξεις & myDATA».' },
 };
+for (const k of RETIRED) delete ADDONS[k];
 const PAY = { cash: 'Μετρητά', card: 'Κάρτα', transfer: 'Έμβασμα', iris: 'IRIS' };
 async function mdCall(body) {
   const { data: { session } } = await sb.auth.getSession();
