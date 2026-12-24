@@ -162,7 +162,7 @@ async function boot() {
   $('fab').innerHTML = ic('plus') + '<span>Ζήτα κριτική</span>';
   $('fab').onclick = () => openComposer();
   const navHtml = (withIcons) => TABS.map(([k, l, i]) => `<button data-t="${k}">${withIcons ? ic(i) : ''}${l}</button>`).join('');
-  $('nav').innerHTML = navHtml(false); $('tabbar').innerHTML = navHtml(true);
+  $('nav').innerHTML = `<span class="rail-brand"><svg viewBox="0 0 24 24"><path d="M12 2.8l2.7 5.6 6.1.9-4.4 4.3 1 6.1L12 16.9l-5.4 2.8 1-6.1-4.4-4.3 6.1-.9z"/></svg>astra stars</span>` + navHtml(true); $('tabbar').innerHTML = navHtml(true);
   const onTab = (e) => { const b = e.target.closest('button[data-t]'); if (!b) return; state.tab = b.dataset.t; localStorage.setItem('rv_tab', state.tab); render(); scrollTo({ top: 0, behavior: reduced ? 'auto' : 'smooth' }); };
   $('nav').onclick = onTab; $('tabbar').onclick = onTab;
   const back = sessionStorage.getItem('rv_g_back'); if (back && sessionStorage.getItem('rv_g_result')) { state.tab = back; sessionStorage.removeItem('rv_g_back'); }
@@ -1549,8 +1549,15 @@ async function viewReceipts() {
   const month = list.filter((r) => r.status === 'issued' && new Date(r.issued_at) >= m0);
   const failed = list.filter((r) => r.status === 'issued' && r.mydata_status !== 'sent').length;
   const chip = (r) => r.status === 'void' ? '<span class="chip">Ακυρωμένη</span>' : r.mydata_status === 'sent' ? '<span class="chip ok">myDATA</span>' : '<span class="chip bad">Δεν διαβιβάστηκε</span>';
-  $('view').innerHTML = `<section class="panel">
-    <div class="panel-head"><h2>${month.length} ${month.length === 1 ? 'απόδειξη' : 'αποδείξεις'} τον μήνα · ${eur(month.reduce((a, r) => a + Number(r.gross), 0))}</h2>
+  const d0 = new Date(); d0.setHours(0, 0, 0, 0);
+  const today = month.filter((r) => new Date(r.issued_at) >= d0), sum = (a) => a.reduce((t, r) => t + Number(r.gross), 0);
+  $('view').innerHTML = `<div class="tiles">
+    <div class="tile"><span class="lb">Εισπράξεις μήνα</span><b class="v">${eur(sum(month))}</b><span class="d">${month.length} ${month.length === 1 ? 'απόδειξη' : 'αποδείξεις'}</span></div>
+    <div class="tile"><span class="lb">Σήμερα</span><b class="v">${eur(sum(today))}</b><span class="d">${today.length} ${today.length === 1 ? 'απόδειξη' : 'αποδείξεις'}</span></div>
+    <div class="tile"><span class="lb">Μέση απόδειξη</span><b class="v">${eur(month.length ? sum(month) / month.length : 0)}</b><span class="d">αυτόν τον μήνα</span></div>
+    <div class="tile ${failed ? 'warn' : ''}"><span class="lb">Χωρίς διαβίβαση</span><b class="v">${failed}</b><span class="d">${failed ? 'ανοίξτε τις και πατήστε «Διαβίβαση ξανά»' : 'όλες στο myDATA'}</span></div></div>
+  <section class="panel">
+    <div class="panel-head"><h2>Παραστατικά</h2>
       <div class="row">${cfg.env === 'sandbox' ? '<span class="chip gold">Δοκιμαστικό: χωρίς φορολογική ισχύ</span>' : ''}${failed ? `<span class="chip bad">${failed} χωρίς διαβίβαση</span>` : ''}
       <button class="ghost sm" id="rcSet">${ic('settings')}Στοιχεία</button><button class="gold sm" id="rcNew">${ic('plus')}Νέα απόδειξη</button></div></div>
     ${list.length ? `<div class="feed" id="rcList">${list.map((r) => `<div class="item" data-id="${r.id}" style="cursor:pointer"><span class="ava">${ic('receipt')}</span><div>
