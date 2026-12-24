@@ -47,6 +47,7 @@ const P = {
   admin: '<path d="M12 3.5 19.5 6v5.5c0 4.4-3.1 8.1-7.5 9-4.4-.9-7.5-4.6-7.5-9V6z"/><path d="m9 12 2 2 4-4"/>',
   mail: '<rect x="3.5" y="5.5" width="17" height="13" rx="2"/><path d="m4 7 8 6 8-6"/>',
   plus: '<path d="M12 5v14M5 12h14"/>',
+  form: '<rect x="5" y="4.5" width="14" height="16" rx="2"/><path d="M9 3h6v3H9zM9 11h6M9 15h4"/>',
   logout: '<path d="M14 4h4.5A1.5 1.5 0 0 1 20 5.5v13a1.5 1.5 0 0 1-1.5 1.5H14"/><path d="M10 16.5 5.5 12 10 7.5M5.5 12H15"/>',
   qr: '<rect x="3.5" y="3.5" width="6.5" height="6.5" rx="1"/><rect x="14" y="3.5" width="6.5" height="6.5" rx="1"/><rect x="3.5" y="14" width="6.5" height="6.5" rx="1"/><path d="M14 14h2.5v2.5H14zM18 18h2.5v2.5H18zM14 20.5h1M20.5 14v1"/>',
   print: '<path d="M7 9V3.5h10V9"/><rect x="3.5" y="9" width="17" height="7.5" rx="1.5"/><path d="M7 14h10v6.5H7z"/>',
@@ -76,7 +77,7 @@ function starField(el, n = 14) {
 }
 
 const TABS = [
-  ['overview', 'Σύνοψη', 'overview'], ['reviews', 'Κριτικές', 'reviews'], ['google', 'Google', 'google'], ['contacts', 'Πελάτες', 'contacts'], ['calendar', 'Ραντεβού', 'calendar'],
+  ['overview', 'Σύνοψη', 'overview'], ['reviews', 'Κριτικές', 'reviews'], ['google', 'Google', 'google'], ['contacts', 'Πελάτες', 'contacts'], ['calendar', 'Ραντεβού', 'calendar'], ['forms', 'Φόρμες', 'form'],
   ['reactivation', 'Επαναφορά', 'reactivation'], ['email', 'Email', 'mail'], ['receipts', 'Αποδείξεις', 'receipt'], ['addons', 'Πρόσθετα', 'grid'], ['settings', 'Ρυθμίσεις', 'settings'],
 ];
 // Μέσα στο Astra HQ (καρτέλα «astra stars») η σελίδα φορτώνει ως /stars/?embed=1: χωρίς πλαϊνή στήλη, λογότυπο και αποσύνδεση
@@ -247,7 +248,7 @@ function render() {
   $('fab').classList.toggle('hide', state.tab === 'settings' || state.tab === 'admin'); // στις ρυθμίσεις κάτω δεξιά είναι η «Αποθήκευση»
   if (state.tab === 'admin' && !state.isAdmin) state.tab = 'overview';
   $('app').classList.toggle('home', state.tab === 'admin');
-  ({ overview: viewOverview, reviews: viewReviews, contacts: viewContacts, reactivation: viewReactivation, settings: viewSettings, admin: viewAdmin, google: viewGoogle, email: viewEmail, receipts: viewReceipts, calendar: viewCalendar, addons: viewAddons })[state.tab]();
+  ({ overview: viewOverview, reviews: viewReviews, contacts: viewContacts, reactivation: viewReactivation, settings: viewSettings, admin: viewAdmin, google: viewGoogle, email: viewEmail, receipts: viewReceipts, calendar: viewCalendar, forms: viewForms, addons: viewAddons })[state.tab]();
   live();
 }
 
@@ -1534,6 +1535,7 @@ const SWATCHES = ['#241B14', '#1F3A5F', '#2E6A48', '#7A2E3B', '#5B3F8C', '#0F6E7
 const ADDONS = {
   calendar: { name: 'Ραντεβού & Υπηρεσίες', icon: 'calendar', sub: 'Ημερολόγιο ραντεβού και υπηρεσίες με τιμές. Μόλις τελειώσει η επίσκεψη, απόδειξη και αίτημα κριτικής από το ίδιο σημείο.' },
   records: { name: 'Καρτέλα ασθενή', icon: 'folder', tab: 'contacts', sub: 'Ιστορικό ανά πελάτη: στοιχεία, αλλεργίες, σημειώσεις επίσκεψης (SOAP) με υπογραφή, συγκαταθέσεις και χρονολόγιο.' },
+  forms: { name: 'Φόρμες', icon: 'form', sub: 'Ιστορικό πρώτης επίσκεψης, φύλλο επίσκεψης και επανέλεγχος με τα δικά σας πεδία. Κάθε συμπλήρωση μένει στην καρτέλα του πελάτη.' },
   receipts: { name: 'Αποδείξεις & myDATA', icon: 'receipt', sub: 'Απόδειξη σε 10 δευτερόλεπτα, διαβίβαση στην ΑΑΔΕ και αίτημα κριτικής με το ίδιο πάτημα.' },
 };
 const PAY = { cash: 'Μετρητά', card: 'Κάρτα', transfer: 'Έμβασμα', iris: 'IRIS' };
@@ -1901,18 +1903,19 @@ async function viewPatient(id) {
   skyHead('Καρτέλα ασθενή', '');
   $('view').innerHTML = `<div class="panel"><div class="skel" style="height:220px"></div></div>`;
   const none = Promise.resolve({ data: [] });
-  const [{ data: k }, { data: notes, error }, { data: cons }, { data: appts }, { data: recs }, { data: msgs }] = await Promise.all([
+  const [{ data: k }, { data: notes, error }, { data: cons }, { data: appts }, { data: recs }, { data: msgs }, { data: subs }] = await Promise.all([
     sb.from('contacts').select('*').eq('id', id).eq('clinic_id', c.id).maybeSingle(),
     sb.from('clinical_notes').select('*').eq('contact_id', id).order('created_at', { ascending: false }),
     sb.from('consents').select('*').eq('contact_id', id).order('created_at', { ascending: false }),
     c.addons?.calendar ? sb.from('appointments').select('id,title,start_at,status,price').eq('contact_id', id).order('start_at', { ascending: false }).limit(200) : none,
     c.addons?.receipts ? sb.from('receipts').select('id,number,issued_at,gross,status,description').eq('contact_id', id).order('issued_at', { ascending: false }).limit(200) : none,
     sb.from('messages').select('id,kind,created_at,rating,comment').eq('contact_id', id).order('created_at', { ascending: false }).limit(100),
+    c.addons?.forms ? sb.from('form_submissions').select('*').eq('contact_id', id).order('created_at', { ascending: false }).limit(200) : none,
   ]);
   if (state.patient !== id || state.tab !== 'contacts') return;
   if (!k) { state.patient = null; return render(); }
   if (error) { $('view').innerHTML = `<section class="panel"><p class="hint">Δεν φόρτωσε η καρτέλα: ${esc(error.message)}</p></section>`; return; }
-  const N = notes || [], C = cons || [], A = appts || [], R = recs || [], M = msgs || [];
+  const N = notes || [], C = cons || [], A = appts || [], R = recs || [], M = msgs || [], F = subs || [];
   const age = k.birthday ? Math.floor((Date.now() - new Date(k.birthday)) / 31557600000) : null;
   skyHead(esc(k.name || 'Πελάτης'), `${esc(prettyPhone(k.phone))}${age != null ? ` · ${age} ετών` : ''}${k.amka ? ` · ΑΜΚΑ ${esc(k.amka)}` : ''}`);
   const visits = A.filter((a) => a.status === 'completed'), paid = R.filter((r) => r.status === 'issued').reduce((t, r) => t + Number(r.gross), 0), rated = M.find((m) => m.rating);
@@ -1923,11 +1926,13 @@ async function viewPatient(id) {
     ...main.map((n) => ({ t: n.created_at, i: 'folder', title: n.kind === 'soap' ? 'Σημείωση επίσκεψης (SOAP)' : 'Σημείωση', meta: n.status === 'signed' ? 'Υπογεγραμμένη' : 'Προσχέδιο', note: n.id })),
     ...R.map((r) => ({ t: r.issued_at, i: 'receipt', title: `Απόδειξη ${r.number}`, meta: eur(Number(r.gross)) + (r.status === 'void' ? ' · ακυρωμένη' : '') })),
     ...M.map((m) => ({ t: m.created_at, i: m.kind === 'review' ? 'reviews' : 'sms', title: m.kind === 'review' ? (m.rating ? `Κριτική: ${m.rating}★` : 'Αίτημα κριτικής') : 'Μήνυμα επαναφοράς', meta: m.comment || '' })),
+    ...F.map((s) => ({ t: s.created_at, i: 'form', title: `Φόρμα: ${s.template_name || ''}`, meta: fmSum(s.schema, s.body), sub: s.id })),
     ...C.map((x) => ({ t: x.revoked_at || x.granted_at, i: 'check', title: `${x.revoked_at ? 'Ανάκληση' : 'Συγκατάθεση'}: ${CONSENTS[x.kind]}`, meta: CONSENT_CH[x.channel] })),
   ].sort((a, b) => (a.t < b.t ? 1 : -1));
   const noteRow = (n) => `<button class="note-row" data-note="${n.id}"><span><b>${n.kind === 'soap' ? 'SOAP' : 'Σημείωση'} · ${dLong(n.created_at)}</b><small>${esc((n.assessment || n.body || n.subjective || '').slice(0, 110))}</small></span><span class="chip ${n.status === 'signed' ? 'ok' : 'gold'}">${n.status === 'signed' ? 'Υπογεγραμμένη' : 'Προσχέδιο'}</span>${addOf(n.id).length ? `<span class="chip">+${addOf(n.id).length}</span>` : ''}</button>`;
-  const body = () => pt.tab === 'timeline' ? (tl.length ? `<div class="tl">${tl.map((x) => `<div class="tl-it" ${x.note ? `data-note="${x.note}" style="cursor:pointer"` : ''}><span class="tl-dot">${ic(x.i)}</span><div><b>${esc(x.title)}</b><small>${dLong(x.t)}${x.meta ? ' · ' + esc(x.meta) : ''}</small></div></div>`).join('')}</div>` : `<div class="empty">${ic('folder')}<b>Κενό ιστορικό.</b><p>Ραντεβού, σημειώσεις, αποδείξεις και κριτικές του πελάτη θα εμφανίζονται εδώ.</p></div>`)
+  const body = () => pt.tab === 'timeline' ? (tl.length ? `<div class="tl">${tl.map((x) => `<div class="tl-it" ${x.note ? `data-note="${x.note}" style="cursor:pointer"` : x.sub ? `data-sub="${x.sub}" style="cursor:pointer"` : ''}><span class="tl-dot">${ic(x.i)}</span><div><b>${esc(x.title)}</b><small>${dLong(x.t)}${x.meta ? ' · ' + esc(x.meta) : ''}</small></div></div>`).join('')}</div>` : `<div class="empty">${ic('folder')}<b>Κενό ιστορικό.</b><p>Ραντεβού, σημειώσεις, αποδείξεις και κριτικές του πελάτη θα εμφανίζονται εδώ.</p></div>`)
     : pt.tab === 'notes' ? `<div class="row" style="margin-bottom:12px"><button class="gold sm" id="ptNew">${ic('plus')}Νέα σημείωση</button></div>${main.length ? main.map(noteRow).join('') : `<div class="empty">${ic('folder')}<b>Καμία σημείωση ακόμα.</b><p>Γράψτε τη σημείωση της επίσκεψης και υπογράψτε τη. Μετά την υπογραφή δεν αλλάζει· διορθώσεις μπαίνουν ως συμπλήρωμα.</p></div>`}`
+    : pt.tab === 'forms' ? `<div class="row" style="margin-bottom:12px"><button class="gold sm" id="ptForm">${ic('plus')}Συμπλήρωση φόρμας</button></div>${F.length ? F.map((s) => subRow(s, false)).join('') : `<div class="empty">${ic('form')}<b>Καμία φόρμα ακόμα.</b><p>Ιστορικό, φύλλο επίσκεψης ή επανέλεγχος για αυτόν τον πελάτη.</p></div>`}`
     : Object.entries(CONSENTS).map(([kind, label]) => { const x = consentNow(kind), on = x && x.granted && !x.revoked_at; return `<div class="item" style="grid-template-columns:minmax(0,1fr) auto"><div><div class="who">${label} ${on ? '<span class="chip ok">Δόθηκε</span>' : x?.revoked_at ? '<span class="chip bad">Ανακλήθηκε</span>' : '<span class="chip">Δεν έχει δοθεί</span>'}</div>
       <div class="meta">${x ? `${dLong(x.revoked_at || x.granted_at)} · ${CONSENT_CH[x.channel]}${x.evidence ? ' · ' + esc(x.evidence) : ''}` : 'Καταγράψτε πότε και πώς δόθηκε.'}</div></div>
       <div class="acts">${on ? `<button class="ghost sm" data-revoke="${x.id}">Ανάκληση</button>` : `<button class="ghost sm" data-grant="${kind}">Καταγραφή</button>`}</div></div>`; }).join('');
@@ -1947,7 +1952,7 @@ async function viewPatient(id) {
       <label for="ptTags">Ετικέτες (με κόμμα)</label><input id="ptTags" value="${esc((k.tags || []).join(', '))}" placeholder="π.χ. εγκυμοσύνη, VIP">
       <label for="ptNotes">Γενικές σημειώσεις</label><textarea id="ptNotes">${esc(k.notes || '')}</textarea>
       <button class="gold" id="ptSave" style="margin-top:14px">Αποθήκευση</button></section>
-    <section class="panel"><div class="panel-head"><div class="seg" id="ptSeg">${[['timeline', 'Χρονολόγιο'], ['notes', `Σημειώσεις ${main.length || ''}`], ['consents', 'Συγκαταθέσεις']].map(([t, l]) => `<button data-t="${t}" class="${pt.tab === t ? 'on' : ''}">${l}</button>`).join('')}</div></div>
+    <section class="panel"><div class="panel-head"><div class="seg" id="ptSeg">${[['timeline', 'Χρονολόγιο'], ['notes', `Σημειώσεις ${main.length || ''}`], ...(c.addons?.forms ? [['forms', `Φόρμες ${F.length || ''}`]] : []), ['consents', 'Συγκαταθέσεις']].map(([t, l]) => `<button data-t="${t}" class="${pt.tab === t ? 'on' : ''}">${l}</button>`).join('')}</div></div>
       <div id="ptBody">${body()}</div></section></div>`;
   $('ptBack').onclick = () => { state.patient = null; render(); };
   if ($('ptRev')) $('ptRev').onclick = () => openComposer({ name: k.name, phone: k.phone });
@@ -1963,6 +1968,8 @@ async function viewPatient(id) {
   $('ptBody').onclick = async (e) => {
     const n = e.target.closest('[data-note]'); if (n) return openNote(k, N.find((x) => x.id === n.dataset.note), addOf(n.dataset.note));
     if (e.target.closest('#ptNew')) return openNote(k, null, []);
+    const fs = e.target.closest('[data-sub]'); if (fs) return openFormFill({ sub: F.find((x) => x.id === fs.dataset.sub), contact: k, after: () => viewPatient(id) });
+    if (e.target.closest('#ptForm')) return openFormFill({ contact: k, after: () => { pt.tab = 'forms'; viewPatient(id); } });
     const g = e.target.closest('[data-grant]'); if (g) return openConsent(k, g.dataset.grant);
     const r = e.target.closest('[data-revoke]'); if (!r) return;
     if (r.dataset.armed !== '1') { r.dataset.armed = '1'; r.textContent = 'Πατήστε ξανά'; return; }
@@ -2022,6 +2029,174 @@ function openConsent(k, kind) {
     const { error } = await sb.from('consents').insert({ clinic_id: state.clinic.id, contact_id: k.id, kind, granted: true, channel: $('csCh').value, evidence: $('csEv').value.trim().slice(0, 300) });
     if (error) return toast(error.message, 'alert');
     $('sheet').close(); toast('Η συγκατάθεση καταγράφηκε.'); pt.tab = 'consents'; viewPatient(k.id);
+  };
+}
+
+// ---------- Φόρμες (πρόσθετο· μεταφορά από το ClinicBrain Medical OS) ----------
+const FTYPES = { text: 'Κείμενο', textarea: 'Μεγάλο κείμενο', number: 'Αριθμός', range: 'Κλίμακα', select: 'Λίστα', checkbox: 'Ναι / Όχι', date: 'Ημερομηνία' };
+const FSCOPE = { intake: 'Πρώτη επίσκεψη', session: 'Επίσκεψη', followup: 'Επανέλεγχος', consent: 'Ενημέρωση' };
+const FORM_READY = [
+  { name: 'Ιστορικό πρώτης επίσκεψης', scope: 'intake', schema: [
+    { label: 'Λόγος επίσκεψης', type: 'textarea', required: true }, { label: 'Χρόνιες παθήσεις', type: 'textarea' }, { label: 'Φάρμακα που παίρνει', type: 'textarea' },
+    { label: 'Αλλεργίες', type: 'text' }, { label: 'Εγκυμοσύνη ή θηλασμός', type: 'checkbox' }, { label: 'Κάπνισμα', type: 'select', options: ['Όχι', 'Περιστασιακά', 'Καθημερινά'] },
+    { label: 'Πώς μας βρήκατε', type: 'select', options: ['Google', 'Σύσταση', 'Instagram', 'Άλλο'] }] },
+  { name: 'Φύλλο επίσκεψης', scope: 'session', schema: [
+    { label: 'Τι έγινε σήμερα', type: 'textarea', required: true }, { label: 'Περιοχή ή θεραπεία', type: 'text' }, { label: 'Ενόχληση', type: 'range', min: 0, max: 10 },
+    { label: 'Οδηγίες που δόθηκαν', type: 'textarea' }, { label: 'Επόμενη επίσκεψη', type: 'date' }] },
+  { name: 'Επανέλεγχος μετά τη θεραπεία', scope: 'followup', schema: [
+    { label: 'Ικανοποίηση από το αποτέλεσμα', type: 'range', min: 0, max: 10 }, { label: 'Παρενέργειες', type: 'checkbox' }, { label: 'Περιγραφή', type: 'textarea' },
+    { label: 'Χρειάζεται νέο ραντεβού', type: 'checkbox' }, { label: 'Ημερομηνία ελέγχου', type: 'date' }] },
+];
+const fKey = () => 'f' + Math.random().toString(36).slice(2, 8);
+const fm = { tab: 'subs', templates: [], subs: [] };
+const fmVal = (f, v) => f.type === 'checkbox' ? (v ? 'Ναι' : 'Όχι') : (v === '' || v == null) ? '–' : f.type === 'date' ? dm(v) : `${v}${f.type === 'range' ? '/' + (f.max ?? 10) : ''}`;
+const fmSum = (schema, body) => (schema || []).slice(0, 2).map((f) => `${f.label}: ${fmVal(f, body?.[f.key])}`).join(' · ');
+const subRow = (s, withName) => `<button class="note-row" data-sub="${s.id}"><span><b>${withName ? esc(s.contacts?.name || 'Πελάτης') + ' · ' : ''}${esc(s.template_name || 'Φόρμα')}</b><small>${dLong(s.created_at)} · ${esc(fmSum(s.schema, s.body))}</small></span>${ic('chev')}</button>`;
+async function loadFormTemplates() {
+  const { data } = await sb.from('form_templates').select('*').eq('clinic_id', state.clinic.id).order('created_at');
+  fm.templates = data || []; return fm.templates;
+}
+async function viewForms() {
+  const c = state.clinic;
+  skyHead('Φόρμες', 'Ιστορικό, φύλλο επίσκεψης και επανέλεγχος με τα δικά σας πεδία. Κάθε συμπλήρωση μένει στον πελάτη.');
+  if (!c.addons?.forms) return lockedAddon('forms');
+  $('view').innerHTML = `<div class="panel"><div class="skel" style="height:220px"></div></div>`;
+  const [{ data: T, error }, { data: S }] = await Promise.all([
+    sb.from('form_templates').select('*').eq('clinic_id', c.id).order('created_at'),
+    sb.from('form_submissions').select('*, contacts(name)').eq('clinic_id', c.id).order('created_at', { ascending: false }).limit(200),
+  ]);
+  if (state.tab !== 'forms') return;
+  if (error) { $('view').innerHTML = `<section class="panel"><p class="hint">Δεν φόρτωσαν οι φόρμες: ${esc(error.message)}</p></section>`; return; }
+  fm.templates = T || []; fm.subs = S || [];
+  const act = fm.templates.filter((t) => t.active), month = fm.subs.filter((s) => Date.now() - new Date(s.created_at) < 30 * 86400000);
+  const missing = FORM_READY.filter((r) => !fm.templates.some((t) => t.name === r.name));
+  const readyBtn = missing.length ? `<button class="ghost sm" id="fmReady">${ic('plus')}${missing.length === FORM_READY.length ? 'Προσθήκη των 3 έτοιμων προτύπων' : 'Προσθήκη έτοιμων προτύπων'}</button>` : '';
+  const body = fm.tab === 'subs'
+    ? (fm.subs.length ? fm.subs.map((s) => subRow(s, true)).join('') : `<div class="empty">${ic('form')}<b>Καμία συμπλήρωση ακόμα.</b><p>${act.length ? 'Πατήστε «Νέα συμπλήρωση», διαλέξτε πελάτη και πρότυπο.' : 'Φτιάξτε πρώτα ένα πρότυπο ή προσθέστε τα έτοιμα.'}</p>${act.length ? '' : readyBtn}</div>`)
+    : (fm.templates.length ? fm.templates.map((t) => `<div class="item" style="grid-template-columns:minmax(0,1fr) auto"><div><div class="who">${esc(t.name)} <span class="chip">${FSCOPE[t.scope]}</span>${t.active ? '' : ' <span class="chip bad">Κλειστό</span>'}</div>
+      <div class="meta">${t.schema.length} πεδία · ${esc(t.schema.slice(0, 4).map((f) => f.label).join(', '))}${t.schema.length > 4 ? '…' : ''}</div></div>
+      <div class="acts"><button class="ghost sm" data-edit="${t.id}">Αλλαγή</button>${t.active ? `<button class="ghost sm" data-fill="${t.id}">Συμπλήρωση</button>` : ''}</div></div>`).join('') + (readyBtn ? `<div class="row" style="margin-top:14px">${readyBtn}</div>` : '')
+      : `<div class="empty">${ic('form')}<b>Κανένα πρότυπο ακόμα.</b><p>Ξεκινήστε με τα τρία έτοιμα (ιστορικό, φύλλο επίσκεψης, επανέλεγχος) και αλλάξτε τα όπως θέλετε.</p>${readyBtn}</div>`);
+  $('view').innerHTML = `<div class="tiles">
+    <div class="tile"><span class="lb">Συμπληρώσεις 30 ημερών</span><b class="v">${month.length}</b><span class="d">${fm.subs.length} συνολικά</span></div>
+    <div class="tile"><span class="lb">Πελάτες με φόρμα</span><b class="v">${new Set(fm.subs.map((s) => s.contact_id)).size}</b><span class="d">${fm.subs[0] ? 'τελευταία ' + dm(fm.subs[0].created_at) : 'καμία ακόμα'}</span></div>
+    <div class="tile"><span class="lb">Πρότυπα</span><b class="v">${act.length}</b><span class="d">${fm.templates.length - act.length} κλειστά</span></div></div>
+  <section class="panel"><div class="panel-head"><div class="seg" id="fmSeg"><button data-t="subs" class="${fm.tab === 'subs' ? 'on' : ''}">Συμπληρώσεις</button><button data-t="tpl" class="${fm.tab === 'tpl' ? 'on' : ''}">Πρότυπα</button></div>
+    <div class="row"><button class="ghost sm" id="fmNewT">${ic('plus')}Νέο πρότυπο</button><button class="gold sm" id="fmNew" ${act.length ? '' : 'disabled'}>${ic('plus')}Νέα συμπλήρωση</button></div></div>
+    <div id="fmBody">${body}</div></section>`;
+  $('fmSeg').onclick = (e) => { const b = e.target.closest('button'); if (b) { fm.tab = b.dataset.t; viewForms(); } };
+  $('fmNew').onclick = () => openFormFill({ after: viewForms });
+  $('fmNewT').onclick = () => openFormTemplate(null);
+  $('fmBody').onclick = async (e) => {
+    const s = e.target.closest('[data-sub]'); if (s) return openFormFill({ sub: fm.subs.find((x) => x.id === s.dataset.sub), after: viewForms });
+    const ed = e.target.closest('[data-edit]'); if (ed) return openFormTemplate(fm.templates.find((t) => t.id === ed.dataset.edit));
+    const fl = e.target.closest('[data-fill]'); if (fl) return openFormFill({ template: fm.templates.find((t) => t.id === fl.dataset.fill), after: viewForms });
+    const rb = e.target.closest('#fmReady'); if (!rb) return;
+    rb.disabled = true;
+    const { error: er } = await sb.from('form_templates').insert(missing.map((r) => ({ clinic_id: c.id, name: r.name, scope: r.scope, schema: r.schema.map((f) => ({ ...f, key: fKey() })) })));
+    if (er) { rb.disabled = false; return toast(er.message, 'alert'); }
+    toast('Τα έτοιμα πρότυπα προστέθηκαν.'); fm.tab = 'tpl'; viewForms();
+  };
+}
+function formFieldHtml(f, v) {
+  const id = 'ff_' + f.key, lab = `<label for="${id}">${esc(f.label)}${f.required ? ' *' : ''}</label>`;
+  if (f.type === 'textarea') return `${lab}<textarea id="${id}">${esc(v ?? '')}</textarea>`;
+  if (f.type === 'number') return `${lab}<input id="${id}" type="number" inputmode="decimal" value="${esc(v ?? '')}">`;
+  if (f.type === 'range') { const mn = f.min ?? 0, mx = f.max ?? 10, val = v ?? mn; return `<label for="${id}">${esc(f.label)}: <b class="num" id="${id}_o">${esc(val)}</b> / ${mx}</label><input id="${id}" type="range" min="${mn}" max="${mx}" value="${esc(val)}" oninput="this.previousElementSibling.querySelector('b').textContent=this.value">`; }
+  if (f.type === 'select') return `${lab}<select id="${id}"><option value="">–</option>${(f.options || []).map((o) => `<option ${o === v ? 'selected' : ''}>${esc(o)}</option>`).join('')}</select>`;
+  if (f.type === 'checkbox') return `<label class="switch big" style="margin-top:16px"><input type="checkbox" id="${id}" ${v ? 'checked' : ''}>${esc(f.label)}</label>`;
+  if (f.type === 'date') return `${lab}<input id="${id}" type="date" value="${esc(v ?? '')}">`;
+  return `${lab}<input id="${id}" value="${esc(v ?? '')}">`;
+}
+function formRead(schema) {
+  const body = {}, missing = [];
+  for (const f of schema) {
+    const el = $('ff_' + f.key); if (!el) continue;
+    const v = f.type === 'checkbox' ? el.checked : (f.type === 'number' || f.type === 'range') ? (el.value === '' ? '' : Number(el.value)) : el.value.trim();
+    body[f.key] = v; if (f.required && (v === '' || v == null)) missing.push(f.label);
+  }
+  return { body, missing };
+}
+// Συμπλήρωση φόρμας: νέα (με πρότυπο και πελάτη) ή άνοιγμα υπάρχουσας (με τα πεδία όπως ήταν όταν συμπληρώθηκε)
+async function openFormFill({ sub = null, template = null, contact = null, after } = {}) {
+  const c = state.clinic;
+  if (!sub && !fm.templates.length) await loadFormTemplates();
+  const act = fm.templates.filter((t) => t.active);
+  if (!sub && !act.length) return toast('Δεν υπάρχει ενεργό πρότυπο. Φτιάξτε ένα από τις «Φόρμες».', 'alert');
+  let tpl = sub ? { id: sub.template_id, name: sub.template_name, schema: sub.schema } : (template || act[0]), picked = contact || null;
+  const fields = () => tpl.schema.map((f) => formFieldHtml(f, sub?.body?.[f.key])).join('');
+  sheetShell(sub ? esc(sub.template_name || 'Φόρμα') : 'Νέα συμπλήρωση', sub ? `${esc(sub.contacts?.name || contact?.name || '')} · ${dLong(sub.created_at)}${sub.author_name ? ' · ' + esc(sub.author_name) : ''}` : '',
+    `${sub ? '' : `${contact ? `<p class="soft" style="margin-top:10px"><b>${esc(contact.name || 'Πελάτης')}</b></p>` : `<label for="ffNm">Πελάτης</label><input id="ffNm" autocomplete="off" placeholder="Γράψτε όνομα για αναζήτηση"><div class="sug" id="ffSug"></div>`}
+    <label for="ffTpl">Πρότυπο</label><select id="ffTpl">${act.map((t) => `<option value="${t.id}" ${t.id === tpl.id ? 'selected' : ''}>${esc(t.name)}</option>`).join('')}</select>`}
+    <div id="ffFields">${fields()}</div>
+    <div class="row" style="margin-top:18px"><button class="gold" id="ffGo" style="flex:1;min-height:50px">${sub ? 'Αποθήκευση αλλαγών' : 'Αποθήκευση'}</button>${sub ? '<button class="ghost" id="ffDel">Διαγραφή</button>' : ''}</div>`);
+  if ($('ffTpl')) $('ffTpl').onchange = () => { tpl = act.find((t) => t.id === $('ffTpl').value); $('ffFields').innerHTML = fields(); };
+  if ($('ffNm')) {
+    let t;
+    $('ffNm').oninput = () => {
+      picked = null; clearTimeout(t); const q = $('ffNm').value.trim();
+      if (q.length < 2) { $('ffSug').innerHTML = ''; return; }
+      t = setTimeout(async () => {
+        const { data } = await sb.from('contacts').select('id,name,phone').eq('clinic_id', c.id).ilike('name', `%${q}%`).limit(5);
+        $('ffSug').innerHTML = (data || []).map((k) => `<button data-id="${k.id}"><b>${esc(k.name)}</b>&nbsp;· ${esc(prettyPhone(k.phone))}</button>`).join('') || '<span class="hint">Δεν βρέθηκε πελάτης με αυτό το όνομα. Προσθέστε τον πρώτα στους «Πελάτες».</span>';
+        $('ffSug').onclick = (e) => { const b = e.target.closest('button'); if (!b) return; picked = data.find((k) => k.id === b.dataset.id); $('ffNm').value = picked.name; $('ffSug').innerHTML = ''; };
+      }, 200);
+    };
+  }
+  $('ffGo').onclick = async () => {
+    if (!sub && !picked) { toast('Διαλέξτε πελάτη από τη λίστα.', 'alert'); $('ffNm')?.focus(); return; }
+    const { body, missing } = formRead(tpl.schema);
+    if (missing.length) return toast('Συμπληρώστε: ' + missing.join(', '), 'alert');
+    $('ffGo').disabled = true;
+    const { error } = sub ? await sb.from('form_submissions').update({ body }).eq('id', sub.id)
+      : await sb.from('form_submissions').insert({ clinic_id: c.id, template_id: tpl.id, contact_id: picked.id, template_name: tpl.name, schema: tpl.schema, body, author_name: state.user.email });
+    if (error) { $('ffGo').disabled = false; return toast(error.message, 'alert'); }
+    $('sheet').close(); toast(sub ? 'Οι αλλαγές αποθηκεύτηκαν.' : 'Η φόρμα αποθηκεύτηκε.'); after && after();
+  };
+  if ($('ffDel')) $('ffDel').onclick = async () => {
+    if ($('ffDel').dataset.armed !== '1') { $('ffDel').dataset.armed = '1'; $('ffDel').textContent = 'Πατήστε ξανά για διαγραφή'; return; }
+    const { error } = await sb.from('form_submissions').delete().eq('id', sub.id); if (error) return toast(error.message, 'alert');
+    $('sheet').close(); toast('Η συμπλήρωση διαγράφηκε.'); after && after();
+  };
+}
+function openFormTemplate(t) {
+  const c = state.clinic;
+  const row = (f = {}) => `<div class="ff-row" data-key="${f.key || ''}"><input class="ff-l" placeholder="Ερώτηση ή πεδίο" value="${esc(f.label || '')}"><select class="ff-t">${Object.entries(FTYPES).map(([k, l]) => `<option value="${k}" ${k === (f.type || 'text') ? 'selected' : ''}>${l}</option>`).join('')}</select>
+    <label class="switch" title="Υποχρεωτικό"><input type="checkbox" class="ff-r" ${f.required ? 'checked' : ''}></label><button class="quiet icon-btn ff-x" aria-label="Αφαίρεση πεδίου">${ic('x')}</button>
+    <input class="ff-o ${f.type === 'select' ? '' : 'hide'}" placeholder="Επιλογές με κόμμα, π.χ. Ναι, Όχι, Δεν ξέρω" value="${esc((f.options || []).join(', '))}">
+    <input class="ff-m ${f.type === 'range' ? '' : 'hide'}" inputmode="numeric" placeholder="Μέγιστο κλίμακας (π.χ. 10)" value="${f.type === 'range' ? f.max ?? 10 : ''}"></div>`;
+  sheetShell(t ? 'Αλλαγή προτύπου' : 'Νέο πρότυπο', 'Οι συμπληρώσεις που έχουν ήδη γίνει κρατούν τα πεδία που είχαν τότε.',
+    `<label for="ftName">Όνομα προτύπου</label><input id="ftName" maxlength="120" placeholder="π.χ. Ιστορικό πρώτης επίσκεψης" value="${esc(t?.name || '')}">
+    <label for="ftScope">Πότε συμπληρώνεται</label><select id="ftScope">${Object.entries(FSCOPE).map(([k, l]) => `<option value="${k}" ${k === (t?.scope || 'session') ? 'selected' : ''}>${l}</option>`).join('')}</select>
+    <div class="ff-row head"><span>Πεδίο</span><span>Είδος</span><span>Υποχρ.</span><span></span></div>
+    <div id="ftList">${(t?.schema?.length ? t.schema : [{}, {}]).map(row).join('')}</div>
+    <button class="ghost sm" id="ftAdd" style="margin-top:10px">${ic('plus')}Άλλο ένα πεδίο</button>
+    ${t ? `<label class="switch big" style="margin-top:18px"><input type="checkbox" id="ftAct" ${t.active ? 'checked' : ''}>Ενεργό (εμφανίζεται στις νέες συμπληρώσεις)</label>` : ''}
+    <div class="row" style="margin-top:18px"><button class="gold" id="ftSave" style="flex:1;min-height:50px">Αποθήκευση</button>${t ? '<button class="ghost" id="ftDel">Διαγραφή</button>' : ''}</div>`);
+  $('ftAdd').onclick = () => $('ftList').insertAdjacentHTML('beforeend', row());
+  $('ftList').onclick = (e) => { const x = e.target.closest('.ff-x'); if (x) x.closest('.ff-row').remove(); };
+  $('ftList').onchange = (e) => { if (!e.target.classList.contains('ff-t')) return; const r = e.target.closest('.ff-row'); r.querySelector('.ff-o').classList.toggle('hide', e.target.value !== 'select'); r.querySelector('.ff-m').classList.toggle('hide', e.target.value !== 'range'); };
+  $('ftSave').onclick = async () => {
+    const name = $('ftName').value.trim(); if (!name) { toast('Δώστε όνομα στο πρότυπο.', 'alert'); return $('ftName').focus(); }
+    const schema = [];
+    for (const r of $('ftList').querySelectorAll('.ff-row')) {
+      const label = r.querySelector('.ff-l').value.trim(); if (!label) continue;
+      const type = r.querySelector('.ff-t').value, f = { key: r.dataset.key || fKey(), label: label.slice(0, 120), type, required: r.querySelector('.ff-r').checked && type !== 'checkbox' && type !== 'range' };
+      if (type === 'select') { f.options = r.querySelector('.ff-o').value.split(',').map((x) => x.trim()).filter(Boolean).slice(0, 20); if (f.options.length < 2) return toast(`Το πεδίο «${label}» θέλει τουλάχιστον δύο επιλογές.`, 'alert'); }
+      if (type === 'range') { f.min = 0; f.max = Math.min(100, Math.max(2, parseInt(r.querySelector('.ff-m').value, 10) || 10)); }
+      schema.push(f);
+    }
+    if (!schema.length) return toast('Προσθέστε τουλάχιστον ένα πεδίο.', 'alert');
+    $('ftSave').disabled = true;
+    const v = { name: name.slice(0, 120), scope: $('ftScope').value, schema, ...(t ? { active: $('ftAct').checked } : {}) };
+    const { error } = t ? await sb.from('form_templates').update(v).eq('id', t.id) : await sb.from('form_templates').insert({ ...v, clinic_id: c.id });
+    if (error) { $('ftSave').disabled = false; return toast(error.message, 'alert'); }
+    $('sheet').close(); toast('Το πρότυπο αποθηκεύτηκε.'); fm.tab = 'tpl'; viewForms();
+  };
+  if ($('ftDel')) $('ftDel').onclick = async () => {
+    if ($('ftDel').dataset.armed !== '1') { $('ftDel').dataset.armed = '1'; $('ftDel').textContent = 'Πατήστε ξανά για διαγραφή'; return; }
+    const { error } = await sb.from('form_templates').delete().eq('id', t.id); if (error) return toast(error.message, 'alert');
+    $('sheet').close(); toast('Το πρότυπο διαγράφηκε. Οι συμπληρώσεις του έμειναν.'); viewForms();
   };
 }
 
