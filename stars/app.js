@@ -1,6 +1,7 @@
 // Astra Stars: dashboard κλινικής (κριτικές + reactivation). Vanilla JS + Supabase.
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2';
 import { SUPABASE_URL, SUPABASE_ANON_KEY } from './config.js';
+import { applyTheme, cleanTheme } from './theme.js';
 
 const INIT_HASH = location.hash; // πριν το διαβάσει/σβήσει το supabase-js (invite / recovery)
 const sb = createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
@@ -250,6 +251,7 @@ function render() {
   if ((state.tab in ADDONS) && !c.addons?.[state.tab]) state.tab = 'addons';
   buildNav();
   document.documentElement.style.setProperty('--brand', c.brand_color || '#241B14');
+  applyTheme(state.tab === 'admin' ? null : c);
   $('clinicLogo').outerHTML = logoHtml(c).replace('class="clinic-logo"', 'class="clinic-logo" id="clinicLogo"');
   $('clinicName').textContent = c.name;
   $('testPill').classList.toggle('hide', c.sms_mode !== 'test');
@@ -3311,6 +3313,67 @@ function aiDraw() {
   };
 }
 
+// ---- Ύφος dashboard από την ιστοσελίδα της κλινικής (stars-brand διαβάζει το site, εδώ ο χρήστης διαλέγει) ----
+async function brandCall(body) {
+  const { data: { session } } = await sb.auth.getSession();
+  const r = await fetch(`${SUPABASE_URL}/functions/v1/stars-brand`, { method: 'POST', headers: { 'Content-Type': 'application/json', apikey: SUPABASE_ANON_KEY, Authorization: 'Bearer ' + session.access_token }, body: JSON.stringify(body) }).catch(() => null);
+  const j = r ? await r.json().catch(() => ({})) : {};
+  if ((!r || !r.ok) && !j.error) j.error = 'Η ανάγνωση της ιστοσελίδας δεν απάντησε. Δοκιμάστε ξανά.';
+  return j;
+}
+function openThemeSheet(c, after) {
+  const cur = cleanTheme(c.theme);
+  let t = cur ? { ...cur } : null, found = null, logoPick = '';
+  const sw = (id, lab, v) => `<label class="th-sw"><input type="color" id="${id}" value="${esc(v)}"><span>${lab}</span></label>`;
+  const draw = () => {
+    const box = $('thBody'); if (!box) return;
+    if (!t) { box.innerHTML = cur ? '' : '<p class="hint">Γράψτε τη διεύθυνση της ιστοσελίδας σας και πατήστε «Διάβασε».</p>'; applyTheme(c); return; }
+    box.innerHTML = `
+      <div class="th-row">${sw('thBg', 'Φόντο', t.bg)}${sw('thInk', 'Γράμματα', t.ink)}${sw('thAcc', 'Έμφαση', t.accent)}</div>
+      ${found?.colors?.length ? `<div class="th-row small soft">Χρώματα του site: ${found.colors.map((x) => `<button type="button" class="th-dot" data-c="${esc(x)}" style="background:${esc(x)}" aria-label="Έμφαση ${esc(x)}"></button>`).join('')}</div>` : ''}
+      <div class="grid2" style="margin-top:6px">
+        <div><label for="thFont">Γραμματοσειρά</label><input id="thFont" value="${esc(t.font || '')}" placeholder="όπως στο κλασικό"></div>
+        <div><label for="thRad">Γωνίες</label><select id="thRad"><option value="">Όπως στο κλασικό</option><option value="4" ${t.radius != null && t.radius <= 6 ? 'selected' : ''}>Τετράγωνες</option><option value="12" ${t.radius != null && t.radius > 6 && t.radius < 18 ? 'selected' : ''}>Ελαφρά στρογγυλές</option><option value="22" ${t.radius != null && t.radius >= 18 ? 'selected' : ''}>Στρογγυλές</option></select></div>
+      </div>
+      <label class="switch" style="margin-top:12px"><input type="checkbox" id="thThin" ${t.weight && t.weight <= 300 ? 'checked' : ''}><span>Λεπτά γράμματα</span></label>
+      <label class="switch"><input type="checkbox" id="thCaps" ${t.caps ? 'checked' : ''}><span>Τίτλοι με κεφαλαία</span></label>
+      ${found?.logos?.length ? `<label style="margin-top:14px">Λογότυπο από το site (προαιρετικό)</label><div class="th-logos">${found.logos.map((l, i) => `<button type="button" class="th-logo ${logoPick === l.url ? 'on' : ''}" data-i="${i}"><img src="${esc(l.url)}" alt="" referrerpolicy="no-referrer" loading="lazy"></button>`).join('')}</div><p class="hint">Πατήστε αυτό που είναι το δικό σας λογότυπο. Αν δεν είναι κανένα, ανεβάστε το από τις Ρυθμίσεις.</p>` : ''}`;
+    const read = () => { t = cleanTheme({ ...t, bg: $('thBg').value, ink: $('thInk').value, accent: $('thAcc').value, font: $('thFont').value.trim(), googleFont: !!$('thFont').value.trim(), radius: $('thRad').value === '' ? null : +$('thRad').value, weight: $('thThin').checked ? 300 : 0, caps: $('thCaps').checked }) || t; applyTheme({ ...c, theme: t }); };
+    ['thBg', 'thInk', 'thAcc', 'thFont', 'thRad', 'thThin', 'thCaps'].forEach((id) => { $(id).onchange = () => { read(); draw(); }; });
+    box.querySelectorAll('.th-dot').forEach((b) => { b.onclick = () => { $('thAcc').value = b.dataset.c; read(); draw(); }; });
+    box.querySelectorAll('.th-logo').forEach((b) => { b.onclick = () => { const u = found.logos[+b.dataset.i].url; logoPick = logoPick === u ? '' : u; draw(); }; });
+    applyTheme({ ...c, theme: t });
+  };
+  sheetShell('Ύφος από την ιστοσελίδα σας', 'Διαβάζουμε χρώματα, γραμματοσειρά και λογότυπο από το site σας. Βλέπετε την αλλαγή αμέσως πίσω από αυτό το παράθυρο και την κρατάτε μόνο αν σας αρέσει.',
+    `<label for="thUrl">Ιστοσελίδα</label>
+     <div class="row" style="gap:8px;flex-wrap:nowrap"><input id="thUrl" inputmode="url" autocomplete="url" placeholder="www.klinikimou.gr" value="${esc(c.website || '')}" style="flex:1;min-width:0"><button class="pri" id="thRead" type="button">Διάβασε</button></div>
+     <div id="thBody" style="margin-top:14px"></div>
+     <div class="row" style="margin-top:20px;gap:8px"><button class="gold" id="thSave" style="flex:1;min-height:48px">Αποθήκευση</button>${cur ? '<button class="ghost" id="thOff" type="button">Κλασική εμφάνιση</button>' : ''}</div>`);
+  draw();
+  const d = $('sheet'); let saved = false;
+  d.addEventListener('close', () => { if (!saved) applyTheme(state.tab === 'admin' ? null : state.clinic); }, { once: true });
+  $('thRead').onclick = async () => {
+    const url = $('thUrl').value.trim(); if (!url) { toast('Γράψτε τη διεύθυνση της ιστοσελίδας.', 'alert'); return; }
+    $('thRead').disabled = true; $('thRead').textContent = 'Διαβάζω…';
+    const j = await brandCall({ url });
+    if ($('thRead')) { $('thRead').disabled = false; $('thRead').textContent = 'Διάβασε'; }
+    if (j.error || !j.style) { toast(j.error || 'Δεν βρέθηκε ύφος σε αυτή τη σελίδα.', 'alert'); return; }
+    found = j; logoPick = '';
+    t = cleanTheme({ bg: j.style.bg, ink: j.style.ink, accent: j.colors?.[0] || j.style.ink, font: j.style.font, googleFont: j.style.googleFont, weight: j.style.weight && j.style.weight <= 300 ? 300 : 0, radius: null, caps: false });
+    if (!t) { toast('Δεν βγήκε ύφος από αυτή τη σελίδα. Διαλέξτε χρώματα με το χέρι.', 'alert'); t = cleanTheme({ bg: '#ffffff', ink: '#1a1a1a' }); }
+    draw();
+  };
+  const store = async (theme) => {
+    const upd = { theme, website: $('thUrl').value.trim().slice(0, 200) };
+    if (theme && logoPick) { const l = await brandCall({ action: 'logo', url: logoPick }); if (l.data) { upd.logo_data = l.data; } else toast(l.error || 'Το λογότυπο δεν ήρθε· το ύφος αποθηκεύεται χωρίς αυτό.', 'alert'); }
+    if (theme) upd.brand_color = theme.bg;
+    const { error } = await sb.from('clinics').update(upd).eq('id', c.id);
+    if (error) { toast(error.message, 'alert'); return; }
+    Object.assign(c, upd); saved = true; d.close(); toast(theme ? 'Το ύφος αποθηκεύτηκε.' : 'Γυρίσατε στην κλασική εμφάνιση.'); if (after) after(); else render();
+  };
+  $('thSave').onclick = async () => { if (!t) { toast('Πατήστε πρώτα «Διάβασε» ή διαλέξτε χρώματα.', 'alert'); return; } $('thSave').disabled = true; await store(t); if ($('thSave')) $('thSave').disabled = false; };
+  if ($('thOff')) $('thOff').onclick = () => store(null);
+}
 function viewSettings() {
   const c = state.clinic;
   skyHead('Ρυθμίσεις', 'Πώς εμφανίζεται η κλινική στον πελάτη: όνομα, χρώμα, λογότυπο και τα μηνύματα που στέλνετε.');
@@ -3327,6 +3390,9 @@ function viewSettings() {
         <label>Χρώμα</label>
         <div class="swatches" id="sw">${SWATCHES.map((s) => `<button class="sw ${s.toLowerCase() === brand.toLowerCase() ? 'on' : ''}" data-c="${s}" style="background:${s}" aria-label="Χρώμα ${s}"></button>`).join('')}<input type="color" id="swc" value="${esc(brand)}" aria-label="Δικό σας χρώμα"></div>
         <p class="hint">Φαίνεται στη σελίδα που ανοίγει ο πελάτης και στην αφίσα QR.</p>
+        <label>Ύφος του dashboard</label>
+        <div class="row" style="gap:10px"><span class="chip">${cleanTheme(c.theme) ? 'Από την ιστοσελίδα σας' : 'Κλασικό'}</span><button class="ghost sm" id="thOpen" type="button">${ic('link')}Πάρτε το ύφος από την ιστοσελίδα σας</button></div>
+        <p class="hint">Χρώματα, γραμματοσειρά και λογότυπο όπως στο site σας. Αλλάζει μόνο η εμφάνιση του δικού σας dashboard.</p>
         ${f('phone', 'Τηλέφωνο κλινικής', 'tel', '', '210 …')}
         ${f('weekly_goal', 'Στόχος αιτημάτων την εβδομάδα', 'number', 'Φαίνεται στη Σύνοψη, με σερί εβδομάδων. Ένα καλό ξεκίνημα: όσα ραντεβού κάνετε τη μέρα.')}
       </section>
@@ -3396,6 +3462,7 @@ function viewSettings() {
   ['s_name', 's_review_template', 's_sender_name'].forEach((id) => ($(id).oninput = prev));
   $('sw').onclick = (e) => { const b = e.target.closest('.sw'); if (!b) return; brand = b.dataset.c; $('swc').value = brand; [...$('sw').querySelectorAll('.sw')].forEach((x) => x.classList.toggle('on', x === b)); prev(); };
   $('swc').oninput = () => { brand = $('swc').value; $('sw').querySelectorAll('.sw').forEach((x) => x.classList.remove('on')); prev(); };
+  $('thOpen').onclick = () => openThemeSheet(c);
   $('logoFile').onchange = async (e) => {
     const file = e.target.files[0]; if (!file) return;
     try { logo = await shrinkImage(file, 256); prev(); toast('Το λογότυπο μπήκε. Πατήστε «Αποθήκευση».'); } catch { toast('Δεν διαβάστηκε η εικόνα.', 'alert'); }
