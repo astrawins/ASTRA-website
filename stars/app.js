@@ -146,7 +146,8 @@ async function boot() {
   state.clinics = clinics || [];
   const { data: adm } = await sb.from('admins').select('user_id').eq('user_id', session.user.id).maybeSingle();
   state.isAdmin = !!adm;
-  if (state.isAdmin && !TABS.some((t) => t[0] === 'admin')) TABS.push(['admin', 'Astra', 'admin']);
+  // Ο λογαριασμός της Astra ανοίγει στις κλινικές-πελάτες· οι υπόλοιπες ενότητες φαίνονται μόνο όταν ανοίξει μια κλινική
+  if (state.isAdmin && !TABS.some((t) => t[0] === 'admin')) { TABS.unshift(['admin', 'Κλινικές', 'admin']); state.tab = 'admin'; }
   if (!state.clinics.length) { showLogin(); $('loginMsg').textContent = 'Ο λογαριασμός δεν είναι συνδεδεμένος με κλινική.'; return; }
   const saved = localStorage.getItem('rv_clinic');
   state.clinic = state.clinics.find((c) => c.id === saved) || state.clinics[0];
@@ -231,6 +232,7 @@ function render() {
   document.querySelectorAll('#nav button, #tabbar button').forEach((b) => b.classList.toggle('on', b.dataset.t === state.tab));
   $('fab').classList.toggle('hide', state.tab === 'settings' || state.tab === 'admin'); // στις ρυθμίσεις κάτω δεξιά είναι η «Αποθήκευση»
   if (state.tab === 'admin' && !state.isAdmin) state.tab = 'overview';
+  $('app').classList.toggle('home', state.tab === 'admin');
   ({ overview: viewOverview, reviews: viewReviews, contacts: viewContacts, reactivation: viewReactivation, settings: viewSettings, admin: viewAdmin, google: viewGoogle, email: viewEmail, receipts: viewReceipts })[state.tab]();
   live();
 }
@@ -1380,7 +1382,7 @@ async function viewAdmin() {
     if (b.dataset.act === 'google') return openGbpPicker(c, viewAdmin);
     state.clinic = state.clinics.find((x) => x.id === c.id) || state.clinic; localStorage.setItem('rv_clinic', state.clinic.id); state.reviews = null;
     if ($('clinicSel')) $('clinicSel').value = state.clinic.id;
-    state.tab = 'overview'; render();
+    state.tab = 'overview'; render(); scrollTo(0, 0);
   };
   $('reqs') && ($('reqs').onclick = async (e) => {
     const b = e.target.closest('button[data-act]'); if (!b) return;

@@ -735,3 +735,6 @@ img.ava { object-fit: cover; }
   #app .fab { right: 28px; }
 }
 @media print { #app { padding-left: 0; } }
+
+/* Λογαριασμός Astra: στην αρχική φαίνονται μόνο οι κλινικές-πελάτες */
+#app.home .nav button:not([data-t="admin"]), #app.home .clinic-pick, #app.home .tabbar { display: none; }
