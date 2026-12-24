@@ -255,8 +255,8 @@ function applyRoles() {
 }
 
 /* ============ tabs ============ */
-const TABS = ['leads', 'today', 'tasks', 'calendar', 'overview', 'clinics', 'calls', 'campaigns', 'finance', 'clinicgrowth', 'goals', 'videoads', 'reports', 'settings'];
-const TAB_LABELS = { today: 'Σήμερα', tasks: 'Tasks', calendar: 'Ημερολόγιο', overview: 'Επισκόπηση', clinics: 'Κλινικές', leads: 'Leads', calls: 'Στατιστικά κλήσεων', campaigns: 'Campaigns', finance: 'Οικονομικά', clinicgrowth: 'astra leads', goals: 'GOALS', videoads: 'Video ads', reports: 'Αναφορές', settings: 'Ρυθμίσεις' };
+const TABS = ['leads', 'today', 'tasks', 'calendar', 'overview', 'clinics', 'calls', 'campaigns', 'finance', 'clinicgrowth', 'stars', 'goals', 'videoads', 'reports', 'settings'];
+const TAB_LABELS = { today: 'Σήμερα', tasks: 'Tasks', calendar: 'Ημερολόγιο', overview: 'Επισκόπηση', clinics: 'Κλινικές', leads: 'Leads', calls: 'Στατιστικά κλήσεων', campaigns: 'Campaigns', finance: 'Οικονομικά', clinicgrowth: 'astra leads', stars: 'astra stars', goals: 'GOALS', videoads: 'Video ads', reports: 'Αναφορές', settings: 'Ρυθμίσεις' };
 /* Οι καρτέλες Tasks και Campaigns βγήκαν από το μενού (οδηγία 4/12/2026)· παλιά links (#tasks, #campaigns) πάνε αλλού. */
 const GONE_TABS = { today: 'leads', tasks: 'leads', campaigns: 'finance', overview: 'leads', videoads: 'leads' }; // + Video ads (16/12/2026): η καρτέλα βγήκε από το μενού, ο κώδικας μένει // + Σήμερα (4/12/2026): τα meetings της ημέρας έρχονται με email 07:30 // + Επισκόπηση (4/12/2026): τα γραφήματά της πήγαν στα Οικονομικά
 function showTab(t) {
@@ -266,6 +266,7 @@ function showTab(t) {
   TABS.forEach((x) => { $('tab-' + x).hidden = x !== t; });
   $('tab-clinic').hidden = true;
   document.querySelectorAll('#mtabbar button[data-tab]').forEach((b) => b.classList.toggle('on', b.dataset.tab === t));
+  if (t === 'stars' && !$('starsFrame').src) $('starsFrame').src = '/stars/?embed=1'; // Astra Stars: ίδιο domain, δική του σύνδεση· φορτώνει μόνο όταν ανοίξει η καρτέλα
   $('mtopTitle').textContent = TAB_LABELS[t] || 'Astra HQ';
   window.scrollTo({ top: 0 });
   try { localStorage.setItem('astra-tab', t); } catch { /* storage blocked */ }
