@@ -746,9 +746,6 @@ img.ava { object-fit: cover; }
 .addon-ic.on { background: var(--green-wash); color: var(--green); }
 .addon-ic svg.i { width: 22px; height: 22px; }
 /* ---------- Ραντεβού ---------- */
-.seg { display: inline-flex; background: rgba(36, 27, 20, 0.06); border-radius: 99px; padding: 3px; }
-.seg button { min-height: 30px; padding: 0 12px; border-radius: 99px; background: none; color: var(--soft); font-size: 13px; font-weight: 600; }
-.seg button.on { background: var(--surface); color: var(--ink); box-shadow: 0 1px 2px rgba(36, 27, 20, 0.1); }
 .cal-day { display: grid; grid-template-columns: 52px minmax(0, 1fr); }
 .cal-hours span { display: block; height: 84px; font-size: 12px; color: var(--faint); font-variant-numeric: tabular-nums; transform: translateY(-7px); }
 .cal-grid { position: relative; cursor: copy; border-radius: 12px; background: repeating-linear-gradient(to bottom, var(--line) 0 1px, transparent 1px 84px), repeating-linear-gradient(to bottom, transparent 0 42px, rgba(36, 27, 20, 0.045) 42px 43px, transparent 43px 84px); }
@@ -784,3 +781,20 @@ img.ava { object-fit: cover; }
 
 /* Λογότυπα: ολόκληρα (όχι κομμένα) μέσα στο τετράγωνο, σε λευκό φόντο */
 .clinic-logo:has(img), span.ava:has(img) { background: #fff !important; padding: 2px; }
+
+/* ---------- Καρτέλα ασθενή ---------- */
+.pt-link { min-height: 0; padding: 0; font-weight: 600; color: var(--ink); text-decoration: underline; text-decoration-color: var(--line); text-underline-offset: 3px; }
+.pt-link:hover { text-decoration-color: var(--gold); }
+.pt-alert { display: flex; align-items: center; gap: 8px; padding: 12px 16px; border-radius: 14px; background: var(--red-wash); color: var(--red); font-size: 14px; }
+.pt-split { display: grid; grid-template-columns: minmax(280px, 380px) minmax(0, 1fr); gap: 18px; align-items: start; }
+@media (max-width: 860px) { .pt-split { grid-template-columns: 1fr; } }
+.tl { display: grid; }
+.tl-it { display: grid; grid-template-columns: 34px minmax(0, 1fr); gap: 12px; padding: 10px 0; border-top: 1px solid var(--line); align-items: start; }
+.tl-it:first-child { border-top: 0; }
+.tl-dot { width: 34px; height: 34px; border-radius: 10px; display: grid; place-items: center; background: #F4ECDF; color: var(--bronze); }
+.tl-it b { display: block; font-weight: 600; font-size: 14.5px; } .tl-it small { color: var(--faint); font-size: 12.5px; }
+.note-row { width: 100%; min-height: 0; padding: 12px 14px; margin-top: 8px; border-radius: 12px; background: #FBF6EE; justify-content: flex-start; gap: 10px; text-align: left; }
+.note-row > span:first-child { flex: 1; min-width: 0; display: grid; gap: 2px; } .note-row b { font-weight: 600; } .note-row small { color: var(--soft); font-weight: 400; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.note-read { margin-top: 14px; padding: 14px 16px; border-radius: 12px; background: #FBF6EE; } .note-read h4 { font-size: 12px; letter-spacing: 0.06em; text-transform: uppercase; color: var(--soft); margin: 10px 0 2px; } .note-read h4:first-child { margin-top: 0; } .note-read p { white-space: pre-wrap; line-height: 1.55; }
+.note-add { margin-top: 10px; padding: 10px 14px; border-left: 3px solid var(--gold); background: #FBF6EE; border-radius: 0 10px 10px 0; } .note-add small { color: var(--faint); } .note-add p { white-space: pre-wrap; margin-top: 2px; }
+@media (max-width: 860px) { .pt-split > section:first-child { order: 2; } }

@@ -39,6 +39,7 @@ const P = {
   receipt: '<path d="M6 3.5h12v17l-2.5-1.5-2 1.5-1.5-1.5-1.5 1.5-2-1.5L6 20.5z"/><path d="M9 8.5h6M9 12h6M9 15.5h3"/>',
   calendar: '<rect x="3.5" y="5" width="17" height="15.5" rx="2"/><path d="M3.5 9.5h17M8 3v4M16 3v4"/>',
   grid: '<rect x="4" y="4" width="6.5" height="6.5" rx="1.5"/><rect x="13.5" y="4" width="6.5" height="6.5" rx="1.5"/><rect x="4" y="13.5" width="6.5" height="6.5" rx="1.5"/><rect x="13.5" y="13.5" width="6.5" height="6.5" rx="1.5"/>',
+  folder: '<path d="M3.5 7a2 2 0 0 1 2-2h4l2 2.5h7a2 2 0 0 1 2 2V17a2 2 0 0 1-2 2h-13a2 2 0 0 1-2-2z"/>',
   lock: '<rect x="5" y="10.5" width="14" height="10" rx="2"/><path d="M8 10.5V8a4 4 0 0 1 8 0v2.5"/>',
   alert: '<path d="M12 3.5 2.5 20h19z"/><path d="M12 10v4M12 17h.01"/>',
   upload: '<path d="M12 15V4M7.5 8.5 12 4l4.5 4.5"/><path d="M4 15v3.5A1.5 1.5 0 0 0 5.5 20h13a1.5 1.5 0 0 0 1.5-1.5V15"/>',
@@ -160,7 +161,7 @@ async function boot() {
     const sel = $('clinicSel'); sel.classList.remove('hide'); $('clinicName').classList.add('hide');
     sel.innerHTML = state.clinics.map((c) => `<option value="${c.id}">${esc(c.name)}</option>`).join('');
     sel.value = state.clinic.id;
-    sel.onchange = () => { state.clinic = state.clinics.find((c) => c.id === sel.value); state.reviews = null; localStorage.setItem('rv_clinic', sel.value); render(); };
+    sel.onchange = () => { state.clinic = state.clinics.find((c) => c.id === sel.value); state.reviews = null; state.patient = null; localStorage.setItem('rv_clinic', sel.value); render(); };
   }
   $('login').classList.add('hide'); $('app').classList.remove('hide');
   starField($('field'));
@@ -168,7 +169,7 @@ async function boot() {
   $('fab').innerHTML = ic('plus') + '<span>Ζήτα κριτική</span>';
   $('fab').onclick = () => openComposer();
   buildNav();
-  const onTab = (e) => { const b = e.target.closest('button[data-t]'); if (!b) return; state.tab = b.dataset.t; localStorage.setItem('rv_tab', state.tab); render(); scrollTo({ top: 0, behavior: reduced ? 'auto' : 'smooth' }); };
+  const onTab = (e) => { const b = e.target.closest('button[data-t]'); if (!b) return; state.patient = null; state.tab = b.dataset.t; localStorage.setItem('rv_tab', state.tab); render(); scrollTo({ top: 0, behavior: reduced ? 'auto' : 'smooth' }); };
   $('nav').onclick = onTab; $('tabbar').onclick = onTab;
   const back = sessionStorage.getItem('rv_g_back'); if (back && sessionStorage.getItem('rv_g_result')) { state.tab = back; sessionStorage.removeItem('rv_g_back'); }
   render();
@@ -750,6 +751,8 @@ function openComposer(pre = {}) {
 
 // ---------- Πελάτες ----------
 async function viewContacts() {
+  if (state.patient && state.clinic.addons?.records) return viewPatient(state.patient);
+  state.patient = null;
   skyHead('Πελάτες', 'Ανεβάστε τη λίστα από το πρόγραμμα της κλινικής. Από εδώ ζητάτε κριτικές και φτιάχνετε καμπάνιες επαναφοράς.');
   $('view').innerHTML = `
   <section class="panel">
@@ -778,11 +781,12 @@ async function loadContacts() {
   $('cnt').textContent = count ? `· ${count.toLocaleString('el-GR')}` : '';
   if (!data.length) { $('list').innerHTML = `<div class="empty">${starSvg()}<b>${q ? 'Κανένας πελάτης με αυτό.' : 'Η λίστα είναι άδεια.'}</b><p>${q ? 'Δοκιμάστε άλλη αναζήτηση.' : 'Ανεβάστε το αρχείο πελατών σας παραπάνω, ή απλώς ζητήστε την πρώτη κριτική: ο πελάτης μπαίνει μόνος του εδώ.'}</p></div>`; return; }
   $('list').innerHTML = `<table><tr><th>Πελάτης</th><th>Τελευταία επίσκεψη</th><th class="m-hide">Πηγή</th><th style="text-align:right">Ζήτα κριτική</th></tr>
-  ${data.map((k) => `<tr><td><b style="font-weight:600">${esc(k.name || '—')}</b><div class="faint small num">${esc(prettyPhone(k.phone))}</div></td><td>${k.last_visit ? ago(k.last_visit) : '–'}<div class="faint small">${dm(k.last_visit)}</div></td>
+  ${data.map((k) => `<tr><td>${c.addons?.records ? `<button class="quiet pt-link" data-pt="${k.id}">${esc(k.name || '—')}</button>` : `<b style="font-weight:600">${esc(k.name || '—')}</b>`}<div class="faint small num">${esc(prettyPhone(k.phone))}</div></td><td>${k.last_visit ? ago(k.last_visit) : '–'}<div class="faint small">${dm(k.last_visit)}</div></td>
    <td class="m-hide"><span class="chip">${esc({ manual: 'Χειροκίνητα', csv: 'Αρχείο', treatwell: 'Treatwell', calendar: 'Ημερολόγιο' }[k.source] || k.source)}</span></td>
    <td style="text-align:right">${k.opted_out ? '<span class="chip bad">Δεν θέλει μηνύματα</span>' : `<div class="row" style="justify-content:flex-end;flex-wrap:nowrap;gap:6px"><button class="ghost sm" data-rv="${k.id}" data-via="sms" aria-label="SMS">${ic('sms')}<span class="m-hide">SMS</span></button><button class="ghost sm" data-rv="${k.id}" data-via="wa" aria-label="WhatsApp">${ic('wa')}<span class="m-hide">WhatsApp</span></button></div>`}</td></tr>`).join('')}</table>
   ${count > 200 ? '<p class="hint">Εμφανίζονται οι 200 πιο πρόσφατοι. Χρησιμοποιήστε την αναζήτηση.</p>' : ''}`;
   $('list').onclick = async (e) => {
+    const p = e.target.closest('button[data-pt]'); if (p) return openPatient(p.dataset.pt);
     const b = e.target.closest('button[data-rv]'); if (!b) return;
     const k = data.find((x) => x.id === b.dataset.rv);
     if (!isMobile(k.phone)) { toast('Το τηλέφωνο δεν είναι κινητό.', 'alert'); return; }
@@ -1393,7 +1397,7 @@ async function viewAdmin() {
     if (b.dataset.act === 'sms') return openSmsSheet(c, viewAdmin);
     if (b.dataset.act === 'addons') return openAddonsSheet(c, viewAdmin);
     if (b.dataset.act === 'google') return openGbpPicker(c, viewAdmin);
-    state.clinic = state.clinics.find((x) => x.id === c.id) || state.clinic; localStorage.setItem('rv_clinic', state.clinic.id); state.reviews = null;
+    state.clinic = state.clinics.find((x) => x.id === c.id) || state.clinic; localStorage.setItem('rv_clinic', state.clinic.id); state.reviews = null; state.patient = null;
     if ($('clinicSel')) $('clinicSel').value = state.clinic.id;
     state.tab = 'overview'; render(); scrollTo(0, 0);
   };
@@ -1529,6 +1533,7 @@ const SWATCHES = ['#241B14', '#1F3A5F', '#2E6A48', '#7A2E3B', '#5B3F8C', '#0F6E7
 // ---------- Αποδείξεις με myDATA (πρόσθετο με επιπλέον χρέωση: το ανοίγει η Astra ανά κλινική) ----------
 const ADDONS = {
   calendar: { name: 'Ραντεβού & Υπηρεσίες', icon: 'calendar', sub: 'Ημερολόγιο ραντεβού και υπηρεσίες με τιμές. Μόλις τελειώσει η επίσκεψη, απόδειξη και αίτημα κριτικής από το ίδιο σημείο.' },
+  records: { name: 'Καρτέλα ασθενή', icon: 'folder', tab: 'contacts', sub: 'Ιστορικό ανά πελάτη: στοιχεία, αλλεργίες, σημειώσεις επίσκεψης (SOAP) με υπογραφή, συγκαταθέσεις και χρονολόγιο.' },
   receipts: { name: 'Αποδείξεις & myDATA', icon: 'receipt', sub: 'Απόδειξη σε 10 δευτερόλεπτα, διαβίβαση στην ΑΑΔΕ και αίτημα κριτικής με το ίδιο πάτημα.' },
 };
 const PAY = { cash: 'Μετρητά', card: 'Κάρτα', transfer: 'Έμβασμα', iris: 'IRIS' };
@@ -1703,7 +1708,7 @@ function viewAddons() {
     ${on ? `<div class="row"><span class="chip ok">Ενεργό</span><button class="ghost sm" data-open="${k}">Άνοιγμα</button></div>` : asked ? `<span class="chip gold">Το ζητήσατε ${ago(asked)}. Θα επικοινωνήσουμε μαζί σας.</span>` : `<button class="gold" data-ask="${k}">${ic('lock')}Θέλω να το ενεργοποιήσω</button>`}</section>`; }).join('')}</div>`;
   $('adGrid').onclick = async (e) => {
     const o = e.target.closest('[data-open]'), a = e.target.closest('[data-ask]');
-    if (o) { state.tab = o.dataset.open; localStorage.setItem('rv_tab', state.tab); return render(); }
+    if (o) { state.tab = ADDONS[o.dataset.open].tab || o.dataset.open; localStorage.setItem('rv_tab', state.tab); return render(); }
     if (a && await askAddon(a.dataset.ask)) viewAddons();
   };
 }
@@ -1775,12 +1780,12 @@ function calWeek(from) {
 }
 // Νέο ραντεβού ή αλλαγή υπάρχοντος
 function openApptForm(a, pre = {}) {
-  const c = state.clinic; let picked = a?.contacts || null, armed = 0;
+  const c = state.clinic; let picked = a?.contacts || pre.contact || null, armed = 0;
   const act = cal.services.filter((s) => s.active || s.id === a?.service_id);
   const st = a ? new Date(a.start_at) : null;
   sheetShell(a ? 'Αλλαγή ραντεβού' : 'Νέο ραντεβού', '',
-    `${a ? `<p class="soft"><b>${esc(apName(a))}</b></p>` : `<label for="apNm">Πελάτης</label><input id="apNm" autocomplete="off" placeholder="π.χ. Μαρία Παπαδοπούλου"><div class="sug" id="apSug"></div>
-    <label for="apPh">Κινητό (για νέο πελάτη)</label><input id="apPh" inputmode="tel" autocomplete="off" placeholder="69Χ ΧΧΧ ΧΧΧΧ">`}
+    `${a ? `<p class="soft"><b>${esc(apName(a))}</b></p>` : `<label for="apNm">Πελάτης</label><input id="apNm" autocomplete="off" placeholder="π.χ. Μαρία Παπαδοπούλου" value="${esc(pre.contact?.name || '')}"><div class="sug" id="apSug"></div>
+    <label for="apPh">Κινητό (για νέο πελάτη)</label><input id="apPh" inputmode="tel" autocomplete="off" placeholder="69Χ ΧΧΧ ΧΧΧΧ" value="${esc(prettyPhone(pre.contact?.phone || ''))}">`}
     <label for="apSvc">Υπηρεσία</label><select id="apSvc"><option value="">Χωρίς υπηρεσία</option>${act.map((s) => `<option value="${s.id}" ${s.id === a?.service_id ? 'selected' : ''}>${esc(s.name)} · ${s.duration_min}′${s.price != null ? ' · ' + eur(Number(s.price)) : ''}</option>`).join('')}</select>
     <div class="grid2"><div><label for="apDate">Ημέρα</label><input id="apDate" type="date" value="${st ? dISO(st) : pre.date || cal.date}"></div>
     <div><label for="apTime">Ώρα</label><input id="apTime" type="time" step="300" value="${st ? hm(st) : pre.time || '10:00'}"></div>
@@ -1826,7 +1831,7 @@ function openApptForm(a, pre = {}) {
         const { error } = await sb.from('appointments').insert({ ...row, clinic_id: c.id, contact_id: contact?.id || null, customer_name: contact?.name || name });
         if (error) throw error;
       }
-      cal.date = dISO(start); $('sheet').close(); toast(a ? 'Το ραντεβού άλλαξε.' : 'Το ραντεβού μπήκε.'); viewCalendar();
+      cal.date = dISO(start); $('sheet').close(); toast(a ? 'Το ραντεβού άλλαξε.' : 'Το ραντεβού μπήκε.'); render();
     } catch (e) { b.disabled = false; toast(e.message || 'Δεν αποθηκεύτηκε.', 'alert'); }
   };
 }
@@ -1839,7 +1844,8 @@ function openApptView(a) {
       ${s === 'pending' ? `<button class="ghost" data-s="confirmed">${ic('check')}Επιβεβαίωση</button>` : ''}
       ${open ? `<button class="gold" data-s="completed">${ic('check')}Ολοκληρώθηκε</button><button class="ghost" data-s="no_show">Δεν ήρθε</button><button class="ghost" id="avEdit">Αλλαγή ώρας</button><button class="ghost" data-s="cancelled">Ακύρωση</button>` : ''}
       ${s === 'completed' ? `${a.receipt_id ? '<span class="chip ok">Κόπηκε απόδειξη</span>' : `<button class="gold" id="avRc">${ic('receipt')}Απόδειξη</button>`}${k?.phone ? `<button class="ghost" id="avRev">${ic('reviews')}Ζήτα κριτική</button>` : ''}` : ''}
-      ${s === 'cancelled' || s === 'no_show' || s === 'completed' ? `<button class="ghost" data-s="confirmed">Επαναφορά σε «Επιβεβαιωμένο»</button>` : ''}</div>`);
+      ${s === 'cancelled' || s === 'no_show' || s === 'completed' ? `<button class="ghost" data-s="confirmed">Επαναφορά σε «Επιβεβαιωμένο»</button>` : ''}
+      ${c.addons?.records && k?.id ? `<button class="ghost" id="avPt">${ic('folder')}Καρτέλα</button>` : ''}</div>`);
   $('sheet').querySelector('.ap-acts').onclick = async (e) => {
     const b = e.target.closest('button[data-s]'); if (!b) return;
     b.disabled = true;
@@ -1851,6 +1857,7 @@ function openApptView(a) {
     $('sheet').close(); toast(AST[a.status][0] + '.');
   };
   if ($('avEdit')) $('avEdit').onclick = () => openApptForm(a);
+  if ($('avPt')) $('avPt').onclick = () => { $('sheet').close(); openPatient(k.id); };
   if ($('avRev')) $('avRev').onclick = () => openComposer({ name: k.name, phone: k.phone });
   if ($('avRc')) $('avRc').onclick = async () => {
     if (!c.addons?.receipts) return toast('Οι αποδείξεις είναι πρόσθετη λειτουργία. Δείτε τα «Πρόσθετα».', 'alert');
@@ -1879,6 +1886,142 @@ function openServices() {
       }
       $('sheet').close(); toast('Οι υπηρεσίες αποθηκεύτηκαν.'); viewCalendar();
     } catch (e) { $('svSave').disabled = false; toast(e.message, 'alert'); }
+  };
+}
+
+// ---------- Καρτέλα ασθενή (πρόσθετο· μεταφορά από το ClinicBrain Medical OS) ----------
+const CONSENTS = { data_processing: 'Επεξεργασία δεδομένων υγείας (GDPR)', marketing: 'Ενημερωτικά μηνύματα', recording: 'Φωτογραφίες και ηχογράφηση', telehealth: 'Τηλεϊατρική' };
+const CONSENT_CH = { in_person: 'Στον χώρο σας', online_form: 'Online φόρμα', phone: 'Τηλέφωνο', email: 'Email' };
+const SOAP = [['subjective', 'Υποκειμενικά', 'Τι αναφέρει ο ασθενής'], ['objective', 'Αντικειμενικά', 'Ευρήματα εξέτασης'], ['assessment', 'Εκτίμηση', 'Διάγνωση ή εκτίμηση'], ['plan', 'Πλάνο', 'Θεραπεία και επόμενα βήματα']];
+const pt = { tab: 'timeline' };
+const dLong = (d) => new Date(d).toLocaleDateString('el-GR', { day: 'numeric', month: 'long', year: 'numeric' });
+function openPatient(id) { state.patient = id; state.tab = 'contacts'; pt.tab = 'timeline'; render(); scrollTo(0, 0); }
+async function viewPatient(id) {
+  const c = state.clinic;
+  skyHead('Καρτέλα ασθενή', '');
+  $('view').innerHTML = `<div class="panel"><div class="skel" style="height:220px"></div></div>`;
+  const none = Promise.resolve({ data: [] });
+  const [{ data: k }, { data: notes, error }, { data: cons }, { data: appts }, { data: recs }, { data: msgs }] = await Promise.all([
+    sb.from('contacts').select('*').eq('id', id).eq('clinic_id', c.id).maybeSingle(),
+    sb.from('clinical_notes').select('*').eq('contact_id', id).order('created_at', { ascending: false }),
+    sb.from('consents').select('*').eq('contact_id', id).order('created_at', { ascending: false }),
+    c.addons?.calendar ? sb.from('appointments').select('id,title,start_at,status,price').eq('contact_id', id).order('start_at', { ascending: false }).limit(200) : none,
+    c.addons?.receipts ? sb.from('receipts').select('id,number,issued_at,gross,status,description').eq('contact_id', id).order('issued_at', { ascending: false }).limit(200) : none,
+    sb.from('messages').select('id,kind,created_at,rating,comment').eq('contact_id', id).order('created_at', { ascending: false }).limit(100),
+  ]);
+  if (state.patient !== id || state.tab !== 'contacts') return;
+  if (!k) { state.patient = null; return render(); }
+  if (error) { $('view').innerHTML = `<section class="panel"><p class="hint">Δεν φόρτωσε η καρτέλα: ${esc(error.message)}</p></section>`; return; }
+  const N = notes || [], C = cons || [], A = appts || [], R = recs || [], M = msgs || [];
+  const age = k.birthday ? Math.floor((Date.now() - new Date(k.birthday)) / 31557600000) : null;
+  skyHead(esc(k.name || 'Πελάτης'), `${esc(prettyPhone(k.phone))}${age != null ? ` · ${age} ετών` : ''}${k.amka ? ` · ΑΜΚΑ ${esc(k.amka)}` : ''}`);
+  const visits = A.filter((a) => a.status === 'completed'), paid = R.filter((r) => r.status === 'issued').reduce((t, r) => t + Number(r.gross), 0), rated = M.find((m) => m.rating);
+  const main = N.filter((n) => n.kind !== 'addendum'), addOf = (nid) => N.filter((n) => n.parent_note_id === nid).reverse();
+  const consentNow = (kind) => C.find((x) => x.kind === kind);
+  const tl = [
+    ...A.map((a) => ({ t: a.start_at, i: 'calendar', title: `Ραντεβού: ${a.title || 'χωρίς υπηρεσία'}`, meta: AST[a.status][0] + (a.price != null ? ' · ' + eur(Number(a.price)) : '') })),
+    ...main.map((n) => ({ t: n.created_at, i: 'folder', title: n.kind === 'soap' ? 'Σημείωση επίσκεψης (SOAP)' : 'Σημείωση', meta: n.status === 'signed' ? 'Υπογεγραμμένη' : 'Προσχέδιο', note: n.id })),
+    ...R.map((r) => ({ t: r.issued_at, i: 'receipt', title: `Απόδειξη ${r.number}`, meta: eur(Number(r.gross)) + (r.status === 'void' ? ' · ακυρωμένη' : '') })),
+    ...M.map((m) => ({ t: m.created_at, i: m.kind === 'review' ? 'reviews' : 'sms', title: m.kind === 'review' ? (m.rating ? `Κριτική: ${m.rating}★` : 'Αίτημα κριτικής') : 'Μήνυμα επαναφοράς', meta: m.comment || '' })),
+    ...C.map((x) => ({ t: x.revoked_at || x.granted_at, i: 'check', title: `${x.revoked_at ? 'Ανάκληση' : 'Συγκατάθεση'}: ${CONSENTS[x.kind]}`, meta: CONSENT_CH[x.channel] })),
+  ].sort((a, b) => (a.t < b.t ? 1 : -1));
+  const noteRow = (n) => `<button class="note-row" data-note="${n.id}"><span><b>${n.kind === 'soap' ? 'SOAP' : 'Σημείωση'} · ${dLong(n.created_at)}</b><small>${esc((n.assessment || n.body || n.subjective || '').slice(0, 110))}</small></span><span class="chip ${n.status === 'signed' ? 'ok' : 'gold'}">${n.status === 'signed' ? 'Υπογεγραμμένη' : 'Προσχέδιο'}</span>${addOf(n.id).length ? `<span class="chip">+${addOf(n.id).length}</span>` : ''}</button>`;
+  const body = () => pt.tab === 'timeline' ? (tl.length ? `<div class="tl">${tl.map((x) => `<div class="tl-it" ${x.note ? `data-note="${x.note}" style="cursor:pointer"` : ''}><span class="tl-dot">${ic(x.i)}</span><div><b>${esc(x.title)}</b><small>${dLong(x.t)}${x.meta ? ' · ' + esc(x.meta) : ''}</small></div></div>`).join('')}</div>` : `<div class="empty">${ic('folder')}<b>Κενό ιστορικό.</b><p>Ραντεβού, σημειώσεις, αποδείξεις και κριτικές του πελάτη θα εμφανίζονται εδώ.</p></div>`)
+    : pt.tab === 'notes' ? `<div class="row" style="margin-bottom:12px"><button class="gold sm" id="ptNew">${ic('plus')}Νέα σημείωση</button></div>${main.length ? main.map(noteRow).join('') : `<div class="empty">${ic('folder')}<b>Καμία σημείωση ακόμα.</b><p>Γράψτε τη σημείωση της επίσκεψης και υπογράψτε τη. Μετά την υπογραφή δεν αλλάζει· διορθώσεις μπαίνουν ως συμπλήρωμα.</p></div>`}`
+    : Object.entries(CONSENTS).map(([kind, label]) => { const x = consentNow(kind), on = x && x.granted && !x.revoked_at; return `<div class="item" style="grid-template-columns:minmax(0,1fr) auto"><div><div class="who">${label} ${on ? '<span class="chip ok">Δόθηκε</span>' : x?.revoked_at ? '<span class="chip bad">Ανακλήθηκε</span>' : '<span class="chip">Δεν έχει δοθεί</span>'}</div>
+      <div class="meta">${x ? `${dLong(x.revoked_at || x.granted_at)} · ${CONSENT_CH[x.channel]}${x.evidence ? ' · ' + esc(x.evidence) : ''}` : 'Καταγράψτε πότε και πώς δόθηκε.'}</div></div>
+      <div class="acts">${on ? `<button class="ghost sm" data-revoke="${x.id}">Ανάκληση</button>` : `<button class="ghost sm" data-grant="${kind}">Καταγραφή</button>`}</div></div>`; }).join('');
+  $('view').innerHTML = `<div class="row"><button class="ghost sm" id="ptBack">‹ Όλοι οι πελάτες</button>${isMobile(k.phone) && !k.opted_out ? `<button class="ghost sm" id="ptRev">${ic('reviews')}Ζήτα κριτική</button>` : ''}${c.addons?.calendar ? `<button class="ghost sm" id="ptAppt">${ic('calendar')}Νέο ραντεβού</button>` : ''}</div>
+  ${k.alerts ? `<div class="pt-alert">${ic('alert')}<b>Προσοχή:</b> ${esc(k.alerts)}</div>` : ''}
+  <div class="tiles">
+    <div class="tile"><span class="lb">Επισκέψεις</span><b class="v">${visits.length}</b><span class="d">${k.last_visit ? 'τελευταία ' + dm(k.last_visit) : 'καμία καταγεγραμμένη'}</span></div>
+    <div class="tile"><span class="lb">Σημειώσεις</span><b class="v">${main.length}</b><span class="d">${main.filter((n) => n.status === 'draft').length} προσχέδια</span></div>
+    <div class="tile"><span class="lb">Αποδείξεις</span><b class="v">${eur(paid)}</b><span class="d">${R.length} παραστατικά</span></div>
+    <div class="tile"><span class="lb">Κριτική</span><b class="v">${rated ? rated.rating + '★' : '–'}</b><span class="d">${rated ? dm(rated.created_at) : 'δεν έχει βαθμολογήσει'}</span></div></div>
+  <div class="split pt-split">
+    <section class="panel"><div class="panel-head"><h2>Στοιχεία</h2></div>
+      <label for="ptName">Όνομα</label><input id="ptName" value="${esc(k.name || '')}">
+      <div class="grid2"><div><label for="ptBd">Ημερομηνία γέννησης</label><input id="ptBd" type="date" value="${k.birthday || ''}"></div><div><label for="ptAmka">ΑΜΚΑ</label><input id="ptAmka" inputmode="numeric" maxlength="11" value="${esc(k.amka || '')}"></div></div>
+      <label for="ptEmail">Email</label><input id="ptEmail" type="email" value="${esc(k.email || '')}">
+      <label for="ptAl">Αλλεργίες και προσοχή</label><input id="ptAl" value="${esc(k.alerts || '')}" placeholder="π.χ. αλλεργία στην πενικιλίνη">
+      <label for="ptTags">Ετικέτες (με κόμμα)</label><input id="ptTags" value="${esc((k.tags || []).join(', '))}" placeholder="π.χ. εγκυμοσύνη, VIP">
+      <label for="ptNotes">Γενικές σημειώσεις</label><textarea id="ptNotes">${esc(k.notes || '')}</textarea>
+      <button class="gold" id="ptSave" style="margin-top:14px">Αποθήκευση</button></section>
+    <section class="panel"><div class="panel-head"><div class="seg" id="ptSeg">${[['timeline', 'Χρονολόγιο'], ['notes', `Σημειώσεις ${main.length || ''}`], ['consents', 'Συγκαταθέσεις']].map(([t, l]) => `<button data-t="${t}" class="${pt.tab === t ? 'on' : ''}">${l}</button>`).join('')}</div></div>
+      <div id="ptBody">${body()}</div></section></div>`;
+  $('ptBack').onclick = () => { state.patient = null; render(); };
+  if ($('ptRev')) $('ptRev').onclick = () => openComposer({ name: k.name, phone: k.phone });
+  if ($('ptAppt')) $('ptAppt').onclick = async () => { if (!cal.services.length) { const { data } = await sb.from('services').select('*').eq('clinic_id', c.id).order('name'); cal.services = data || []; } openApptForm(null, { contact: k }); };
+  $('ptSeg').onclick = (e) => { const b = e.target.closest('button'); if (b) { pt.tab = b.dataset.t; viewPatient(id); } };
+  $('ptSave').onclick = async () => {
+    const upd = { name: $('ptName').value.trim(), birthday: $('ptBd').value || null, amka: $('ptAmka').value.replace(/\D/g, '').slice(0, 11), email: $('ptEmail').value.trim(), alerts: $('ptAl').value.trim(), tags: $('ptTags').value.split(',').map((x) => x.trim()).filter(Boolean).slice(0, 12), notes: $('ptNotes').value.trim() };
+    if (upd.email && !EMAIL_RE.test(upd.email)) return toast('Το email δεν φαίνεται σωστό.', 'alert');
+    const { error: e } = await sb.from('contacts').update(upd).eq('id', id);
+    if (e) return toast(e.message, 'alert');
+    toast('Αποθηκεύτηκε.'); viewPatient(id);
+  };
+  $('ptBody').onclick = async (e) => {
+    const n = e.target.closest('[data-note]'); if (n) return openNote(k, N.find((x) => x.id === n.dataset.note), addOf(n.dataset.note));
+    if (e.target.closest('#ptNew')) return openNote(k, null, []);
+    const g = e.target.closest('[data-grant]'); if (g) return openConsent(k, g.dataset.grant);
+    const r = e.target.closest('[data-revoke]'); if (!r) return;
+    if (r.dataset.armed !== '1') { r.dataset.armed = '1'; r.textContent = 'Πατήστε ξανά'; return; }
+    const { error: er } = await sb.from('consents').update({ revoked_at: new Date().toISOString() }).eq('id', r.dataset.revoke);
+    if (er) return toast(er.message, 'alert');
+    toast('Η συγκατάθεση ανακλήθηκε.'); viewPatient(id);
+  };
+}
+function openNote(k, n, addenda) {
+  const c = state.clinic, signed = n?.status === 'signed', kind0 = n?.kind || 'soap';
+  const who = (x) => `${esc(x.author_name || 'Χρήστης')} · ${new Date(x.signed_at || x.created_at).toLocaleString('el-GR', { dateStyle: 'medium', timeStyle: 'short' })}`;
+  if (signed) {
+    sheetShell(`${n.kind === 'soap' ? 'Σημείωση SOAP' : 'Σημείωση'} · ${dLong(n.created_at)}`, `Υπογεγραμμένη: ${who(n)}. Δεν αλλάζει· διορθώσεις μπαίνουν ως συμπλήρωμα.`,
+      `<div class="note-read">${n.kind === 'soap' ? SOAP.filter(([f]) => n[f]).map(([f, l]) => `<h4>${l}</h4><p>${esc(n[f])}</p>`).join('') : `<p>${esc(n.body)}</p>`}</div>
+      ${addenda.map((a) => `<div class="note-add"><small>Συμπλήρωμα · ${who(a)}</small><p>${esc(a.body)}</p></div>`).join('')}
+      <label for="ntAdd">Συμπλήρωμα</label><textarea id="ntAdd" placeholder="Τι προστίθεται ή διορθώνεται"></textarea>
+      <button class="gold" id="ntAddGo" style="margin-top:12px">Προσθήκη συμπληρώματος</button>`);
+    $('ntAddGo').onclick = async () => {
+      const body = $('ntAdd').value.trim(); if (!body) return toast('Γράψτε το συμπλήρωμα.', 'alert');
+      const { error } = await sb.from('clinical_notes').insert({ clinic_id: c.id, contact_id: k.id, kind: 'addendum', parent_note_id: n.id, body, status: 'signed', author_name: state.user.email });
+      if (error) return toast(error.message, 'alert');
+      $('sheet').close(); toast('Το συμπλήρωμα προστέθηκε.'); viewPatient(k.id);
+    };
+    return;
+  }
+  sheetShell(n ? 'Προσχέδιο σημείωσης' : 'Νέα σημείωση', esc(k.name || ''),
+    `<div class="seg" id="ntKind" style="margin-top:12px"><button data-k="soap" class="${kind0 === 'soap' ? 'on' : ''}">SOAP</button><button data-k="free" class="${kind0 === 'free' ? 'on' : ''}">Ελεύθερο κείμενο</button></div>
+    <div id="ntSoap" class="${kind0 === 'soap' ? '' : 'hide'}">${SOAP.map(([f, l, ph]) => `<label for="nt_${f}">${l}</label><textarea id="nt_${f}" placeholder="${ph}">${esc(n?.[f] || '')}</textarea>`).join('')}</div>
+    <div id="ntFree" class="${kind0 === 'free' ? '' : 'hide'}"><label for="nt_body">Σημείωση</label><textarea id="nt_body" style="min-height:200px">${esc(n?.body || '')}</textarea></div>
+    <div class="row" style="margin-top:16px"><button class="ghost" id="ntSave">Αποθήκευση προσχεδίου</button><button class="gold" id="ntSign">${ic('check')}Υπογραφή</button>${n ? '<button class="ghost" id="ntDel">Διαγραφή</button>' : ''}</div>
+    <p class="hint">Μετά την υπογραφή η σημείωση κλειδώνει.</p>`);
+  let kind = kind0;
+  $('ntKind').onclick = (e) => { const b = e.target.closest('button'); if (!b) return; kind = b.dataset.k; $('ntKind').querySelectorAll('button').forEach((x) => x.classList.toggle('on', x === b)); $('ntSoap').classList.toggle('hide', kind !== 'soap'); $('ntFree').classList.toggle('hide', kind !== 'free'); };
+  const save = async (status) => {
+    const row = { kind, status, author_name: state.user.email, body: kind === 'free' ? $('nt_body').value.trim() : '' };
+    for (const [f] of SOAP) row[f] = kind === 'soap' ? $('nt_' + f).value.trim() : '';
+    if (!row.body && !SOAP.some(([f]) => row[f])) return toast('Η σημείωση είναι κενή.', 'alert');
+    const { error } = n ? await sb.from('clinical_notes').update(row).eq('id', n.id) : await sb.from('clinical_notes').insert({ ...row, clinic_id: c.id, contact_id: k.id });
+    if (error) return toast(error.message, 'alert');
+    $('sheet').close(); toast(status === 'signed' ? 'Η σημείωση υπογράφηκε.' : 'Το προσχέδιο αποθηκεύτηκε.'); pt.tab = 'notes'; viewPatient(k.id);
+  };
+  $('ntSave').onclick = () => save('draft');
+  let armed = 0;
+  $('ntSign').onclick = () => { if (Date.now() - armed > 8000) { armed = Date.now(); $('ntSign').lastChild.textContent = 'Πατήστε ξανά για υπογραφή'; return; } save('signed'); };
+  if ($('ntDel')) $('ntDel').onclick = async () => {
+    if ($('ntDel').dataset.armed !== '1') { $('ntDel').dataset.armed = '1'; $('ntDel').textContent = 'Πατήστε ξανά για διαγραφή'; return; }
+    const { error } = await sb.from('clinical_notes').delete().eq('id', n.id); if (error) return toast(error.message, 'alert');
+    $('sheet').close(); toast('Το προσχέδιο διαγράφηκε.'); viewPatient(k.id);
+  };
+}
+function openConsent(k, kind) {
+  sheetShell('Καταγραφή συγκατάθεσης', `${esc(k.name || '')} · ${CONSENTS[kind]}`,
+    `<label for="csCh">Πώς δόθηκε</label><select id="csCh">${Object.entries(CONSENT_CH).map(([v, l]) => `<option value="${v}">${l}</option>`).join('')}</select>
+    <label for="csEv">Τεκμήριο (προαιρετικό)</label><input id="csEv" placeholder="π.χ. υπογεγραμμένο έντυπο στον φάκελο">
+    <button class="gold" id="csGo" style="width:100%;margin-top:18px;min-height:50px">Καταγραφή</button>`);
+  $('csGo').onclick = async () => {
+    const { error } = await sb.from('consents').insert({ clinic_id: state.clinic.id, contact_id: k.id, kind, granted: true, channel: $('csCh').value, evidence: $('csEv').value.trim().slice(0, 300) });
+    if (error) return toast(error.message, 'alert');
+    $('sheet').close(); toast('Η συγκατάθεση καταγράφηκε.'); pt.tab = 'consents'; viewPatient(k.id);
   };
 }
 
