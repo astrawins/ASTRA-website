@@ -1627,6 +1627,8 @@ function receiptSetup(cfg, inline) {
     <div class="grid2"><div><label for="mdName">Επωνυμία</label><input id="mdName" value="${esc(v.legal_name || '')}"></div>
     <div><label for="mdVat">ΑΦΜ</label><input id="mdVat" inputmode="numeric" maxlength="9" value="${esc(v.issuer_vat || '')}"></div>
     <div><label for="mdAddr">Διεύθυνση</label><input id="mdAddr" value="${esc(v.address || '')}"></div>
+    <div><label for="mdProf">Επάγγελμα (φαίνεται στην απόδειξη)</label><input id="mdProf" placeholder="π.χ. Ιατρός Δερματολόγος" value="${esc(v.profession || '')}"></div>
+    <div><label for="mdDoy">ΔΟΥ</label><input id="mdDoy" value="${esc(v.tax_office || '')}"></div>
     <div><label for="mdSeries">Σειρά αποδείξεων</label><input id="mdSeries" maxlength="6" value="${esc(v.series || 'A')}"></div>
     <div><label for="mdRate">ΦΠΑ υπηρεσιών</label><select id="mdRate">${[[0, '0% · ιατρικές πράξεις (άρθρο 22)'], [24, '24%'], [13, '13%'], [6, '6%']].map(([r, l]) => `<option value="${r}" ${r === rate ? 'selected' : ''}>${l}</option>`).join('')}</select></div>
     <div><label for="mdEnv">Περιβάλλον</label><select id="mdEnv"><option value="sandbox" ${v.env !== 'production' ? 'selected' : ''}>Δοκιμαστικό (χωρίς φορολογική ισχύ)</option><option value="production" ${v.env === 'production' ? 'selected' : ''}>Παραγωγή (πραγματικές αποδείξεις)</option></select></div>
@@ -1637,7 +1639,7 @@ function receiptSetup(cfg, inline) {
   else sheetShell('Στοιχεία για το myDATA', '', body);
   $('mdSave').onclick = async () => {
     const b = $('mdSave'); b.disabled = true;
-    const settings = { legal_name: $('mdName').value, issuer_vat: $('mdVat').value, address: $('mdAddr').value, series: $('mdSeries').value, default_vat_rate: Number($('mdRate').value), env: $('mdEnv').value, aade_user_id: $('mdUser').value, exemption_category: 7 };
+    const settings = { legal_name: $('mdName').value, issuer_vat: $('mdVat').value, address: $('mdAddr').value, profession: $('mdProf').value, tax_office: $('mdDoy').value, series: $('mdSeries').value, default_vat_rate: Number($('mdRate').value), env: $('mdEnv').value, aade_user_id: $('mdUser').value, exemption_category: 7 };
     if (settings.env === 'production' && v.env !== 'production' && !confirmLive()) { b.disabled = false; return; }
     let j = await mdCall({ action: 'save', settings, subscription_key: $('mdKey').value.trim() });
     if (j.ok) j = await mdCall({ action: 'check' });
