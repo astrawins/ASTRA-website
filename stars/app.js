@@ -36,6 +36,8 @@ const P = {
   phone: '<path d="M5 3.5h3.2l1.6 4.3-2.3 1.4a11 11 0 0 0 5.3 5.3l1.4-2.3 4.3 1.6V17a2.5 2.5 0 0 1-2.7 2.5C9.9 19 5 14.1 4.5 6.2A2.5 2.5 0 0 1 5 3.5z"/>',
   chev: '<path d="M9.5 6l6 6-6 6"/>',
   check: '<path d="M4.5 12.5l4.5 4.5L19.5 6.5"/>',
+  receipt: '<path d="M6 3.5h12v17l-2.5-1.5-2 1.5-1.5-1.5-1.5 1.5-2-1.5L6 20.5z"/><path d="M9 8.5h6M9 12h6M9 15.5h3"/>',
+  lock: '<rect x="5" y="10.5" width="14" height="10" rx="2"/><path d="M8 10.5V8a4 4 0 0 1 8 0v2.5"/>',
   alert: '<path d="M12 3.5 2.5 20h19z"/><path d="M12 10v4M12 17h.01"/>',
   upload: '<path d="M12 15V4M7.5 8.5 12 4l4.5 4.5"/><path d="M4 15v3.5A1.5 1.5 0 0 0 5.5 20h13a1.5 1.5 0 0 0 1.5-1.5V15"/>',
   download: '<path d="M12 4v11M7.5 10.5 12 15l4.5-4.5"/><path d="M4 15v3.5A1.5 1.5 0 0 0 5.5 20h13a1.5 1.5 0 0 0 1.5-1.5V15"/>',
@@ -72,7 +74,7 @@ function starField(el, n = 14) {
 
 const TABS = [
   ['overview', 'Σύνοψη', 'overview'], ['reviews', 'Κριτικές', 'reviews'], ['google', 'Google', 'google'], ['contacts', 'Πελάτες', 'contacts'],
-  ['reactivation', 'Επαναφορά', 'reactivation'], ['email', 'Email', 'mail'], ['settings', 'Ρυθμίσεις', 'settings'],
+  ['reactivation', 'Επαναφορά', 'reactivation'], ['email', 'Email', 'mail'], ['receipts', 'Αποδείξεις', 'receipt'], ['settings', 'Ρυθμίσεις', 'settings'],
 ];
 const state = { user: null, clinics: [], clinic: null, tab: localStorage.getItem('rv_tab') || 'overview', period: 30, reviews: null, filter: 'all', q: '' };
 
@@ -229,7 +231,7 @@ function render() {
   document.querySelectorAll('#nav button, #tabbar button').forEach((b) => b.classList.toggle('on', b.dataset.t === state.tab));
   $('fab').classList.toggle('hide', state.tab === 'settings' || state.tab === 'admin'); // στις ρυθμίσεις κάτω δεξιά είναι η «Αποθήκευση»
   if (state.tab === 'admin' && !state.isAdmin) state.tab = 'overview';
-  ({ overview: viewOverview, reviews: viewReviews, contacts: viewContacts, reactivation: viewReactivation, settings: viewSettings, admin: viewAdmin, google: viewGoogle, email: viewEmail })[state.tab]();
+  ({ overview: viewOverview, reviews: viewReviews, contacts: viewContacts, reactivation: viewReactivation, settings: viewSettings, admin: viewAdmin, google: viewGoogle, email: viewEmail, receipts: viewReceipts })[state.tab]();
   live();
 }
 
@@ -1337,7 +1339,7 @@ async function viewAdmin() {
   const since = new Date(Date.now() - 30 * 864e5).toISOString();
   const monthStart = new Date(); monthStart.setDate(1); monthStart.setHours(0, 0, 0, 0);
   const [{ data: clinics }, msgs, { data: reqs }, { data: members }, monthMsgs] = await Promise.all([
-    sb.from('clinics').select('id,name,brand_color,logo_data,created_at,google_review_url,sms_mode,sender_name,sender_requested,sender_note,sms_monthly_cap,sms_price,gbp_title,gbp_location,gbp_error').order('created_at', { ascending: false }),
+    sb.from('clinics').select('id,name,brand_color,logo_data,created_at,google_review_url,sms_mode,sender_name,sender_requested,sender_note,sms_monthly_cap,sms_price,gbp_title,gbp_location,gbp_error,addons,addon_requests').order('created_at', { ascending: false }),
     fetchAll(() => sb.from('messages').select('clinic_id,rating,created_at,kind').gte('created_at', since)),
     sb.from('demo_requests').select('*').order('created_at', { ascending: false }).limit(50),
     sb.from('clinic_users').select('clinic_id,role'),
@@ -1355,9 +1357,9 @@ async function viewAdmin() {
   <section class="panel">
     <div class="panel-head"><h2>Κλινικές (${clinics.length})</h2><div class="row"><button class="ghost sm" id="sndRun">${ic('bell')}Έλεγχος αποστολέων</button><button class="ghost sm" id="gMaster">${ic('google')}Λογαριασμός Google της Astra</button><button class="gold sm" id="newClinic">${ic('plus')}Νέα κλινική</button></div></div>
     <div class="feed" id="cls">${clinics.map((c) => { const s0 = st(c.id), mem = (members || []).filter((m) => m.clinic_id === c.id).length; return `<div class="item" data-id="${c.id}">${logoHtml(c, 'ava')}<div>
-      <div class="who">${esc(c.name)} ${!c.google_review_url ? '<span class="chip bad">χωρίς link Google</span>' : ''} ${mem ? `<span class="chip">${mem} ${mem === 1 ? 'χρήστης' : 'χρήστες'}</span>` : '<span class="chip bad">χωρίς χρήστη</span>'} ${c.sms_mode === 'live' ? `<span class="chip ok">SMS · ${esc(c.sender_name)}</span>` : ''} ${c.sender_requested && c.sender_requested !== c.sender_name ? `<span class="chip bad">Αποστολέας «${esc(c.sender_requested)}»: ${esc(c.sender_note || 'θα υποβληθεί αυτόματα')}</span>` : ''} ${c.gbp_location ? `<span class="chip ${c.gbp_error ? 'bad' : 'ok'}">Google · ${esc(c.gbp_title)}</span>` : ''}</div>
+      <div class="who">${esc(c.name)} ${!c.google_review_url ? '<span class="chip bad">χωρίς link Google</span>' : ''} ${mem ? `<span class="chip">${mem} ${mem === 1 ? 'χρήστης' : 'χρήστες'}</span>` : '<span class="chip bad">χωρίς χρήστη</span>'} ${c.sms_mode === 'live' ? `<span class="chip ok">SMS · ${esc(c.sender_name)}</span>` : ''} ${Object.keys(ADDONS).map((k) => c.addon_requests?.[k] && !c.addons?.[k] ? `<span class="chip bad">Ζητά: ${ADDONS[k].name}</span>` : c.addons?.[k] ? `<span class="chip gold">${ADDONS[k].name}</span>` : '').join(' ')} ${c.sender_requested && c.sender_requested !== c.sender_name ? `<span class="chip bad">Αποστολέας «${esc(c.sender_requested)}»: ${esc(c.sender_note || 'θα υποβληθεί αυτόματα')}</span>` : ''} ${c.gbp_location ? `<span class="chip ${c.gbp_error ? 'bad' : 'ok'}">Google · ${esc(c.gbp_title)}</span>` : ''}</div>
       <div class="meta">30 μέρες: ${s0.n} αιτήματα · ${s0.r} βαθμολογίες${s0.r ? ` · ${nf1(s0.avg)}★` : ''} · από ${new Date(c.created_at).toLocaleDateString('el-GR')}</div></div>
-      <div class="acts"><button class="ghost sm" data-act="open">Άνοιγμα</button><button class="ghost sm" data-act="google">${ic('google')}Google</button><button class="ghost sm" data-act="sms">${ic('sms')}SMS</button><button class="ghost sm" data-act="access">${ic('link')}Link πρόσβασης</button></div></div>`; }).join('')}</div>
+      <div class="acts"><button class="ghost sm" data-act="open">Άνοιγμα</button><button class="ghost sm" data-act="google">${ic('google')}Google</button><button class="ghost sm" data-act="sms">${ic('sms')}SMS</button><button class="ghost sm" data-act="addons">${ic('lock')}Πρόσθετα</button><button class="ghost sm" data-act="access">${ic('link')}Link πρόσβασης</button></div></div>`; }).join('')}</div>
   </section>
   <p class="hint" style="text-align:center">Για παρουσίαση σε πελάτη: ανοίξτε την «Κλινική Αισθητικής DEMO». Όλα τα δεδομένα της είναι πλασματικά.</p>`;
   $('newClinic').onclick = () => openNewClinic();
@@ -1374,6 +1376,7 @@ async function viewAdmin() {
     const c = clinics.find((x) => x.id === b.closest('.item').dataset.id);
     if (b.dataset.act === 'access') return openAccess(c);
     if (b.dataset.act === 'sms') return openSmsSheet(c, viewAdmin);
+    if (b.dataset.act === 'addons') return openAddonsSheet(c, viewAdmin);
     if (b.dataset.act === 'google') return openGbpPicker(c, viewAdmin);
     state.clinic = state.clinics.find((x) => x.id === c.id) || state.clinic; localStorage.setItem('rv_clinic', state.clinic.id); state.reviews = null;
     if ($('clinicSel')) $('clinicSel').value = state.clinic.id;
@@ -1508,6 +1511,161 @@ async function viewGoogle() {
 
 // ---------- Ρυθμίσεις ----------
 const SWATCHES = ['#241B14', '#1F3A5F', '#2E6A48', '#7A2E3B', '#5B3F8C', '#0F6E74', '#B05A2A', '#8A6A3A'];
+// ---------- Αποδείξεις με myDATA (πρόσθετο με επιπλέον χρέωση: το ανοίγει η Astra ανά κλινική) ----------
+const ADDONS = { receipts: { name: 'Αποδείξεις & myDATA', sub: 'Απόδειξη σε 10 δευτερόλεπτα, διαβίβαση στην ΑΑΔΕ και αίτημα κριτικής με το ίδιο πάτημα.' } };
+const PAY = { cash: 'Μετρητά', card: 'Κάρτα', transfer: 'Έμβασμα', iris: 'IRIS' };
+async function mdCall(body) {
+  const { data: { session } } = await sb.auth.getSession();
+  const r = await fetch(`${SUPABASE_URL}/functions/v1/stars-mydata`, { method: 'POST', headers: { 'Content-Type': 'application/json', apikey: SUPABASE_ANON_KEY, Authorization: 'Bearer ' + session.access_token }, body: JSON.stringify({ clinicId: state.clinic.id, ...body }) });
+  const j = await r.json().catch(() => ({}));
+  if (!r.ok && !j.error) j.error = 'Η υπηρεσία αποδείξεων δεν απάντησε (' + r.status + ').';
+  return j;
+}
+function lockedAddon(key) {
+  const c = state.clinic, a = ADDONS[key], asked = c.addon_requests?.[key];
+  $('view').innerHTML = `<section class="panel"><div class="empty">${ic('lock')}<b>${a.name}: πρόσθετη λειτουργία</b><p>${a.sub}</p>
+    <p>Δεν περιλαμβάνεται στο βασικό πακέτο. Ενεργοποιείται από την Astra με επιπλέον μηνιαία χρέωση.</p>
+    ${asked ? `<span class="chip gold">Το ζητήσατε ${ago(asked)}. Θα επικοινωνήσουμε μαζί σας.</span>` : `<button class="gold" id="adAsk" style="margin-top:8px">${ic('lock')}Θέλω να το ενεργοποιήσω</button>`}</div></section>`;
+  if ($('adAsk')) $('adAsk').onclick = async () => {
+    const req = { ...(c.addon_requests || {}), [key]: new Date().toISOString() };
+    const { error } = await sb.from('clinics').update({ addon_requests: req }).eq('id', c.id);
+    if (error) return toast(error.message, 'alert');
+    c.addon_requests = req; toast('Το αίτημα στάλθηκε στην Astra.'); lockedAddon(key);
+  };
+}
+async function viewReceipts() {
+  const c = state.clinic;
+  skyHead('Αποδείξεις', 'Κόβετε απόδειξη, φεύγει στο myDATA της ΑΑΔΕ και ζητάτε κριτική με το ίδιο πάτημα.');
+  if (!c.addons?.receipts) return lockedAddon('receipts');
+  $('view').innerHTML = `<div class="panel"><div class="skel" style="height:220px"></div></div>`;
+  const [{ data: cfg }, { data: rows }] = await Promise.all([
+    sb.from('clinic_mydata').select('*').eq('clinic_id', c.id).maybeSingle(),
+    sb.from('receipts').select('*').eq('clinic_id', c.id).order('issued_at', { ascending: false }).limit(300),
+  ]);
+  if (state.tab !== 'receipts' || state.clinic.id !== c.id) return;
+  if (!cfg || !cfg.key_last4) return receiptSetup(cfg, true);
+  const list = (rows || []).filter((r) => r.env === cfg.env);
+  const m0 = new Date(); m0.setDate(1); m0.setHours(0, 0, 0, 0);
+  const month = list.filter((r) => r.status === 'issued' && new Date(r.issued_at) >= m0);
+  const failed = list.filter((r) => r.status === 'issued' && r.mydata_status !== 'sent').length;
+  const chip = (r) => r.status === 'void' ? '<span class="chip">Ακυρωμένη</span>' : r.mydata_status === 'sent' ? '<span class="chip ok">myDATA</span>' : '<span class="chip bad">Δεν διαβιβάστηκε</span>';
+  $('view').innerHTML = `<section class="panel">
+    <div class="panel-head"><h2>${month.length} ${month.length === 1 ? 'απόδειξη' : 'αποδείξεις'} τον μήνα · ${eur(month.reduce((a, r) => a + Number(r.gross), 0))}</h2>
+      <div class="row">${cfg.env === 'sandbox' ? '<span class="chip gold">Δοκιμαστικό: χωρίς φορολογική ισχύ</span>' : ''}${failed ? `<span class="chip bad">${failed} χωρίς διαβίβαση</span>` : ''}
+      <button class="ghost sm" id="rcSet">${ic('settings')}Στοιχεία</button><button class="gold sm" id="rcNew">${ic('plus')}Νέα απόδειξη</button></div></div>
+    ${list.length ? `<div class="feed" id="rcList">${list.map((r) => `<div class="item" data-id="${r.id}" style="cursor:pointer"><span class="ava">${ic('receipt')}</span><div>
+      <div class="who">${esc(r.customer_name || r.counterpart_name || 'Πελάτης')} <span class="chip">${esc(r.number)}</span> ${chip(r)}</div>
+      <div class="meta">${new Date(r.issued_at).toLocaleString('el-GR', { dateStyle: 'short', timeStyle: 'short' })} · ${esc(r.description)} · ${PAY[r.payment_method] || ''}</div></div>
+      <div class="acts"><b>${eur(Number(r.gross))}</b></div></div>`).join('')}</div>`
+    : `<div class="empty">${ic('receipt')}<b>Καμία απόδειξη ακόμα.</b><p>Πατήστε «Νέα απόδειξη» μόλις πληρώσει ο πελάτης.</p></div>`}</section>`;
+  $('rcNew').onclick = () => openReceipt(cfg);
+  $('rcSet').onclick = () => receiptSetup(cfg, false);
+  if ($('rcList')) $('rcList').onclick = (e) => { const it = e.target.closest('.item'); if (it) openReceiptView(list.find((r) => r.id === it.dataset.id)); };
+}
+function receiptSetup(cfg, inline) {
+  const v = cfg || {}, rate = Number(v.default_vat_rate ?? 0);
+  const body = `<p class="hint">Τα κλειδιά τα βγάζετε εσείς με τους κωδικούς Taxisnet: aade.gr → myDATA → «Εγγραφή στο myDATA REST API». Το κλειδί αποθηκεύεται κρυφά και δεν εμφανίζεται ξανά.</p>
+    <div class="grid2"><div><label for="mdName">Επωνυμία</label><input id="mdName" value="${esc(v.legal_name || '')}"></div>
+    <div><label for="mdVat">ΑΦΜ</label><input id="mdVat" inputmode="numeric" maxlength="9" value="${esc(v.issuer_vat || '')}"></div>
+    <div><label for="mdAddr">Διεύθυνση</label><input id="mdAddr" value="${esc(v.address || '')}"></div>
+    <div><label for="mdSeries">Σειρά αποδείξεων</label><input id="mdSeries" maxlength="6" value="${esc(v.series || 'A')}"></div>
+    <div><label for="mdRate">ΦΠΑ υπηρεσιών</label><select id="mdRate">${[[0, '0% · ιατρικές πράξεις (άρθρο 22)'], [24, '24%'], [13, '13%'], [6, '6%']].map(([r, l]) => `<option value="${r}" ${r === rate ? 'selected' : ''}>${l}</option>`).join('')}</select></div>
+    <div><label for="mdEnv">Περιβάλλον</label><select id="mdEnv"><option value="sandbox" ${v.env !== 'production' ? 'selected' : ''}>Δοκιμαστικό (χωρίς φορολογική ισχύ)</option><option value="production" ${v.env === 'production' ? 'selected' : ''}>Παραγωγή (πραγματικές αποδείξεις)</option></select></div>
+    <div><label for="mdUser">ΑΑΔΕ όνομα χρήστη (user id)</label><input id="mdUser" autocomplete="off" value="${esc(v.aade_user_id || '')}"></div>
+    <div><label for="mdKey">Κλειδί συνδρομής (subscription key)</label><input id="mdKey" type="password" autocomplete="new-password" placeholder="${v.key_last4 ? '••••••••' + esc(v.key_last4) + ' (αφήστε κενό για να μείνει)' : ''}"></div></div>
+    <div class="row" style="margin-top:18px"><button class="gold" id="mdSave">Αποθήκευση και έλεγχος σύνδεσης</button>${v.status ? `<span class="chip ${v.status === 'error' ? 'bad' : 'ok'}">${v.status === 'error' ? 'Η ΑΑΔΕ απέρριψε τα κλειδιά' : 'Η σύνδεση με την ΑΑΔΕ δουλεύει'}</span>` : ''}</div>`;
+  if (inline) $('view').innerHTML = `<section class="panel"><div class="panel-head"><h2>Στοιχεία για το myDATA</h2></div>${body}</section>`;
+  else sheetShell('Στοιχεία για το myDATA', '', body);
+  $('mdSave').onclick = async () => {
+    const b = $('mdSave'); b.disabled = true;
+    const settings = { legal_name: $('mdName').value, issuer_vat: $('mdVat').value, address: $('mdAddr').value, series: $('mdSeries').value, default_vat_rate: Number($('mdRate').value), env: $('mdEnv').value, aade_user_id: $('mdUser').value, exemption_category: 7 };
+    if (settings.env === 'production' && v.env !== 'production' && !confirmLive()) { b.disabled = false; return; }
+    let j = await mdCall({ action: 'save', settings, subscription_key: $('mdKey').value.trim() });
+    if (j.ok) j = await mdCall({ action: 'check' });
+    b.disabled = false;
+    if (!j.ok) { toast(j.error || 'Δεν αποθηκεύτηκε.', 'alert'); if (!inline) return; }
+    else toast('Η σύνδεση με την ΑΑΔΕ δουλεύει.');
+    if ($('sheet').open) $('sheet').close();
+    viewReceipts();
+  };
+}
+// Η «Παραγωγή» βγάζει πραγματικά φορολογικά στοιχεία: ζητάμε δεύτερο πάτημα αντί για διάλογο του browser
+let liveArmed = 0;
+function confirmLive() {
+  if (Date.now() - liveArmed < 8000) return true;
+  liveArmed = Date.now(); toast('Στην Παραγωγή κάθε απόδειξη έχει φορολογική ισχύ. Πατήστε ξανά «Αποθήκευση» για επιβεβαίωση.', 'alert'); return false;
+}
+function openReceipt(cfg) {
+  const c = state.clinic; let picked = null;
+  sheetShell('Νέα απόδειξη', cfg.env === 'sandbox' ? 'Δοκιμαστικό περιβάλλον: η απόδειξη δεν έχει φορολογική ισχύ.' : 'Διαβιβάζεται αμέσως στο myDATA.',
+    `<label for="rcName">Πελάτης</label><input id="rcName" autocomplete="off" placeholder="π.χ. Μαρία Παπαδοπούλου"><div class="sug" id="rcSug"></div>
+    <div class="grid2"><div><label for="rcAmt">Ποσό που πλήρωσε (€, με ΦΠΑ)</label><input id="rcAmt" inputmode="decimal" placeholder="π.χ. 50"></div>
+    <div><label for="rcPay">Τρόπος πληρωμής</label><select id="rcPay">${Object.entries(PAY).map(([k, l]) => `<option value="${k}">${l}</option>`).join('')}</select></div></div>
+    <label for="rcDesc">Περιγραφή</label><input id="rcDesc" value="${esc(localStorage.getItem('rv_rc_desc_' + c.id) || 'Παροχή υπηρεσιών')}">
+    <label class="switch" style="margin-top:14px"><input type="checkbox" id="rcInv">Τιμολόγιο σε επιχείρηση (με ΑΦΜ)</label>
+    <div id="rcInvBox" class="hide"><div class="grid2"><div><label for="rcCvat">ΑΦΜ λήπτη</label><input id="rcCvat" inputmode="numeric" maxlength="9"></div><div><label for="rcCname">Επωνυμία λήπτη</label><input id="rcCname"></div></div></div>
+    <label class="switch" style="margin-top:14px"><input type="checkbox" id="rcRev" checked>Ζήτα και κριτική με αυτόματο SMS</label>
+    <p class="hint" id="rcRevHint">Διαλέξτε πελάτη από τη λίστα για να σταλεί αίτημα κριτικής.</p>
+    <button class="gold" id="rcGo" style="width:100%;margin-top:18px;min-height:50px">${ic('receipt')}Έκδοση απόδειξης</button>`);
+  const hint = () => { $('rcRevHint').textContent = picked ? (picked.opted_out ? 'Ο πελάτης δεν θέλει μηνύματα: δεν θα σταλεί αίτημα.' : `Θα σταλεί στο ${prettyPhone(picked.phone)}${c.sms_mode === 'test' ? ' (δοκιμή: δεν στέλνεται πραγματικά)' : ''}.`) : 'Διαλέξτε πελάτη από τη λίστα για να σταλεί αίτημα κριτικής.'; };
+  let t;
+  $('rcName').oninput = () => {
+    picked = null; hint(); clearTimeout(t); const q = $('rcName').value.trim();
+    if (q.length < 2) { $('rcSug').innerHTML = ''; return; }
+    t = setTimeout(async () => {
+      const { data } = await sb.from('contacts').select('id,name,phone,opted_out').eq('clinic_id', c.id).ilike('name', `%${q}%`).limit(5);
+      $('rcSug').innerHTML = (data || []).map((k) => `<button data-id="${k.id}"><b>${esc(k.name)}</b>&nbsp;· ${esc(prettyPhone(k.phone))}</button>`).join('');
+      $('rcSug').onclick = (e) => { const b = e.target.closest('button'); if (!b) return; picked = data.find((k) => k.id === b.dataset.id); $('rcName').value = picked.name; $('rcSug').innerHTML = ''; hint(); };
+    }, 200);
+  };
+  $('rcInv').onchange = () => { $('rcInvBox').classList.toggle('hide', !$('rcInv').checked); $('rcGo').lastChild.textContent = $('rcInv').checked ? 'Έκδοση τιμολογίου' : 'Έκδοση απόδειξης'; };
+  $('rcGo').onclick = async () => {
+    const amount = Number(String($('rcAmt').value).replace(',', '.')), description = $('rcDesc').value.trim();
+    if (!(amount > 0)) { toast('Γράψτε το ποσό.', 'alert'); $('rcAmt').focus(); return; }
+    if (!description) { toast('Γράψτε περιγραφή.', 'alert'); return; }
+    const b = $('rcGo'); b.disabled = true;
+    const j = await mdCall({ action: 'issue', kind: $('rcInv').checked ? 'invoice' : 'receipt', amount, description, payment_method: $('rcPay').value, customer_name: $('rcName').value.trim(), contact_id: picked?.id || null, counterpart_vat: $('rcCvat').value, counterpart_name: $('rcCname').value.trim() }).catch((e) => ({ error: e.message }));
+    b.disabled = false;
+    if (!j.receipt) return toast(j.error || 'Η απόδειξη δεν εκδόθηκε.', 'alert');
+    localStorage.setItem('rv_rc_desc_' + c.id, description);
+    let asked = 0;
+    if (j.ok && $('rcRev').checked && picked && !picked.opted_out) { try { asked = await queueMessages('review', [picked], c.review_template); } catch {} }
+    $('sheet').close();
+    toast(j.ok ? `Εκδόθηκε η ${j.receipt.number} και διαβιβάστηκε στο myDATA.${asked ? ' Μπήκε και αίτημα κριτικής.' : ''}` : `Η ${j.receipt.number} εκδόθηκε αλλά ΔΕΝ διαβιβάστηκε: ${j.error}`, j.ok ? 'check' : 'alert');
+    viewReceipts();
+  };
+}
+function openReceiptView(r) {
+  if (!r) return;
+  const sent = r.mydata_status === 'sent', live = r.status === 'issued';
+  sheetShell(`${r.kind === 'invoice' ? 'Τιμολόγιο' : 'Απόδειξη'} ${esc(r.number)}`, `${new Date(r.issued_at).toLocaleString('el-GR', { dateStyle: 'long', timeStyle: 'short' })}${r.env === 'sandbox' ? ' · δοκιμαστικό' : ''}`,
+    `<div class="rcard" style="background:var(--bg)"><div><b>${esc(r.customer_name || r.counterpart_name || 'Πελάτης')}</b><p>${esc(r.description)} · ${PAY[r.payment_method] || ''}${r.counterpart_vat ? ' · ΑΦΜ ' + esc(r.counterpart_vat) : ''}</p>
+      <p>Καθαρό ${eur(Number(r.net))} · ΦΠΑ ${Number(r.vat_rate)}% ${eur(Number(r.vat))}</p></div><b style="font-size:20px">${eur(Number(r.gross))}</b></div>
+    ${r.status === 'void' ? `<p class="hint">Ακυρωμένη${r.cancel_mark ? ' στο myDATA (ΜΑΡΚ ακύρωσης ' + esc(r.cancel_mark) + ')' : ''}.</p>` : sent ? `<p class="hint">ΜΑΡΚ ${esc(r.mark)}${r.qr_url ? ` · <a href="${esc(r.qr_url)}" target="_blank" rel="noopener">Προβολή στην ΑΑΔΕ</a>` : ''}</p>` : `<p class="hint" style="color:var(--red)">Δεν διαβιβάστηκε: ${esc(r.mydata_error || 'άγνωστο σφάλμα')}</p>`}
+    <div class="row" style="margin-top:16px">${live && !sent ? `<button class="gold" id="rvRetry">Διαβίβαση ξανά</button>` : ''}${live ? `<button class="ghost" id="rvVoid">Ακύρωση</button>` : ''}</div>`);
+  const run = async (action, okMsg, btn) => {
+    btn.disabled = true; const j = await mdCall({ action, receiptId: r.id }).catch((e) => ({ error: e.message })); btn.disabled = false;
+    if (!j.ok) return toast(j.error || 'Δεν ολοκληρώθηκε.', 'alert');
+    $('sheet').close(); toast(okMsg); viewReceipts();
+  };
+  if ($('rvRetry')) $('rvRetry').onclick = () => run('retry', 'Διαβιβάστηκε στο myDATA.', $('rvRetry'));
+  if ($('rvVoid')) { let armed = 0; $('rvVoid').onclick = () => { if (Date.now() - armed > 6000) { armed = Date.now(); $('rvVoid').textContent = 'Πατήστε ξανά για ακύρωση'; return; } run('cancel', 'Ακυρώθηκε.', $('rvVoid')); }; }
+}
+// Astra: άνοιγμα/κλείσιμο πρόσθετων ανά κλινική
+function openAddonsSheet(c, after) {
+  sheetShell('Πρόσθετα', `Για την ${esc(c.name)}. Ό,τι είναι κλειστό, η κλινική το βλέπει κλειδωμένο με κουμπί «Θέλω να το ενεργοποιήσω».`,
+    Object.entries(ADDONS).map(([k, a]) => `<label class="switch big"><input type="checkbox" data-k="${k}" ${c.addons?.[k] ? 'checked' : ''}>${a.name}</label><p class="hint">${a.sub}${c.addon_requests?.[k] ? ` <b>Το ζήτησε ${ago(c.addon_requests[k])}.</b>` : ''}</p>`).join('')
+    + `<button class="gold" id="adSave" style="width:100%;margin-top:20px;min-height:50px">Αποθήκευση</button>`);
+  $('adSave').onclick = async () => {
+    const addons = { ...(c.addons || {}) }, req = { ...(c.addon_requests || {}) };
+    $('sheet').querySelectorAll('input[data-k]').forEach((i) => { addons[i.dataset.k] = i.checked; if (i.checked) delete req[i.dataset.k]; });
+    const { error } = await sb.from('clinics').update({ addons, addon_requests: req }).eq('id', c.id);
+    if (error) return toast(error.message, 'alert');
+    for (const x of [c, state.clinics.find((y) => y.id === c.id)]) if (x) Object.assign(x, { addons, addon_requests: req });
+    $('sheet').close(); toast('Αποθηκεύτηκε.'); after && after();
+  };
+}
+
 function viewSettings() {
   const c = state.clinic;
   skyHead('Ρυθμίσεις', 'Πώς εμφανίζεται η κλινική στον πελάτη: όνομα, χρώμα, λογότυπο και τα μηνύματα που στέλνετε.');
