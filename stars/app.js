@@ -49,6 +49,7 @@ const P = {
   plus: '<path d="M12 5v14M5 12h14"/>',
   tasks: '<path d="M4 6.5l1.5 1.5L8 5.5M4 12.5l1.5 1.5L8 11.5M4 18.5l1.5 1.5L8 17.5M11.5 7h8.5M11.5 13h8.5M11.5 19h8.5"/>',
   team: '<circle cx="8.5" cy="8.5" r="3"/><circle cx="16.8" cy="9.5" r="2.4"/><path d="M2.5 19.5c.6-3.2 3-5 6-5s5.4 1.8 6 5M15.5 14.6c3 0 5 1.6 6 4.4"/>',
+  leads: '<path d="M3.5 5h17l-6.5 7.5v6l-4 2v-8z"/>',
   form: '<rect x="5" y="4.5" width="14" height="16" rx="2"/><path d="M9 3h6v3H9zM9 11h6M9 15h4"/>',
   logout: '<path d="M14 4h4.5A1.5 1.5 0 0 1 20 5.5v13a1.5 1.5 0 0 1-1.5 1.5H14"/><path d="M10 16.5 5.5 12 10 7.5M5.5 12H15"/>',
   qr: '<rect x="3.5" y="3.5" width="6.5" height="6.5" rx="1"/><rect x="14" y="3.5" width="6.5" height="6.5" rx="1"/><rect x="3.5" y="14" width="6.5" height="6.5" rx="1"/><path d="M14 14h2.5v2.5H14zM18 18h2.5v2.5H18zM14 20.5h1M20.5 14v1"/>',
@@ -79,7 +80,7 @@ function starField(el, n = 14) {
 }
 
 const TABS = [
-  ['overview', 'Σύνοψη', 'overview'], ['reviews', 'Κριτικές', 'reviews'], ['google', 'Google', 'google'], ['contacts', 'Πελάτες', 'contacts'], ['calendar', 'Ραντεβού', 'calendar'], ['forms', 'Φόρμες', 'form'], ['tasks', 'Εργασίες', 'tasks'], ['team', 'Ομάδα', 'team'],
+  ['overview', 'Σύνοψη', 'overview'], ['reviews', 'Κριτικές', 'reviews'], ['google', 'Google', 'google'], ['contacts', 'Πελάτες', 'contacts'], ['calendar', 'Ραντεβού', 'calendar'], ['forms', 'Φόρμες', 'form'], ['tasks', 'Εργασίες', 'tasks'], ['team', 'Ομάδα', 'team'], ['leads', 'Leads', 'leads'],
   ['reactivation', 'Επαναφορά', 'reactivation'], ['email', 'Email', 'mail'], ['receipts', 'Αποδείξεις', 'receipt'], ['addons', 'Πρόσθετα', 'grid'], ['settings', 'Ρυθμίσεις', 'settings'],
 ];
 // Μέσα στο Astra HQ (καρτέλα «astra stars») η σελίδα φορτώνει ως /stars/?embed=1: χωρίς πλαϊνή στήλη, λογότυπο και αποσύνδεση
@@ -250,7 +251,7 @@ function render() {
   $('fab').classList.toggle('hide', state.tab === 'settings' || state.tab === 'admin'); // στις ρυθμίσεις κάτω δεξιά είναι η «Αποθήκευση»
   if (state.tab === 'admin' && !state.isAdmin) state.tab = 'overview';
   $('app').classList.toggle('home', state.tab === 'admin');
-  ({ overview: viewOverview, reviews: viewReviews, contacts: viewContacts, reactivation: viewReactivation, settings: viewSettings, admin: viewAdmin, google: viewGoogle, email: viewEmail, receipts: viewReceipts, calendar: viewCalendar, forms: viewForms, tasks: viewTasks, team: viewTeam, addons: viewAddons })[state.tab]();
+  ({ overview: viewOverview, reviews: viewReviews, contacts: viewContacts, reactivation: viewReactivation, settings: viewSettings, admin: viewAdmin, google: viewGoogle, email: viewEmail, receipts: viewReceipts, calendar: viewCalendar, forms: viewForms, tasks: viewTasks, team: viewTeam, leads: viewLeads, addons: viewAddons })[state.tab]();
   live();
 }
 
@@ -1539,6 +1540,7 @@ const ADDONS = {
   records: { name: 'Καρτέλα ασθενή', icon: 'folder', tab: 'contacts', sub: 'Ιστορικό ανά πελάτη: στοιχεία, αλλεργίες, σημειώσεις επίσκεψης (SOAP) με υπογραφή, συγκαταθέσεις και χρονολόγιο.' },
   forms: { name: 'Φόρμες', icon: 'form', sub: 'Ιστορικό πρώτης επίσκεψης, φύλλο επίσκεψης και επανέλεγχος με τα δικά σας πεδία. Κάθε συμπλήρωση μένει στην καρτέλα του πελάτη.' },
   tasks: { name: 'Εργασίες', icon: 'tasks', sub: 'Μία λίστα με ό,τι περιμένει ενέργεια: δικές σας εργασίες με προθεσμία και ανάθεση, μαζί με κριτικές, ραντεβού, σημειώσεις και αποδείξεις που ζητούν προσοχή.' },
+  leads: { name: 'Leads', icon: 'leads', sub: 'Όσοι ενδιαφέρθηκαν και δεν έχουν κλείσει ακόμα: στάδια επικοινωνίας, υπενθύμιση για το επόμενο τηλέφωνο, μετατροπή σε πελάτη και ραντεβού.' },
   team: { name: 'Ομάδα', icon: 'team', sub: 'Το προσωπικό της κλινικής: θέσεις, υπηρεσίες ανά μέλος και ανάθεση ραντεβού και εργασιών στον καθένα.' },
   receipts: { name: 'Αποδείξεις & myDATA', icon: 'receipt', sub: 'Απόδειξη σε 10 δευτερόλεπτα, διαβίβαση στην ΑΑΔΕ και αίτημα κριτικής με το ίδιο πάτημα.' },
 };
@@ -1837,8 +1839,9 @@ function openApptForm(a, pre = {}) {
           const { data: ex } = await sb.from('contacts').select('id,name,phone').eq('clinic_id', c.id).eq('phone', phone).maybeSingle();
           if (ex) contact = ex; else { const { data, error } = await sb.from('contacts').insert({ clinic_id: c.id, name, phone, source: 'calendar' }).select().single(); if (error) throw error; contact = data; }
         }
-        const { error } = await sb.from('appointments').insert({ ...row, clinic_id: c.id, contact_id: contact?.id || null, customer_name: contact?.name || name });
+        const { data: made, error } = await sb.from('appointments').insert({ ...row, clinic_id: c.id, contact_id: contact?.id || null, customer_name: contact?.name || name }).select('id,start_at').single();
         if (error) throw error;
+        if (pre.onSaved) await pre.onSaved(made);
       }
       cal.date = dISO(start); $('sheet').close(); toast(a ? 'Το ραντεβού άλλαξε.' : 'Το ραντεβού μπήκε.'); render();
     } catch (e) { b.disabled = false; toast(e.message || 'Δεν αποθηκεύτηκε.', 'alert'); }
@@ -2212,7 +2215,7 @@ function openFormTemplate(t) {
 // Μία λίστα με ό,τι περιμένει ενέργεια: οι δικές σας εργασίες και όσα βγάζουν μόνες τους οι άλλες ενότητες (κριτικές, ραντεβού, σημειώσεις, αποδείξεις).
 const TPRI = { urgent: ['Επείγον', 'bad'], high: ['Υψηλή', 'gold'], normal: ['Κανονική', ''], low: ['Χαμηλή', ''] };
 const TBUCKET = { now: 'Άμεσα', today: 'Σήμερα', week: 'Αυτή την εβδομάδα', later: 'Αργότερα' };
-const TKIND = { task: ['Εργασία', 'tasks'], review: ['Κριτική', 'reviews'], appt: ['Ραντεβού', 'calendar'], note: ['Σημείωση', 'folder'], receipt: ['Απόδειξη', 'receipt'] };
+const TKIND = { task: ['Εργασία', 'tasks'], review: ['Κριτική', 'reviews'], appt: ['Ραντεβού', 'calendar'], note: ['Σημείωση', 'folder'], receipt: ['Απόδειξη', 'receipt'], lead: ['Lead', 'leads'] };
 const tk = { filter: 'all', tasks: [], queue: [], members: [] };
 function dueLabel(d) {
   const t = new Date(d), n = new Date(), day = (x) => new Date(x.getFullYear(), x.getMonth(), x.getDate()).getTime(), diff = Math.round((day(t) - day(n)) / 86400000);
@@ -2229,13 +2232,14 @@ function taskBucket(it) {
 }
 async function loadTaskQueue() {
   const c = state.clinic, none = Promise.resolve({ data: [] }), now = new Date().toISOString(), soon = new Date(Date.now() + 86400000).toISOString();
-  const [{ data: T, error }, { data: R }, { data: A }, { data: N }, { data: RC }, { data: TM }] = await Promise.all([
+  const [{ data: T, error }, { data: R }, { data: A }, { data: N }, { data: RC }, { data: TM }, { data: LD }] = await Promise.all([
     sb.from('tasks').select('*, contacts(id,name)').eq('clinic_id', c.id).order('created_at', { ascending: false }).limit(500),
     sb.from('messages').select('id,rating,comment,rated_at,contacts(name)').eq('clinic_id', c.id).lte('rating', 3).is('handled_at', null).order('rated_at', { ascending: false }).limit(50),
     c.addons?.calendar ? sb.from('appointments').select('id,title,start_at,status,customer_name,contact_id,contacts(name)').eq('clinic_id', c.id).in('status', ['pending', 'confirmed']).lt('start_at', soon).order('start_at').limit(100) : none,
     c.addons?.records ? sb.from('clinical_notes').select('id,contact_id,kind,created_at,contacts(name)').eq('clinic_id', c.id).eq('status', 'draft').order('created_at').limit(100) : none,
     c.addons?.receipts ? sb.from('receipts').select('id,number,gross,issued_at').eq('clinic_id', c.id).eq('status', 'issued').neq('mydata_status', 'sent').order('issued_at').limit(50) : none,
     c.addons?.team ? sb.from('team_members').select('id,name,active').eq('clinic_id', c.id).order('name') : none,
+    c.addons?.leads ? sb.from('leads').select('id,name,interest,stage,next_at,created_at').eq('clinic_id', c.id).in('stage', ['new', 'contacted', 'thinking', 'callback']).limit(300) : none,
   ]);
   if (error) throw error;
   tk.tasks = T || []; tk.members = (TM || []).filter((m) => m.active);
@@ -2247,6 +2251,7 @@ async function loadTaskQueue() {
   }
   for (const n of N || []) q.push({ kind: 'note', id: n.id, title: 'Ανυπόγραφη σημείωση', sub: `Προσχέδιο από ${dm(n.created_at)}`, priority: 'normal', due: null, name: n.contacts?.name, contact: n.contact_id, bucket: Date.now() - new Date(n.created_at) > 2 * 86400000 ? 'today' : 'week' });
   for (const r of RC || []) q.push({ kind: 'receipt', id: r.id, title: `Απόδειξη ${r.number} χωρίς διαβίβαση`, sub: `${eur(Number(r.gross))} · ${dm(r.issued_at)}`, priority: 'high', due: null });
+  for (const l of LD || []) if (leadDue(l)) q.push({ kind: 'lead', id: l.id, title: l.stage === 'new' ? 'Νέο lead χωρίς επικοινωνία' : 'Lead που θέλει τηλέφωνο', sub: l.interest || '', priority: 'normal', due: l.next_at, name: l.name, bucket: l.next_at ? null : 'today' });
   const rank = { urgent: 0, high: 1, normal: 2, low: 3 };
   tk.queue = q.map((it) => ({ ...it, b: it.bucket || taskBucket(it) })).sort((a, b) => rank[a.priority] - rank[b.priority] || String(a.due || '9').localeCompare(String(b.due || '9')));
 }
@@ -2293,6 +2298,7 @@ async function viewTasks() {
     else if (kind === 'appt') { cal.date = dISO(new Date(it.date)); cal.mode = 'day'; state.tab = 'calendar'; }
     else if (kind === 'note') return openPatient(it.contact);
     else if (kind === 'receipt') state.tab = 'receipts';
+    else if (kind === 'lead') { ld.view = 'open'; state.tab = 'leads'; }
     render(); scrollTo(0, 0);
   };
 }
@@ -2401,6 +2407,157 @@ function openMember(m, sv = []) {
     if ($('tmDel').dataset.armed !== '1') { $('tmDel').dataset.armed = '1'; $('tmDel').textContent = 'Πατήστε ξανά για διαγραφή'; return; }
     const { error } = await sb.from('team_members').delete().eq('id', m.id); if (error) return toast(error.message, 'alert');
     $('sheet').close(); toast('Το μέλος διαγράφηκε. Τα ραντεβού του έμειναν χωρίς ανάθεση.'); viewTeam();
+  };
+}
+
+// ---------- Leads (πρόσθετο· μεταφορά από το ClinicBrain Medical OS) ----------
+// Ενδιαφερόμενοι που δεν έχουν γίνει ακόμα πελάτες: στάδια επικοινωνίας, σημειώσεις, μετατροπή σε πελάτη και ραντεβού.
+// Καταχώριση με το χέρι. Δεν στέλνει μηνύματα και δεν τραβά leads από διαφημίσεις ή φόρμες.
+const LSTAGE = { new: ['Νέο', 'gold'], contacted: ['Σε επικοινωνία', ''], thinking: ['Το σκέφτεται', ''], callback: ['Να ξανακαλέσουμε', 'gold'], booked: ['Με ραντεβού', 'ok'], won: ['Έγινε πελάτης', 'ok'], lost: ['Χάθηκε', 'bad'] };
+const LOPEN = ['new', 'contacted', 'thinking', 'callback', 'booked'];
+const LSRC = { phone: 'Τηλέφωνο', walkin: 'Πέρασε από την κλινική', website: 'Ιστοσελίδα', facebook: 'Facebook', instagram: 'Instagram', google: 'Google', referral: 'Σύσταση', other: 'Άλλο' };
+const ld = { view: 'open', leads: [], members: [], appts: {} };
+const leadDue = (l) => LOPEN.includes(l.stage) && l.stage !== 'booked' && (l.stage === 'new' || (l.next_at && new Date(l.next_at) <= endOfToday()));
+function endOfToday() { const e = new Date(); e.setHours(23, 59, 59, 999); return e; }
+async function viewLeads() {
+  const c = state.clinic;
+  skyHead('Leads', 'Όσοι ενδιαφέρθηκαν και δεν έχουν γίνει ακόμα πελάτες: σε ποιο στάδιο είναι ο καθένας και ποιος θέλει τηλέφωνο σήμερα.');
+  if (!c.addons?.leads) return lockedAddon('leads');
+  $('view').innerHTML = `<div class="panel"><div class="skel" style="height:220px"></div></div>`;
+  const [{ data: L, error }, { data: TM }] = await Promise.all([
+    sb.from('leads').select('*').eq('clinic_id', c.id).order('created_at', { ascending: false }).limit(1000),
+    c.addons?.team ? sb.from('team_members').select('id,name,active').eq('clinic_id', c.id).order('name') : Promise.resolve({ data: [] }),
+  ]);
+  if (state.tab !== 'leads' || state.clinic.id !== c.id) return;
+  if (error) { $('view').innerHTML = `<section class="panel"><p class="hint">Δεν φόρτωσαν τα leads: ${esc(error.message)}</p></section>`; return; }
+  ld.leads = L || []; ld.members = (TM || []).filter((m) => m.active); ld.appts = {};
+  const apIds = ld.leads.filter((l) => l.stage === 'booked' && l.appointment_id).map((l) => l.appointment_id);
+  if (apIds.length && c.addons?.calendar) { const { data: AP } = await sb.from('appointments').select('id,start_at,status').in('id', apIds); for (const a of AP || []) ld.appts[a.id] = a; if (state.tab !== 'leads' || state.clinic.id !== c.id) return; }
+  const open = ld.leads.filter((l) => LOPEN.includes(l.stage)), due = open.filter(leadDue);
+  const since = Date.now() - 30 * 86400000, closed = ld.leads.filter((l) => !LOPEN.includes(l.stage) && new Date(l.stage_at) >= since);
+  const won = closed.filter((l) => l.stage === 'won'), pipe = open.reduce((s, l) => s + Number(l.value || 0), 0);
+  const card = (l) => { const late = l.next_at && new Date(l.next_at) < new Date() && l.stage !== 'booked'; return `<button class="ld-card" data-id="${l.id}"><b>${esc(l.name)}</b>${l.interest ? `<span class="ld-what">${esc(l.interest)}</span>` : ''}
+    <span class="tk-meta"><span class="chip">${LSRC[l.source]}</span>${l.value != null ? `<span class="chip">${eur(Number(l.value))}</span>` : ''}${l.next_at && l.stage !== 'booked' ? `<span class="chip ${late ? 'bad' : 'gold'}">${dueLabel(l.next_at)}</span>` : ''}${l.assignee ? `<span class="chip">${ic('contacts')}${esc(l.assignee)}</span>` : ''}${leadApChip(l)}</span>
+    <small>${l.stage === 'new' ? 'Μπήκε ' + ago(l.created_at) : 'Στο στάδιο ' + ago(l.stage_at)}</small></button>`; };
+  const rowC = (l) => `<div class="tk-row" data-id="${l.id}"><span class="tk-ic ${l.stage === 'lost' ? 'bad' : ''}">${ic(l.stage === 'won' ? 'check' : 'x')}</span><div class="tk-main"><b>${esc(l.name)}</b><small>${[l.interest, LSRC[l.source], l.stage === 'lost' && l.lost_reason ? 'Λόγος: ' + l.lost_reason : '', dm(l.stage_at)].filter(Boolean).map(esc).join(' · ')}</small></div><div class="tk-acts"><button class="ghost sm">Άνοιγμα</button></div></div>`;
+  const list = ld.view === 'open' ? null : ld.leads.filter((l) => l.stage === ld.view);
+  const body = ld.view === 'open'
+    ? (open.length ? `<div class="ld-board">${LOPEN.map((s) => { const items = open.filter((l) => l.stage === s).sort((a, b) => String(a.next_at || '9').localeCompare(String(b.next_at || '9'))); return `<div class="ld-col"><h3>${LSTAGE[s][0]} <span class="faint num">${items.length}</span></h3>${items.map(card).join('') || '<p class="ld-none">Κανένας</p>'}</div>`; }).join('')}</div>`
+      : `<div class="empty">${ic('leads')}<b>Κανένας ενδιαφερόμενος ακόμα.</b><p>Κάθε φορά που κάποιος παίρνει τηλέφωνο ή γράφει και δεν κλείνει αμέσως ραντεβού, περάστε τον εδώ με το «Νέο lead». Έτσι δεν ξεχνιέται κανείς.</p></div>`)
+    : (list.length ? list.map(rowC).join('') : `<div class="empty">${ic('leads')}<b>${ld.view === 'won' ? 'Κανείς δεν έγινε πελάτης ακόμα.' : 'Κανένα χαμένο lead.'}</b></div>`);
+  $('view').innerHTML = `<div class="tiles">
+    <div class="tile ${due.length ? 'warn' : ''}"><span class="lb">Θέλουν τηλέφωνο σήμερα</span><b class="v">${due.length}</b><span class="d">${due.length ? `${open.filter((l) => l.stage === 'new').length} νέα χωρίς επικοινωνία` : 'κανείς δεν περιμένει'}</span></div>
+    <div class="tile"><span class="lb">Ανοιχτά leads</span><b class="v">${open.length}</b><span class="d">${pipe ? eur(pipe) + ' εκτιμώμενη αξία' : 'χωρίς εκτίμηση αξίας'}</span></div>
+    <div class="tile"><span class="lb">Με ραντεβού</span><b class="v">${open.filter((l) => l.stage === 'booked').length}</b><span class="d">περιμένουν να έρθουν</span></div>
+    <div class="tile"><span class="lb">Έγιναν πελάτες, 30 ημέρες</span><b class="v">${won.length}</b><span class="d">${closed.length ? `${Math.round((won.length / closed.length) * 100)}% από όσα έκλεισαν` : 'κανένα κλεισμένο ακόμα'}</span></div></div>
+  <section class="panel"><div class="panel-head"><div class="chips" id="ldChips">${[['open', 'Ανοιχτά', open.length], ['won', 'Έγιναν πελάτες', ld.leads.filter((l) => l.stage === 'won').length], ['lost', 'Χάθηκαν', ld.leads.filter((l) => l.stage === 'lost').length]].map(([k, l, n]) => `<button data-f="${k}" class="${ld.view === k ? 'on' : ''}">${l} <span class="n">${n}</span></button>`).join('')}</div>
+    <button class="gold sm" id="ldNew">${ic('plus')}Νέο lead</button></div><div id="ldBody">${body}</div></section>`;
+  $('ldChips').onclick = (e) => { const b = e.target.closest('button[data-f]'); if (b) { ld.view = b.dataset.f; viewLeads(); } };
+  $('ldNew').onclick = () => openLeadForm(null);
+  $('ldBody').onclick = (e) => { const b = e.target.closest('[data-id]'); if (b) openLead(ld.leads.find((l) => l.id === b.dataset.id)); };
+}
+const leadWho = () => state.user.email;
+function leadApChip(l) {
+  const a = l.stage === 'booked' ? ld.appts[l.appointment_id] : null; if (!a) return '';
+  if (a.status === 'completed') return '<span class="chip ok">Ήρθε στο ραντεβού</span>';
+  if (a.status === 'no_show' || a.status === 'cancelled') return `<span class="chip bad">${AST[a.status][0]}</span>`;
+  return `<span class="chip ${new Date(a.start_at) < new Date() ? 'bad' : 'ok'}">${ic('calendar')}${dm(a.start_at)} ${hm(a.start_at)}</span>`;
+}
+async function leadEvent(l, kind, body) { return sb.from('lead_events').insert({ clinic_id: l.clinic_id, lead_id: l.id, kind, body, created_name: leadWho() }); }
+function openLeadForm(l) {
+  const c = state.clinic, names = ld.members.map((m) => m.name);
+  sheetShell(l ? 'Αλλαγή στοιχείων' : 'Νέο lead', l ? '' : 'Κάποιος που ενδιαφέρθηκε και δεν έχει κλείσει ακόμα ραντεβού.',
+    `<label for="ldName">Ονοματεπώνυμο</label><input id="ldName" maxlength="120" placeholder="π.χ. Μαρία Παπαδοπούλου" value="${esc(l?.name || '')}">
+    <div class="grid2"><div><label for="ldPhone">Τηλέφωνο</label><input id="ldPhone" inputmode="tel" maxlength="20" placeholder="69Χ ΧΧΧ ΧΧΧΧ" value="${esc(prettyPhone(l?.phone || ''))}"></div>
+    <div><label for="ldEmail">Email</label><input id="ldEmail" type="email" maxlength="120" value="${esc(l?.email || '')}"></div>
+    <div><label for="ldSrc">Από πού ήρθε</label><select id="ldSrc">${Object.entries(LSRC).map(([k, v]) => `<option value="${k}" ${k === (l?.source || 'phone') ? 'selected' : ''}>${v}</option>`).join('')}</select></div>
+    <div><label for="ldVal">Εκτιμώμενη αξία (€)</label><input id="ldVal" inputmode="decimal" placeholder="Προαιρετικά" value="${l?.value ?? ''}"></div></div>
+    <label for="ldWhat">Τι ζήτησε</label><input id="ldWhat" maxlength="200" placeholder="π.χ. Laser αποτρίχωση, πρώτη επίσκεψη" value="${esc(l?.interest || '')}">
+    ${names.length || l?.assignee ? `<label for="ldWho">Ποιος το έχει</label><select id="ldWho"><option value="">Κανένας</option>${[...new Set([...names, ...(l?.assignee ? [l.assignee] : [])])].map((nm) => `<option ${nm === l?.assignee ? 'selected' : ''}>${esc(nm)}</option>`).join('')}</select>` : ''}
+    ${l ? '' : `<label for="ldNote">Σημείωση</label><textarea id="ldNote" placeholder="Τι είπε, τι τον ενδιαφέρει, τι τον κρατά"></textarea>`}
+    <button class="gold" id="ldGo" style="width:100%;margin-top:18px;min-height:50px">${l ? 'Αποθήκευση' : 'Καταχώριση'}</button>`);
+  $('ldGo').onclick = async () => {
+    const name = $('ldName').value.trim(); if (!name) { toast('Γράψτε το όνομα.', 'alert'); return $('ldName').focus(); }
+    const rawPh = $('ldPhone').value.trim(), phone = rawPh ? normPhone(rawPh) : '';
+    if (rawPh && !/^\+\d{10,15}$/.test(phone)) { toast('Το τηλέφωνο δεν φαίνεται σωστό.', 'alert'); return $('ldPhone').focus(); }
+    const email = $('ldEmail').value.trim(); if (email && !EMAIL_RE.test(email)) return toast('Το email δεν φαίνεται σωστό.', 'alert');
+    const vr = String($('ldVal').value).replace(',', '.').trim(), value = vr === '' ? null : Math.max(0, Number(vr) || 0);
+    const v = { name, phone, email, source: $('ldSrc').value, interest: $('ldWhat').value.trim(), value, ...($('ldWho') ? { assignee: $('ldWho').value } : {}) };
+    $('ldGo').disabled = true;
+    if (l) { const { error } = await sb.from('leads').update(v).eq('id', l.id); if (error) { $('ldGo').disabled = false; return toast(error.message, 'alert'); } Object.assign(l, v); toast('Αποθηκεύτηκε.'); if (state.tab === 'leads') viewLeads(); return openLead(l); }
+    const { data, error } = await sb.from('leads').insert({ ...v, clinic_id: c.id, created_name: leadWho() }).select().single();
+    if (error) { $('ldGo').disabled = false; return toast(error.message, 'alert'); }
+    const note = $('ldNote').value.trim(); await leadEvent(data, 'created', note);
+    $('sheet').close(); toast('Το lead μπήκε.'); ld.view = 'open'; if (state.tab === 'leads') viewLeads();
+  };
+}
+async function leadContact(l) { // ο ενδιαφερόμενος γίνεται πελάτης (ή βρίσκεται ο ήδη υπάρχων με το ίδιο τηλέφωνο)
+  if (l.contact_id) { const { data } = await sb.from('contacts').select('id,name,phone').eq('id', l.contact_id).maybeSingle(); if (data) return data; }
+  if (!l.phone) throw new Error('Για να γίνει πελάτης χρειάζεται τηλέφωνο. Προσθέστε το από το «Στοιχεία».');
+  const { data: ex } = await sb.from('contacts').select('id,name,phone').eq('clinic_id', l.clinic_id).eq('phone', l.phone).maybeSingle();
+  if (ex) return ex;
+  const { data, error } = await sb.from('contacts').insert({ clinic_id: l.clinic_id, name: l.name, phone: l.phone, email: l.email || '', source: 'lead' }).select('id,name,phone').single();
+  if (error) throw error; return data;
+}
+async function openLead(l) {
+  if (!l) return;
+  const c = state.clinic, closed = !LOPEN.includes(l.stage);
+  sheetShell(esc(l.name), `${LSRC[l.source]}${l.interest ? ' · ' + esc(l.interest) : ''}`,
+    `<div class="ld-facts">${l.phone ? `<a class="chip" href="tel:${esc(l.phone)}">${ic('phone')}${esc(prettyPhone(l.phone))}</a>` : '<span class="chip">Χωρίς τηλέφωνο</span>'}${l.email ? `<span class="chip">${ic('mail')}${esc(l.email)}</span>` : ''}${l.value != null ? `<span class="chip">${eur(Number(l.value))}</span>` : ''}${l.assignee ? `<span class="chip">${ic('contacts')}${esc(l.assignee)}</span>` : ''}<span class="chip ${LSTAGE[l.stage][1]}">${LSTAGE[l.stage][0]}</span><button class="ghost sm" id="ldEdit">Στοιχεία</button></div>
+    ${closed ? `${l.stage === 'lost' && l.lost_reason ? `<p class="soft" style="margin-top:12px">Λόγος: ${esc(l.lost_reason)}</p>` : ''}<div class="row" style="margin-top:14px">${l.stage === 'won' && l.contact_id && c.addons?.records ? '<button class="ghost" id="ldCard">Καρτέλα πελάτη</button>' : ''}<button class="ghost" id="ldReopen">Άνοιγμα ξανά</button></div>`
+      : `<label>Στάδιο</label><div class="chips" id="ldStage">${LOPEN.filter((s) => s !== 'booked' || l.stage === 'booked').map((s) => `<button data-s="${s}" class="${s === l.stage ? 'on' : ''}">${LSTAGE[s][0]}</button>`).join('')}</div>
+      <div class="grid2" id="ldNextBox"><div><label for="ldNextD">Επόμενη επικοινωνία</label><input id="ldNextD" type="date" value="${l.next_at ? dISO(new Date(l.next_at)) : ''}"></div><div><label for="ldNextT">Ώρα</label><input id="ldNextT" type="time" step="300" value="${l.next_at ? hm(l.next_at) : ''}"></div></div>
+      <div class="row" style="margin-top:16px">${c.addons?.calendar ? `<button class="gold" id="ldBook" style="flex:1;min-height:46px">${ic('calendar')}Κλείσιμο ραντεβού</button>` : ''}<button class="${c.addons?.calendar ? 'ghost' : 'gold'}" id="ldWon" style="${c.addons?.calendar ? '' : 'flex:1;min-height:46px'}">${ic('check')}Έγινε πελάτης</button><button class="ghost" id="ldLost">Χάθηκε</button></div>
+      <div id="ldLostBox" class="hide"><label for="ldWhy">Γιατί χάθηκε</label><input id="ldWhy" maxlength="200" placeholder="π.χ. Τιμή, πήγε αλλού, δεν απαντά"><button class="ghost" id="ldLostGo" style="margin-top:10px">Σημείωση ως χαμένο</button></div>`}
+    <label for="ldNoteNew" style="margin-top:20px">Ιστορικό επικοινωνίας</label>
+    <div class="row" style="flex-wrap:nowrap;align-items:stretch"><input id="ldNoteNew" maxlength="2000" placeholder="π.χ. Μίλησα, θα το δει με τον σύζυγο" style="flex:1"><button class="ghost" id="ldNoteGo">Προσθήκη</button></div>
+    <div id="ldLog" class="ld-log"><div class="skel" style="height:60px"></div></div>`);
+  const refresh = () => { if (state.tab === 'leads') viewLeads(); };
+  const upd = async (v, ev, msg) => {
+    const { error } = await sb.from('leads').update(v).eq('id', l.id); if (error) { toast(error.message, 'alert'); return false; }
+    Object.assign(l, v); if (ev) await leadEvent(l, ev[0], ev[1]); if (msg) toast(msg); refresh(); return true;
+  };
+  const log = async () => {
+    const { data } = await sb.from('lead_events').select('*').eq('lead_id', l.id).order('created_at', { ascending: false }).limit(100);
+    if (!$('ldLog')) return;
+    const K = { created: 'Καταχωρίστηκε', stage: 'Στάδιο', note: 'Σημείωση', call: 'Κλήση', converted: 'Μετατροπή' };
+    $('ldLog').innerHTML = (data || []).map((e) => `<div class="ld-ev"><b>${K[e.kind]}${e.body ? ': ' : ''}</b>${esc(e.body)}<small>${dm(e.created_at)} ${hm(e.created_at)}${e.created_name ? ' · ' + esc(e.created_name) : ''}</small></div>`).join('') || '<p class="hint">Καμία κίνηση ακόμα.</p>';
+  };
+  log();
+  $('ldEdit').onclick = () => openLeadForm(l);
+  $('ldNoteGo').onclick = async () => { const t = $('ldNoteNew').value.trim(); if (!t) return $('ldNoteNew').focus(); const { error } = await leadEvent(l, 'note', t); if (error) return toast(error.message, 'alert'); $('ldNoteNew').value = ''; log(); };
+  $('ldNoteNew').onkeydown = (e) => { if (e.key === 'Enter') $('ldNoteGo').click(); };
+  if (closed) {
+    $('ldReopen').onclick = async () => { if (await upd({ stage: 'contacted', lost_reason: '' }, ['stage', 'Άνοιξε ξανά'], 'Το lead άνοιξε ξανά.')) { ld.view = 'open'; refresh(); openLead(l); } };
+    if ($('ldCard')) $('ldCard').onclick = () => { $('sheet').close(); openPatient(l.contact_id); };
+    return;
+  }
+  const nextAt = () => { const d = $('ldNextD').value; if (!d) return null; const x = new Date(`${d}T${$('ldNextT').value || '10:00'}`); return isNaN(x) ? null : x.toISOString(); };
+  const saveNext = async () => { const n = nextAt(); if (n === l.next_at) return; if (await upd({ next_at: n }, ['note', n ? `Επόμενη επικοινωνία ${dm(n)} ${hm(n)}` : 'Χωρίς επόμενη επικοινωνία'])) log(); };
+  $('ldNextD').onchange = saveNext; $('ldNextT').onchange = saveNext;
+  $('ldStage').onclick = async (e) => {
+    const b = e.target.closest('button[data-s]'); if (!b || b.dataset.s === l.stage) return;
+    if (b.dataset.s === 'callback' && !nextAt()) { toast('Βάλτε πρώτα πότε να ξανακαλέσουμε.', 'alert'); return $('ldNextD').focus(); }
+    if (await upd({ stage: b.dataset.s }, ['stage', LSTAGE[b.dataset.s][0]])) { $('ldStage').querySelectorAll('button').forEach((x) => x.classList.toggle('on', x === b)); log(); }
+  };
+  $('ldLost').onclick = () => { $('ldLostBox').classList.toggle('hide'); $('ldWhy').focus(); };
+  $('ldLostGo').onclick = async () => { const why = $('ldWhy').value.trim(); if (await upd({ stage: 'lost', lost_reason: why, next_at: null }, ['stage', 'Χάθηκε' + (why ? ': ' + why : '')], 'Σημειώθηκε ως χαμένο.')) $('sheet').close(); };
+  $('ldWon').onclick = async () => {
+    $('ldWon').disabled = true;
+    try { const k = await leadContact(l); if (await upd({ stage: 'won', contact_id: k.id, next_at: null }, ['converted', 'Έγινε πελάτης'], 'Μπήκε στους Πελάτες.')) $('sheet').close(); }
+    catch (e) { toast(e.message || 'Δεν έγινε η μετατροπή.', 'alert'); }
+    if ($('ldWon')) $('ldWon').disabled = false;
+  };
+  if ($('ldBook')) $('ldBook').onclick = async () => {
+    $('ldBook').disabled = true;
+    try {
+      const k = l.phone ? await leadContact(l) : null;
+      if (!cal.services.length) { const { data } = await sb.from('services').select('*').eq('clinic_id', c.id).order('name'); cal.services = data || []; }
+      openApptForm(null, { contact: k || { name: l.name, phone: '' }, onSaved: async (ap) => {
+        await sb.from('leads').update({ stage: 'booked', appointment_id: ap.id, contact_id: k?.id || l.contact_id || null, next_at: null }).eq('id', l.id);
+        await leadEvent(l, 'converted', `Ραντεβού ${dm(ap.start_at)} ${hm(ap.start_at)}`);
+      } });
+    } catch (e) { toast(e.message || 'Δεν άνοιξε το ραντεβού.', 'alert'); if ($('ldBook')) $('ldBook').disabled = false; }
   };
 }
 
