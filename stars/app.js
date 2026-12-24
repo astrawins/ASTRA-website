@@ -49,6 +49,7 @@ const P = {
   plus: '<path d="M12 5v14M5 12h14"/>',
   tasks: '<path d="M4 6.5l1.5 1.5L8 5.5M4 12.5l1.5 1.5L8 11.5M4 18.5l1.5 1.5L8 17.5M11.5 7h8.5M11.5 13h8.5M11.5 19h8.5"/>',
   team: '<circle cx="8.5" cy="8.5" r="3"/><circle cx="16.8" cy="9.5" r="2.4"/><path d="M2.5 19.5c.6-3.2 3-5 6-5s5.4 1.8 6 5M15.5 14.6c3 0 5 1.6 6 4.4"/>',
+  ledger: '<path d="M4 20V4M4 20h16M8 16v-4M12 16V8M16 16v-6M20 16v-9"/>',
   leads: '<path d="M3.5 5h17l-6.5 7.5v6l-4 2v-8z"/>',
   form: '<rect x="5" y="4.5" width="14" height="16" rx="2"/><path d="M9 3h6v3H9zM9 11h6M9 15h4"/>',
   logout: '<path d="M14 4h4.5A1.5 1.5 0 0 1 20 5.5v13a1.5 1.5 0 0 1-1.5 1.5H14"/><path d="M10 16.5 5.5 12 10 7.5M5.5 12H15"/>',
@@ -81,7 +82,7 @@ function starField(el, n = 14) {
 
 const TABS = [
   ['overview', 'Σύνοψη', 'overview'], ['reviews', 'Κριτικές', 'reviews'], ['google', 'Google', 'google'], ['contacts', 'Πελάτες', 'contacts'], ['calendar', 'Ραντεβού', 'calendar'], ['forms', 'Φόρμες', 'form'], ['tasks', 'Εργασίες', 'tasks'], ['team', 'Ομάδα', 'team'], ['leads', 'Leads', 'leads'],
-  ['reactivation', 'Επαναφορά', 'reactivation'], ['email', 'Email', 'mail'], ['receipts', 'Αποδείξεις', 'receipt'], ['addons', 'Πρόσθετα', 'grid'], ['settings', 'Ρυθμίσεις', 'settings'],
+  ['reactivation', 'Επαναφορά', 'reactivation'], ['email', 'Email', 'mail'], ['receipts', 'Αποδείξεις', 'receipt'], ['accounting', 'Λογιστήριο', 'ledger'], ['addons', 'Πρόσθετα', 'grid'], ['settings', 'Ρυθμίσεις', 'settings'],
 ];
 // Μέσα στο Astra HQ (καρτέλα «astra stars») η σελίδα φορτώνει ως /stars/?embed=1: χωρίς πλαϊνή στήλη, λογότυπο και αποσύνδεση
 const EMBED = new URLSearchParams(location.search).get('embed') === '1';
@@ -251,7 +252,7 @@ function render() {
   $('fab').classList.toggle('hide', state.tab === 'settings' || state.tab === 'admin'); // στις ρυθμίσεις κάτω δεξιά είναι η «Αποθήκευση»
   if (state.tab === 'admin' && !state.isAdmin) state.tab = 'overview';
   $('app').classList.toggle('home', state.tab === 'admin');
-  ({ overview: viewOverview, reviews: viewReviews, contacts: viewContacts, reactivation: viewReactivation, settings: viewSettings, admin: viewAdmin, google: viewGoogle, email: viewEmail, receipts: viewReceipts, calendar: viewCalendar, forms: viewForms, tasks: viewTasks, team: viewTeam, leads: viewLeads, addons: viewAddons })[state.tab]();
+  ({ overview: viewOverview, reviews: viewReviews, contacts: viewContacts, reactivation: viewReactivation, settings: viewSettings, admin: viewAdmin, google: viewGoogle, email: viewEmail, receipts: viewReceipts, calendar: viewCalendar, forms: viewForms, tasks: viewTasks, team: viewTeam, leads: viewLeads, accounting: viewAccounting, addons: viewAddons })[state.tab]();
   live();
 }
 
@@ -1542,6 +1543,7 @@ const ADDONS = {
   tasks: { name: 'Εργασίες', icon: 'tasks', sub: 'Μία λίστα με ό,τι περιμένει ενέργεια: δικές σας εργασίες με προθεσμία και ανάθεση, μαζί με κριτικές, ραντεβού, σημειώσεις και αποδείξεις που ζητούν προσοχή.' },
   leads: { name: 'Leads', icon: 'leads', sub: 'Όσοι ενδιαφέρθηκαν και δεν έχουν κλείσει ακόμα: στάδια επικοινωνίας, υπενθύμιση για το επόμενο τηλέφωνο, μετατροπή σε πελάτη και ραντεβού.' },
   team: { name: 'Ομάδα', icon: 'team', sub: 'Το προσωπικό της κλινικής: θέσεις, υπηρεσίες ανά μέλος και ανάθεση ραντεβού και εργασιών στον καθένα.' },
+  accounting: { name: 'Λογιστήριο', icon: 'ledger', sub: 'Έξοδα με κατηγορίες, έσοδα, αποτέλεσμα και ΦΠΑ ανά μήνα, και ένα αρχείο έτοιμο για τον λογιστή.' },
   receipts: { name: 'Αποδείξεις & myDATA', icon: 'receipt', sub: 'Απόδειξη σε 10 δευτερόλεπτα, διαβίβαση στην ΑΑΔΕ και αίτημα κριτικής με το ίδιο πάτημα.' },
 };
 const PAY = { cash: 'Μετρητά', card: 'Κάρτα', transfer: 'Έμβασμα', iris: 'IRIS' };
@@ -2559,6 +2561,128 @@ async function openLead(l) {
       } });
     } catch (e) { toast(e.message || 'Δεν άνοιξε το ραντεβού.', 'alert'); if ($('ldBook')) $('ldBook').disabled = false; }
   };
+}
+
+// ---------- Λογιστήριο (πρόσθετο· μεταφορά από το ClinicBrain Medical OS) ----------
+// Έξοδα με κατηγορίες, έσοδα (αποδείξεις του πρόσθετου «Αποδείξεις» + χειροκίνητες καταχωρίσεις), εικόνα μήνα και αρχείο για τον λογιστή.
+// Δεν εκδίδει και δεν διαβιβάζει παραστατικά, και δεν στέλνει email: το αρχείο κατεβαίνει στη συσκευή.
+const XCATS = ['Αναλώσιμα', 'Στέγαση', 'Τηλεπικοινωνίες', 'Διαφήμιση', 'Εξοπλισμός', 'Μισθοδοσία', 'Λογιστικά & νομικά', 'Φόροι & εισφορές', 'Λοιπά'];
+const XRULES = [
+  ['Αναλώσιμα', ['αναλωσιμ', 'αναλώσιμ', 'γάντια', 'γαντια', 'μάσκες', 'μασκες', 'φαρμακ', 'ιατρικ', 'υγειονομικ', 'καθαρισ', 'χαρτικ', 'γραφικ']],
+  ['Στέγαση', ['ενοίκιο', 'ενοικιο', 'στέγασ', 'στεγασ', 'κοινόχρηστ', 'κοινοχρηστ', 'δεη', 'ρεύμα', 'ρευμα', 'εύδαπ', 'ευδαπ', 'ύδρευσ', 'υδρευσ', 'θέρμανσ', 'θερμανσ', 'ηλεκτρ']],
+  ['Τηλεπικοινωνίες', ['τηλεφων', 'κινητ', 'internet', 'ίντερνετ', 'cosmote', 'vodafone', 'nova', 'wind', 'σταθερ', 'τηλεπικοιν']],
+  ['Διαφήμιση', ['διαφήμισ', 'διαφημισ', 'meta', 'facebook', 'instagram', 'google', 'ads', 'προβολ', 'marketing', 'μάρκετινγκ']],
+  ['Εξοπλισμός', ['εξοπλισμ', 'μηχάνημα', 'μηχανημα', 'συσκευ', 'υπολογιστ', 'laptop', 'κρεβάτι', 'κρεβατι', 'έπιπλ', 'επιπλ', 'εκτυπωτ']],
+  ['Μισθοδοσία', ['μισθοδοσ', 'μισθ', 'αμοιβ', 'προσωπικ']],
+  ['Λογιστικά & νομικά', ['λογιστ', 'δικηγορ', 'συμβολαιογρ', 'νομικ']],
+  ['Φόροι & εισφορές', ['εφκα', 'ασφαλιστικ', 'εισφορ', 'φόρο', 'φορο', 'ααδε', 'ενφια', 'τέλος επιτηδ', 'φπα']],
+];
+function expenseGuess(vendor = '', doc = '') { const hay = `${vendor} ${doc}`.toLowerCase(); if (!hay.trim()) return ''; for (const [n, ws] of XRULES) if (ws.some((w) => hay.includes(w))) return n; return 'Λοιπά'; }
+const PAYX = { ...PAY, other: 'Άλλο' };
+const MONTHS_EL = ['Ιανουάριος', 'Φεβρουάριος', 'Μάρτιος', 'Απρίλιος', 'Μάιος', 'Ιούνιος', 'Ιούλιος', 'Αύγουστος', 'Σεπτέμβριος', 'Οκτώβριος', 'Νοέμβριος', 'Δεκέμβριος'];
+const acc = { tab: 'expenses', ym: dISO(new Date()).slice(0, 7), expenses: [], incomes: [], receipts: [] };
+const num2 = (v) => { let s = String(v ?? '').trim().replace(/\s|€/g, ''); if (s.includes(',')) s = s.replace(/\./g, '').replace(',', '.'); return s === '' ? NaN : Number(s); };
+const dShort = (iso) => { const [y, m, d] = String(iso).slice(0, 10).split('-'); return `${Number(d)}/${Number(m)}/${y.slice(2)}`; };
+function accRange() { const [y, m] = acc.ym.split('-').map(Number); const from = `${acc.ym}-01`, end = new Date(y, m, 0); return { y, m, from, to: dISO(end), fromTs: new Date(y, m - 1, 1).toISOString(), toTs: new Date(y, m, 1).toISOString() }; }
+async function viewAccounting() {
+  const c = state.clinic;
+  skyHead('Λογιστήριο', 'Τι μπήκε, τι βγήκε και τι μένει κάθε μήνα, με τα έξοδα ανά κατηγορία και ένα αρχείο έτοιμο για τον λογιστή.');
+  if (!c.addons?.accounting) return lockedAddon('accounting');
+  $('view').innerHTML = `<div class="panel"><div class="skel" style="height:220px"></div></div>`;
+  const R = accRange();
+  const [{ data: X, error }, { data: I, error: e2 }, { data: RC }] = await Promise.all([
+    sb.from('expenses').select('*').eq('clinic_id', c.id).gte('expense_date', R.from).lte('expense_date', R.to).order('expense_date', { ascending: false }).limit(2000),
+    sb.from('incomes').select('*').eq('clinic_id', c.id).gte('income_date', R.from).lte('income_date', R.to).order('income_date', { ascending: false }).limit(2000),
+    c.addons?.receipts ? sb.from('receipts').select('id,number,kind,issued_at,customer_name,counterpart_name,description,net,vat,gross,payment_method,env,mydata_status').eq('clinic_id', c.id).eq('status', 'issued').gte('issued_at', R.fromTs).lt('issued_at', R.toTs).order('issued_at', { ascending: false }).limit(2000) : Promise.resolve({ data: [] }),
+  ]);
+  if (state.tab !== 'accounting' || state.clinic.id !== c.id) return;
+  if (error || e2) { $('view').innerHTML = `<section class="panel"><p class="hint">Δεν φόρτωσε το λογιστήριο: ${esc((error || e2).message)}</p></section>`; return; }
+  acc.expenses = X || []; acc.incomes = I || []; acc.receipts = RC || [];
+  const sum = (a, f) => a.reduce((s, r) => s + Number(f(r) || 0), 0);
+  const inc = sum(acc.incomes, (r) => r.amount) + sum(acc.receipts, (r) => r.gross), incVat = sum(acc.incomes, (r) => r.vat_amount) + sum(acc.receipts, (r) => r.vat);
+  const exp = sum(acc.expenses, (r) => r.amount), expVat = sum(acc.expenses, (r) => r.vat_amount), res = inc - exp, vat = incVat - expVat;
+  const unsorted = acc.expenses.filter((x) => !x.category);
+  const cats = [...XCATS.map((n) => [n, sum(acc.expenses.filter((x) => x.category === n), (r) => r.amount)]), ['Αταξινόμητα', sum(unsorted, (r) => r.amount)]].filter(([, s]) => s > 0).sort((a, b) => b[1] - a[1]);
+  const xRow = (x) => { const g = x.category ? '' : expenseGuess(x.vendor, x.document_ref); return `<div class="ac-row ${x.category ? '' : 'un'}" data-x="${x.id}"><time>${dShort(x.expense_date)}</time><div class="tk-main"><b>${esc(x.vendor)}</b><small>${[x.document_ref || 'Χωρίς παραστατικό', PAYX[x.payment_method], x.notes].filter(Boolean).map(esc).join(' · ')}</small>${g ? `<button class="ghost sm ac-g" data-guess="${g}">Πρόταση: ${g}</button>` : ''}</div>
+    <select class="ac-cat" aria-label="Κατηγορία για ${esc(x.vendor)}"><option value="">Χωρίς κατηγορία</option>${XCATS.map((n) => `<option ${n === x.category ? 'selected' : ''}>${n}</option>`).join('')}</select>
+    <b class="num ac-amt">${eur(Number(x.amount))}</b><button class="ghost sm" data-edit>Αλλαγή</button></div>`; };
+  const iRows = [...acc.receipts.map((r) => ({ d: r.issued_at, t: r.customer_name || r.counterpart_name || 'Πελάτης', s: `${r.kind === 'invoice' ? 'Τιμολόγιο' : 'Απόδειξη'} ${r.number} · ${r.description}${r.env !== 'production' ? ' · δοκιμαστικό περιβάλλον' : ''}`, a: r.gross, rc: 1 })), ...acc.incomes.map((r) => ({ d: r.income_date, t: r.description, s: [r.customer_name, r.document_ref || 'Χωρίς παραστατικό', PAYX[r.payment_method]].filter(Boolean).join(' · '), a: r.amount, id: r.id }))].sort((a, b) => String(b.d).localeCompare(String(a.d)));
+  const body = acc.tab === 'expenses'
+    ? `${unsorted.length ? `<p class="ac-warn">${ic('alert')}<span><b>${unsorted.length} ${unsorted.length === 1 ? 'έξοδο χωρίς κατηγορία' : 'έξοδα χωρίς κατηγορία'}.</b> Βάλτε κατηγορία πριν δώσετε το αρχείο στον λογιστή.</span></p>` : ''}${acc.expenses.length ? acc.expenses.map(xRow).join('') : `<div class="empty">${ic('ledger')}<b>Κανένα έξοδο αυτόν τον μήνα.</b><p>Περάστε κάθε τιμολόγιο ή λογαριασμό με το «Νέο έξοδο». Η κατηγορία προτείνεται από το όνομα του προμηθευτή.</p></div>`}`
+    : acc.tab === 'incomes'
+      ? `${iRows.length ? iRows.map((r) => `<div class="ac-row" ${r.id ? `data-i="${r.id}"` : ''}><time>${dShort(r.d)}</time><div class="tk-main"><b>${esc(r.t)}</b><small>${esc(r.s)}</small></div>${r.rc ? '<span class="chip">Από τις Αποδείξεις</span>' : ''}<b class="num ac-amt">${eur(Number(r.a))}</b>${r.id ? '<button class="ghost sm" data-edit>Αλλαγή</button>' : ''}</div>`).join('') : `<div class="empty">${ic('ledger')}<b>Κανένα έσοδο αυτόν τον μήνα.</b><p>${c.addons?.receipts ? 'Οι αποδείξεις που εκδίδετε εμφανίζονται εδώ μόνες τους. Με το «Νέο έσοδο» περνάτε ό,τι εισπράξατε με άλλο παραστατικό.' : 'Περάστε τις εισπράξεις με το «Νέο έσοδο». Με το πρόσθετο «Αποδείξεις & myDATA» οι αποδείξεις μπαίνουν εδώ μόνες τους.'}</p></div>`}`
+      : `<div class="ac-check"><div class="${iRows.length ? 'ok' : ''}">${ic(iRows.length ? 'check' : 'alert')}<span><b>Έσοδα μήνα</b><small>${iRows.length} ${iRows.length === 1 ? 'εγγραφή' : 'εγγραφές'}, ${eur(inc)}</small></span></div>
+        <div class="${acc.expenses.length && !unsorted.length ? 'ok' : ''}">${ic(acc.expenses.length && !unsorted.length ? 'check' : 'alert')}<span><b>Έξοδα με κατηγορία</b><small>${acc.expenses.length - unsorted.length} από ${acc.expenses.length}${unsorted.length ? ' · βάλτε κατηγορία στα υπόλοιπα' : ''}</small></span></div>
+        ${c.addons?.receipts ? (() => { const p = acc.receipts.filter((r) => r.mydata_status !== 'sent').length; return `<div class="${p ? '' : 'ok'}">${ic(p ? 'alert' : 'check')}<span><b>Διαβίβαση αποδείξεων</b><small>${p ? `${p} χωρίς διαβίβαση στο myDATA` : 'όλες οι αποδείξεις του μήνα έχουν διαβιβαστεί'}</small></span></div>`; })() : ''}</div>
+        <p class="soft" style="margin:14px 0">Ένα αρχείο με όλα τα έσοδα και τα έξοδα του μήνα, που ανοίγει κατευθείαν στο Excel. Κατεβαίνει στη συσκευή σας και το στέλνετε εσείς στον λογιστή.</p>
+        <button class="gold" id="acCsv" ${iRows.length + acc.expenses.length ? '' : 'disabled'}>${ic('download')}Λήψη αρχείου ${MONTHS_EL[R.m - 1]} ${R.y}</button>`;
+  $('view').innerHTML = `<div class="ac-month"><button class="ghost sm" id="acPrev" aria-label="Προηγούμενος μήνας">‹</button><b>${MONTHS_EL[R.m - 1]} ${R.y}</b><button class="ghost sm" id="acNext" aria-label="Επόμενος μήνας" ${acc.ym >= dISO(new Date()).slice(0, 7) ? 'disabled' : ''}>›</button></div>
+  <div class="tiles">
+    <div class="tile"><span class="lb">Έσοδα</span><b class="v">${eur(inc)}</b><span class="d">${acc.receipts.length} αποδείξεις, ${acc.incomes.length} άλλες εγγραφές</span></div>
+    <div class="tile"><span class="lb">Έξοδα</span><b class="v">${eur(exp)}</b><span class="d">${acc.expenses.length} ${acc.expenses.length === 1 ? 'παραστατικό' : 'παραστατικά'}</span></div>
+    <div class="tile ${res < 0 ? 'warn' : ''}"><span class="lb">Αποτέλεσμα</span><b class="v">${eur(res)}</b><span class="d">έσοδα μείον έξοδα, με ΦΠΑ</span></div>
+    <div class="tile"><span class="lb">ΦΠΑ μήνα</span><b class="v">${eur(vat)}</b><span class="d">${eur(incVat)} εισπράξεων − ${eur(expVat)} εξόδων</span></div></div>
+  <div class="ac-grid"><section class="panel"><div class="panel-head"><div class="seg" id="acSeg">${[['expenses', 'Έξοδα'], ['incomes', 'Έσοδα'], ['file', 'Για τον λογιστή']].map(([k, l]) => `<button data-k="${k}" class="${acc.tab === k ? 'on' : ''}">${l}</button>`).join('')}</div><span style="flex:1"></span>
+    ${acc.tab === 'incomes' ? `<button class="gold sm" id="acNewI">${ic('plus')}Νέο έσοδο</button>` : `<button class="gold sm" id="acNewX">${ic('plus')}Νέο έξοδο</button>`}</div><div id="acBody">${body}</div></section>
+  <section class="panel"><h2 style="font-size:17px">Έξοδα ανά κατηγορία</h2>${cats.length ? `<div class="ac-cats">${cats.map(([n, s]) => `<div class="${n === 'Αταξινόμητα' ? 'un' : ''}"><span>${n}</span><b class="num">${eur(s)}</b><i style="width:${Math.max(3, Math.round((s / exp) * 100))}%"></i></div>`).join('')}</div>` : '<p class="hint" style="margin-top:10px">Δεν υπάρχουν έξοδα αυτόν τον μήνα.</p>'}</section></div>`;
+  const shift = (n) => { const d = new Date(R.y, R.m - 1 + n, 1); acc.ym = dISO(d).slice(0, 7); viewAccounting(); };
+  $('acPrev').onclick = () => shift(-1); $('acNext').onclick = () => shift(1);
+  $('acSeg').onclick = (e) => { const b = e.target.closest('button[data-k]'); if (b) { acc.tab = b.dataset.k; viewAccounting(); } };
+  if ($('acNewX')) $('acNewX').onclick = () => openLedger('x', null); if ($('acNewI')) $('acNewI').onclick = () => openLedger('i', null);
+  if ($('acCsv')) $('acCsv').onclick = () => accCsv(R);
+  $('acBody').onclick = (e) => {
+    const rx = e.target.closest('[data-x]'), ri = e.target.closest('[data-i]');
+    if (rx && e.target.closest('[data-guess]')) return setCat(rx.dataset.x, e.target.closest('[data-guess]').dataset.guess);
+    if (rx && e.target.closest('[data-edit]')) return openLedger('x', acc.expenses.find((x) => x.id === rx.dataset.x));
+    if (ri && e.target.closest('[data-edit]')) return openLedger('i', acc.incomes.find((x) => x.id === ri.dataset.i));
+  };
+  $('acBody').onchange = (e) => { const s = e.target.closest('.ac-cat'), rx = e.target.closest('[data-x]'); if (s && rx) setCat(rx.dataset.x, s.value); };
+}
+async function setCat(id, category) { const { error } = await sb.from('expenses').update({ category }).eq('id', id); if (error) return toast(error.message, 'alert'); toast(category ? `Κατηγορία: ${category}` : 'Χωρίς κατηγορία'); viewAccounting(); }
+function openLedger(k, r) { // k: 'x' έξοδο, 'i' έσοδο
+  const c = state.clinic, X = k === 'x', today = dISO(new Date()); let touched = !!r;
+  sheetShell(r ? (X ? 'Αλλαγή εξόδου' : 'Αλλαγή εσόδου') : (X ? 'Νέο έξοδο' : 'Νέο έσοδο'), X ? '' : 'Για εισπράξεις που δεν βγήκαν από τις Αποδείξεις του Astra Stars.',
+    `<label for="lgName">${X ? 'Προμηθευτής' : 'Περιγραφή'}</label><input id="lgName" maxlength="${X ? 160 : 200}" placeholder="${X ? 'π.χ. Ιατρικά αναλώσιμα ΑΕ' : 'π.χ. Εισπράξεις ημέρας, συνεργασία με ασφαλιστική'}" value="${esc((X ? r?.vendor : r?.description) || '')}">
+    <div class="grid2"><div><label for="lgAmt">Ποσό με ΦΠΑ (€)</label><input id="lgAmt" inputmode="decimal" placeholder="0,00" value="${r ? String(r.amount).replace('.', ',') : ''}"></div>
+    <div><label for="lgVat">Από αυτά ΦΠΑ (€)</label><input id="lgVat" inputmode="decimal" placeholder="0,00" value="${r && Number(r.vat_amount) ? String(r.vat_amount).replace('.', ',') : ''}"></div>
+    <div><label for="lgDate">Ημερομηνία</label><input id="lgDate" type="date" max="${today}" value="${(X ? r?.expense_date : r?.income_date) || (acc.ym === today.slice(0, 7) ? today : accRange().to)}"></div>
+    <div><label for="lgDoc">Παραστατικό</label><input id="lgDoc" maxlength="80" placeholder="π.χ. ΤΙΜ-1042" value="${esc(r?.document_ref || '')}"></div>
+    <div><label for="lgPay">Τρόπος πληρωμής</label><select id="lgPay">${Object.entries(PAYX).map(([p, l]) => `<option value="${p}" ${p === (r?.payment_method || (X ? 'transfer' : 'cash')) ? 'selected' : ''}>${l}</option>`).join('')}</select></div>
+    ${X ? `<div><label for="lgCat">Κατηγορία</label><select id="lgCat"><option value="">Χωρίς κατηγορία</option>${XCATS.map((n) => `<option ${n === r?.category ? 'selected' : ''}>${n}</option>`).join('')}</select></div>` : `<div><label for="lgWho">Πελάτης (προαιρετικά)</label><input id="lgWho" maxlength="120" value="${esc(r?.customer_name || '')}"></div>`}</div>
+    ${X ? `<p class="hint" id="lgHint">${r ? '' : 'Η κατηγορία προτείνεται από το όνομα του προμηθευτή.'}</p><label for="lgNotes">Σημείωση</label><input id="lgNotes" maxlength="300" value="${esc(r?.notes || '')}">` : ''}
+    <div class="row" style="margin-top:18px"><button class="gold" id="lgGo" style="flex:1;min-height:50px">Αποθήκευση</button>${r ? '<button class="ghost" id="lgDel">Διαγραφή</button>' : ''}</div>`);
+  if (X) {
+    $('lgCat').onchange = () => { touched = true; };
+    const g = () => { if (touched) return; const n = expenseGuess($('lgName').value, $('lgDoc').value); $('lgCat').value = n; $('lgHint').textContent = n ? `Πρόταση: ${n}. Αλλάξτε την αν χρειάζεται.` : 'Η κατηγορία προτείνεται από το όνομα του προμηθευτή.'; };
+    $('lgName').oninput = g; $('lgDoc').oninput = g;
+  }
+  const T = X ? 'expenses' : 'incomes';
+  $('lgGo').onclick = async () => {
+    const name = $('lgName').value.trim(); if (!name) { toast(X ? 'Γράψτε τον προμηθευτή.' : 'Γράψτε την περιγραφή.', 'alert'); return $('lgName').focus(); }
+    const amount = num2($('lgAmt').value); if (!(amount >= 0)) { toast('Γράψτε ένα έγκυρο ποσό.', 'alert'); return $('lgAmt').focus(); }
+    const vr = num2($('lgVat').value), vat = isNaN(vr) ? 0 : vr; if (vat < 0 || vat > amount) { toast('Ο ΦΠΑ δεν μπορεί να είναι μεγαλύτερος από το ποσό.', 'alert'); return $('lgVat').focus(); }
+    const date = $('lgDate').value || today;
+    const v = X ? { vendor: name, amount, vat_amount: vat, expense_date: date, document_ref: $('lgDoc').value.trim(), payment_method: $('lgPay').value, category: $('lgCat').value, notes: $('lgNotes').value.trim() }
+      : { description: name, amount, vat_amount: vat, income_date: date, document_ref: $('lgDoc').value.trim(), payment_method: $('lgPay').value, customer_name: $('lgWho').value.trim() };
+    $('lgGo').disabled = true;
+    const { error } = r ? await sb.from(T).update(v).eq('id', r.id) : await sb.from(T).insert({ ...v, clinic_id: c.id, created_name: state.user.email });
+    if (error) { $('lgGo').disabled = false; return toast(error.message, 'alert'); }
+    acc.ym = date.slice(0, 7); acc.tab = T; $('sheet').close(); toast(X ? 'Το έξοδο αποθηκεύτηκε.' : 'Το έσοδο αποθηκεύτηκε.'); if (state.tab === 'accounting') viewAccounting();
+  };
+  if ($('lgDel')) $('lgDel').onclick = async () => {
+    if ($('lgDel').dataset.armed !== '1') { $('lgDel').dataset.armed = '1'; $('lgDel').textContent = 'Πατήστε ξανά για διαγραφή'; return; }
+    const { error } = await sb.from(T).delete().eq('id', r.id); if (error) return toast(error.message, 'alert');
+    $('sheet').close(); toast('Διαγράφηκε.'); viewAccounting();
+  };
+}
+function accCsv(R) { // UTF-8 με BOM και «;», για να ανοίγει κατευθείαν στο ελληνικό Excel
+  const cell = (v) => { const s = String(v ?? ''); return /[;"\n\r]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s; }, n = (x) => (Number(x) || 0).toFixed(2).replace('.', ',');
+  const L = [['Τύπος', 'Αριθμός / Παραστατικό', 'Ημερομηνία', 'Αντισυμβαλλόμενος', 'Είδος / Κατηγορία', 'Τρόπος πληρωμής', 'Καθαρή αξία', 'ΦΠΑ', 'Σύνολο'].join(';')];
+  for (const r of acc.receipts) L.push(['Έσοδο', cell(r.number), dISO(new Date(r.issued_at)), cell(r.customer_name || r.counterpart_name), cell((r.kind === 'invoice' ? 'Τιμολόγιο' : 'Απόδειξη') + (r.env !== 'production' ? ' (δοκιμαστικό περιβάλλον)' : '')), PAYX[r.payment_method] || '', n(r.net), n(r.vat), n(r.gross)].join(';'));
+  for (const r of acc.incomes) L.push(['Έσοδο', cell(r.document_ref), r.income_date, cell(r.customer_name), cell(r.description), PAYX[r.payment_method], n(r.amount - r.vat_amount), n(r.vat_amount), n(r.amount)].join(';'));
+  for (const r of acc.expenses) L.push(['Έξοδο', cell(r.document_ref), r.expense_date, cell(r.vendor), cell(r.category || 'Αταξινόμητο'), PAYX[r.payment_method], n(r.amount - r.vat_amount), n(r.vat_amount), n(r.amount)].join(';'));
+  const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob(['\ufeff' + L.join('\r\n')], { type: 'text/csv;charset=utf-8' })); a.download = `logistis_${R.from}_${R.to}.csv`; document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 2000);
+  toast('Το αρχείο κατέβηκε.');
 }
 
 function viewSettings() {
