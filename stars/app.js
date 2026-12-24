@@ -1613,7 +1613,7 @@ async function viewReceipts() {
   <section class="panel">
     <div class="panel-head"><h2>Παραστατικά</h2>
       <div class="row">${cfg.env === 'sandbox' ? '<span class="chip gold">Δοκιμαστικό: χωρίς φορολογική ισχύ</span>' : ''}${failed ? `<span class="chip bad">${failed} χωρίς διαβίβαση</span>` : ''}
-      <button class="ghost sm" id="rcSet">${ic('settings')}Στοιχεία</button><button class="gold sm" id="rcNew">${ic('plus')}Νέα απόδειξη</button></div></div>
+      ${c.addons?.receipts_plus ? `<button class="ghost sm" id="rcMail">${ic('mail')}Email αποστολής</button>` : ''}<button class="ghost sm" id="rcSet">${ic('settings')}Στοιχεία</button><button class="gold sm" id="rcNew">${ic('plus')}Νέα απόδειξη</button></div></div>
     ${list.length ? `<div class="feed" id="rcList">${list.map((r) => `<div class="item" data-id="${r.id}" style="cursor:pointer"><span class="ava">${ic('receipt')}</span><div>
       <div class="who">${esc(r.customer_name || r.counterpart_name || 'Πελάτης')} <span class="chip">${esc(r.number)}</span> ${chip(r)}</div>
       <div class="meta">${new Date(r.issued_at).toLocaleString('el-GR', { dateStyle: 'short', timeStyle: 'short' })} · ${esc(r.description)} · ${PAY[r.payment_method] || ''}</div></div>
@@ -1621,6 +1621,7 @@ async function viewReceipts() {
     : `<div class="empty">${ic('receipt')}<b>Καμία απόδειξη ακόμα.</b><p>Πατήστε «Νέα απόδειξη» μόλις πληρώσει ο πελάτης.</p></div>`}</section>`;
   $('rcNew').onclick = () => openReceipt(cfg);
   $('rcSet').onclick = () => receiptSetup(cfg, false);
+  if ($('rcMail')) $('rcMail').onclick = openMailSender;
   if ($('rcList')) $('rcList').onclick = (e) => { const it = e.target.closest('.item'); if (it) openReceiptView(list.find((r) => r.id === it.dataset.id)); };
 }
 function receiptSetup(cfg, inline) {
@@ -1729,6 +1730,33 @@ function openReceipt(cfg, pre = {}) {
     toast(j.ok ? `Εκδόθηκε η ${j.receipt.number} και διαβιβάστηκε στο myDATA.${asked ? ' Μπήκε και αίτημα κριτικής.' : ''}${extra}` : `Η ${j.receipt.number} εκδόθηκε αλλά ΔΕΝ διαβιβάστηκε: ${j.error}`, j.ok ? 'check' : 'alert');
     render();
   };
+}
+// Από ποιο email φεύγουν οι αποδείξεις: η κλινική δηλώνει το δικό της και το επιβεβαιώνει με κωδικό που της έρχεται στο email
+async function openMailSender() {
+  sheetShell('Email αποστολής', 'Από ποια διεύθυνση φεύγουν οι αποδείξεις προς τους πελάτες σας.', `<div id="msBody"><div class="skel" style="height:120px"></div></div>`);
+  const st = await mdCall({ action: 'sender_status' }).catch((e) => ({ error: e.message }));
+  if (!$('sheet').open) return;
+  if (!st.ok) { $('msBody').innerHTML = `<p class="hint" style="color:var(--red)">${esc(st.error || 'Δεν φόρτωσε.')}</p>`; return; }
+  const draw = (s) => {
+    $('msBody').innerHTML = `
+    <p>${s.verified ? `<span class="chip ok">Επιβεβαιωμένο</span> Οι αποδείξεις φεύγουν από το <b>${esc(s.email)}</b>.` : `<span class="chip gold">Δεν έχει επιβεβαιωθεί</span> Οι αποδείξεις φεύγουν από το ${esc(st.fallback)} με το όνομα της κλινικής σας${s.email ? `, και οι απαντήσεις έρχονται στο ${esc(s.email)}` : ''}.`}</p>
+    <label for="msEmail" style="margin-top:14px">Το email σας</label>
+    <div class="row" style="flex-wrap:nowrap"><input id="msEmail" type="email" value="${esc(s.email || st.login || '')}" style="flex:1;min-width:0"><button class="ghost" id="msStart">${s.pending ? 'Νέος κωδικός' : 'Στείλε κωδικό'}</button></div>
+    <p class="hint">Θα σας έρθει email με 6ψήφιο κωδικό από το Brevo, την υπηρεσία που στέλνει τα email. Κοιτάξτε και στα ανεπιθύμητα.</p>
+    ${s.pending ? `<label for="msOtp" style="margin-top:14px">Κωδικός 6 ψηφίων</label><div class="row" style="flex-wrap:nowrap"><input id="msOtp" inputmode="numeric" maxlength="6" autocomplete="one-time-code" style="flex:1;min-width:0"><button class="gold" id="msVerify">Επιβεβαίωση</button></div>` : ''}`;
+    $('msStart').onclick = async () => {
+      const email = $('msEmail').value.trim().toLowerCase(); if (!EMAIL_RE.test(email)) { toast('Γράψτε σωστό email.', 'alert'); return; }
+      const b = $('msStart'); b.disabled = true; const j = await mdCall({ action: 'sender_start', email }).catch((e) => ({ error: e.message })); b.disabled = false;
+      if (!j.ok) return toast(j.error || 'Δεν στάλθηκε ο κωδικός.', 'alert');
+      state.clinic.email_reply_to = j.email; toast(j.verified ? 'Το email είναι ήδη επιβεβαιωμένο.' : 'Στάλθηκε κωδικός στο ' + j.email + '.'); draw(j); if ($('msOtp')) $('msOtp').focus();
+    };
+    if ($('msVerify')) $('msVerify').onclick = async () => {
+      const b = $('msVerify'); b.disabled = true; const j = await mdCall({ action: 'sender_verify', otp: $('msOtp').value }).catch((e) => ({ error: e.message })); b.disabled = false;
+      if (!j.ok) return toast(j.error || 'Δεν επιβεβαιώθηκε.', 'alert');
+      toast('Έτοιμο: οι αποδείξεις φεύγουν πλέον από το email σας.'); draw(j);
+    };
+  };
+  draw(st);
 }
 // Οι αποδείξεις ενός πελάτη, όταν η κλινική δεν έχει το πρόσθετο «Καρτέλα ασθενή»
 async function openContactReceipts(id) {
