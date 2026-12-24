@@ -51,6 +51,7 @@ const P = {
   team: '<circle cx="8.5" cy="8.5" r="3"/><circle cx="16.8" cy="9.5" r="2.4"/><path d="M2.5 19.5c.6-3.2 3-5 6-5s5.4 1.8 6 5M15.5 14.6c3 0 5 1.6 6 4.4"/>',
   compass: '<circle cx="12" cy="12" r="8.5"/><path d="m15.5 8.5-2 5-5 2 2-5z"/>',
   rx: '<rect x="3.5" y="8.5" width="17" height="7" rx="3.5" transform="rotate(-45 12 12)"/><path d="m9.2 9.2 5.6 5.6"/>',
+  bolt: '<path d="M13 2.5 5 13.5h6l-1 8 8-11h-6l1-8Z"/>',
   ledger: '<path d="M4 20V4M4 20h16M8 16v-4M12 16V8M16 16v-6M20 16v-9"/>',
   leads: '<path d="M3.5 5h17l-6.5 7.5v6l-4 2v-8z"/>',
   form: '<rect x="5" y="4.5" width="14" height="16" rx="2"/><path d="M9 3h6v3H9zM9 11h6M9 15h4"/>',
@@ -83,7 +84,7 @@ function starField(el, n = 14) {
 }
 
 const TABS = [
-  ['overview', 'Σύνοψη', 'overview'], ['reviews', 'Κριτικές', 'reviews'], ['google', 'Google', 'google'], ['contacts', 'Πελάτες', 'contacts'], ['calendar', 'Ραντεβού', 'calendar'], ['forms', 'Φόρμες', 'form'], ['tasks', 'Εργασίες', 'tasks'], ['team', 'Ομάδα', 'team'], ['leads', 'Leads', 'leads'], ['consulting', 'Συμβουλευτική', 'compass'], ['prescriptions', 'Συνταγές', 'rx'],
+  ['overview', 'Σύνοψη', 'overview'], ['reviews', 'Κριτικές', 'reviews'], ['google', 'Google', 'google'], ['contacts', 'Πελάτες', 'contacts'], ['calendar', 'Ραντεβού', 'calendar'], ['forms', 'Φόρμες', 'form'], ['tasks', 'Εργασίες', 'tasks'], ['team', 'Ομάδα', 'team'], ['leads', 'Leads', 'leads'], ['consulting', 'Συμβουλευτική', 'compass'], ['prescriptions', 'Συνταγές', 'rx'], ['automations', 'Αυτοματισμοί', 'bolt'],
   ['reactivation', 'Επαναφορά', 'reactivation'], ['email', 'Email', 'mail'], ['receipts', 'Αποδείξεις', 'receipt'], ['accounting', 'Λογιστήριο', 'ledger'], ['addons', 'Πρόσθετα', 'grid'], ['settings', 'Ρυθμίσεις', 'settings'],
 ];
 // Μέσα στο Astra HQ (καρτέλα «astra stars») η σελίδα φορτώνει ως /stars/?embed=1: χωρίς πλαϊνή στήλη, λογότυπο και αποσύνδεση
@@ -254,7 +255,8 @@ function render() {
   $('fab').classList.toggle('hide', state.tab === 'settings' || state.tab === 'admin'); // στις ρυθμίσεις κάτω δεξιά είναι η «Αποθήκευση»
   if (state.tab === 'admin' && !state.isAdmin) state.tab = 'overview';
   $('app').classList.toggle('home', state.tab === 'admin');
-  ({ overview: viewOverview, reviews: viewReviews, contacts: viewContacts, reactivation: viewReactivation, settings: viewSettings, admin: viewAdmin, google: viewGoogle, email: viewEmail, receipts: viewReceipts, calendar: viewCalendar, forms: viewForms, tasks: viewTasks, team: viewTeam, leads: viewLeads, accounting: viewAccounting, consulting: viewConsulting, prescriptions: viewPrescriptions, addons: viewAddons })[state.tab]();
+  if (state.tab !== 'admin') autoTick();
+  ({ overview: viewOverview, reviews: viewReviews, contacts: viewContacts, reactivation: viewReactivation, settings: viewSettings, admin: viewAdmin, google: viewGoogle, email: viewEmail, receipts: viewReceipts, calendar: viewCalendar, forms: viewForms, tasks: viewTasks, team: viewTeam, leads: viewLeads, accounting: viewAccounting, consulting: viewConsulting, prescriptions: viewPrescriptions, automations: viewAutomations, addons: viewAddons })[state.tab]();
   live();
 }
 
@@ -1547,6 +1549,7 @@ const ADDONS = {
   team: { name: 'Ομάδα', icon: 'team', sub: 'Το προσωπικό της κλινικής: θέσεις, υπηρεσίες ανά μέλος και ανάθεση ραντεβού και εργασιών στον καθένα.' },
   consulting: { name: 'Συμβουλευτική ειδικότητας', icon: 'compass', sub: 'Περιπτώσεις ανά πελάτη με έτοιμα πεδία για 6 ειδικότητες: επισκέψεις, ερωτηματολόγια με ενδεικτικό σκορ, στόχοι, πρόοδος και σημεία προσοχής.' },
   prescriptions: { name: 'Συνταγογράφηση', icon: 'rx', sub: 'Προσχέδια συνταγών και παραπεμπτικών με αναζήτηση ICD-10, φαρμάκων και εξετάσεων, πρότυπα και ιστορικό ανά πελάτη. Η έκδοση γίνεται από εσάς στην ΗΔΙΚΑ.' },
+  automations: { name: 'Αυτοματισμοί', icon: 'bolt', sub: 'Κανόνες που δουλεύουν μόνοι τους: εργασία όταν κάποιος δεν έρθει, αίτημα κριτικής μετά το ραντεβού, υπενθύμιση για επανέλεγχο.' },
   accounting: { name: 'Λογιστήριο', icon: 'ledger', sub: 'Έξοδα με κατηγορίες, έσοδα, αποτέλεσμα και ΦΠΑ ανά μήνα, και ένα αρχείο έτοιμο για τον λογιστή.' },
   receipts: { name: 'Αποδείξεις & myDATA', icon: 'receipt', sub: 'Απόδειξη σε 10 δευτερόλεπτα, διαβίβαση στην ΑΑΔΕ και αίτημα κριτικής με το ίδιο πάτημα.' },
 };
@@ -3023,6 +3026,141 @@ async function openPatientRx(k) { // ιστορικό συνταγών ενός 
     <div class="row" style="margin-top:16px"><button class="gold" id="prNew" style="flex:1">${ic('plus')}Νέα συνταγή</button><button class="ghost" id="prNewR">Νέο παραπεμπτικό</button></div>`);
   $('prList').onclick = (e) => { const r = e.target.closest('[data-id]'); if (r) openRxView(data.find((p) => p.id === r.dataset.id)); };
   $('prNew').onclick = () => openRx(null, { kind: 'medication', contact: k }); $('prNewR').onclick = () => openRx(null, { kind: 'referral', contact: k });
+}
+
+// ---------- Αυτοματισμοί (πρόσθετο· κανόνες έναυσμα → ενέργεια, από το ClinicBrain Medical OS) ----------
+// Κάθε κανόνας ξεκινά ΑΠΕΝΕΡΓΟΣ. Δεν υπάρχει νέο κανάλι αποστολής: το «αίτημα κριτικής» μπαίνει στην ίδια ουρά με το χειροκίνητο (queueMessages),
+// άρα ισχύουν ο διακόπτης αυτόματων SMS και το μηνιαίο όριο. Οι κανόνες ελέγχονται όσο κάποιος έχει ανοιχτή την εφαρμογή (χωρίς cron).
+const ATRIG = {
+  appt_completed: { name: 'Ολοκληρώθηκε ραντεβού', needs: 'calendar', after: 'μετά το ραντεβού' },
+  appt_no_show: { name: 'Ο πελάτης δεν ήρθε', needs: 'calendar', after: 'μετά το ραντεβού' },
+  appt_cancelled: { name: 'Ακυρώθηκε ραντεβού', needs: 'calendar', after: 'μετά την ώρα του ραντεβού' },
+  lead_new: { name: 'Νέο lead χωρίς επικοινωνία', needs: 'leads', after: 'μετά την καταχώριση' },
+  contact_inactive: { name: 'Πελάτης χωρίς επίσκεψη', needs: null, after: 'από την τελευταία επίσκεψη' },
+};
+const AACT = { task: 'Δημιουργία εργασίας', review_sms: 'Αίτημα κριτικής με SMS' };
+const AUNIT = { hours: ['ώρα', 'ώρες'], days: ['ημέρα', 'ημέρες'], months: ['μήνα', 'μήνες'] };
+const ARES = { task: ['Εργασία', 'ok'], queued: ['SMS στην ουρά', 'ok'], test: ['Δοκιμαστικό, δεν στάλθηκε', 'gold'], skipped: ['Παραλείφθηκε', ''], failed: ['Απέτυχε', 'bad'], claimed: ['Σε εξέλιξη', ''] };
+const ARECIPES = [
+  { name: 'Κριτική μετά το ραντεβού', trigger: 'appt_completed', delay_value: 2, delay_unit: 'hours', action: 'review_sms', sub: 'Δύο ώρες μετά από κάθε ολοκληρωμένο ραντεβού, ο πελάτης παίρνει το SMS κριτικής σας.' },
+  { name: 'Τηλέφωνο σε όποιον δεν ήρθε', trigger: 'appt_no_show', delay_value: 1, delay_unit: 'hours', action: 'task', task_title: 'Καλέστε {όνομα}: δεν ήρθε στο ραντεβού', task_priority: 'high', sub: 'Μπαίνει εργασία για τη γραμματεία, να ξανακλείσει το ραντεβού.' },
+  { name: 'Νέο ραντεβού μετά από ακύρωση', trigger: 'appt_cancelled', delay_value: 1, delay_unit: 'days', action: 'task', task_title: 'Προτείνετε νέα ώρα: {όνομα}', task_priority: 'normal', sub: 'Μία ημέρα μετά την ακύρωση, υπενθύμιση να προταθεί νέα ώρα.' },
+  { name: 'Lead που δεν το πήρε κανείς', trigger: 'lead_new', delay_value: 1, delay_unit: 'days', action: 'task', task_title: 'Καλέστε το lead {όνομα}', task_priority: 'high', sub: 'Αν ένα νέο lead μείνει μία ημέρα χωρίς επικοινωνία, μπαίνει εργασία.' },
+  { name: 'Επανέλεγχος μετά από 6 μήνες', trigger: 'contact_inactive', delay_value: 6, delay_unit: 'months', action: 'task', task_title: 'Καλέστε {όνομα} για επανέλεγχο', task_priority: 'normal', sub: 'Για κάθε πελάτη που έχει 6 μήνες να έρθει, μπαίνει μία εργασία.' },
+];
+const au = { rules: [], runs: [] };
+const auWhen = (r) => (r.delay_value ? `${r.delay_value} ${AUNIT[r.delay_unit][r.delay_value === 1 ? 0 : 1]} ${ATRIG[r.trigger].after}` : 'Αμέσως');
+const auMs = (r) => r.delay_value * (r.delay_unit === 'hours' ? 3600000 : r.delay_unit === 'days' ? 86400000 : 30 * 86400000);
+const auBlock = (r) => { const c = state.clinic, n = ATRIG[r.trigger].needs; if (n && !c.addons?.[n]) return `Θέλει το πρόσθετο «${ADDONS[n].name}»`; if (r.action === 'task' && !c.addons?.tasks) return 'Θέλει το πρόσθετο «Εργασίες»'; return ''; };
+async function auCandidates(r, dry) { // ποιους αφορά τώρα ο κανόνας· dry: κοιτά τις τελευταίες 30 ημέρες, ακόμη κι αν ο κανόνας είναι κλειστός
+  const c = state.clinic, now = Date.now(), cut = new Date(now - auMs(r)).toISOString(), since = dry ? new Date(now - 30 * 86400000).toISOString() : r.enabled_at;
+  let subs = [];
+  if (r.trigger.startsWith('appt_')) {
+    const { data, error } = await sb.from('appointments').select('id,start_at,end_at,customer_name,contact_id,contacts(id,name,phone,opted_out)').eq('clinic_id', c.id).eq('status', r.trigger.slice(5)).gte('end_at', since).lte('end_at', cut).order('end_at').limit(60);
+    if (error) throw error; subs = (data || []).map((a) => ({ id: a.id, name: a.contacts?.name || a.customer_name || 'Πελάτης', contact: a.contacts || null }));
+  } else if (r.trigger === 'lead_new') {
+    const { data, error } = await sb.from('leads').select('id,name,contact_id,created_at').eq('clinic_id', c.id).eq('stage', 'new').gte('created_at', since).lte('created_at', cut).order('created_at').limit(60);
+    if (error) throw error; subs = (data || []).map((l) => ({ id: l.id, name: l.name, contact: l.contact_id ? { id: l.contact_id } : null }));
+  } else {
+    const { data, error } = await sb.from('contacts').select('id,name,phone,opted_out,last_visit').eq('clinic_id', c.id).not('last_visit', 'is', null).lte('last_visit', cut.slice(0, 10)).order('last_visit', { ascending: false }).limit(60);
+    if (error) throw error; subs = (data || []).map((k) => ({ id: k.id, name: k.name || prettyPhone(k.phone), contact: k }));
+  }
+  if (!subs.length || !r.id) return subs;
+  const { data: done } = await sb.from('automation_runs').select('subject_id').eq('rule_id', r.id).in('subject_id', subs.map((s) => s.id));
+  const seen = new Set((done || []).map((x) => x.subject_id)); return subs.filter((s) => !seen.has(s.id));
+}
+async function runAutomations() { // εκτελεί τους ΕΝΕΡΓΟΥΣ κανόνες της κλινικής· έως 20 ανά κανόνα και φορά
+  const c = state.clinic; if (!c?.addons?.automations) return 0; let n = 0;
+  const { data: rules } = await sb.from('automation_rules').select('*').eq('clinic_id', c.id).eq('enabled', true);
+  for (const r of (rules || []).filter((x) => x.enabled === true && x.clinic_id === c.id)) {
+    if (auBlock(r)) continue; let subs = []; try { subs = (await auCandidates(r, false)).slice(0, 20); } catch { continue; }
+    for (const s of subs) {
+      const { data: run, error } = await sb.from('automation_runs').insert({ clinic_id: c.id, rule_id: r.id, subject_id: s.id, subject_name: (s.name || '').slice(0, 120) }).select('id').single();
+      if (error || !run?.id) continue; // το πήρε άλλη συσκευή ή ο κανόνας έκλεισε
+      let result = 'skipped', note = '';
+      try {
+        if (r.action === 'task') { const { error: e } = await sb.from('tasks').insert({ clinic_id: c.id, title: r.task_title.replaceAll('{όνομα}', s.name || 'πελάτης').slice(0, 200), body: `Αυτόματα από τον κανόνα «${r.name}».`, priority: r.task_priority, contact_id: s.contact?.id || null, created_name: 'Αυτοματισμός' }); if (e) throw e; result = 'task'; }
+        else if (!s.contact?.phone) note = 'Το ραντεβού δεν έχει πελάτη με κινητό';
+        else if (s.contact.opted_out) note = 'Δεν θέλει μηνύματα';
+        else if (!isMobile(s.contact.phone)) note = 'Δεν είναι κινητό';
+        else { const q = await queueMessages('review', [s.contact], c.review_template); result = q ? (c.sms_mode === 'test' ? 'test' : 'queued') : 'skipped'; }
+      } catch (e) { result = 'failed'; note = String(e.message || e).slice(0, 300); }
+      await sb.from('automation_runs').update({ result, note }).eq('id', run.id); n++;
+    }
+  }
+  return n;
+}
+function autoTick() { // μία φορά ανά 10 λεπτά και κλινική, όσο η εφαρμογή είναι ανοιχτή
+  const c = state.clinic; if (!c?.addons?.automations) return; const k = 'rv_auto_' + c.id, last = Number(sessionStorage.getItem(k) || 0);
+  if (Date.now() - last < 600000) return; sessionStorage.setItem(k, String(Date.now())); runAutomations().catch(() => {});
+}
+async function viewAutomations() {
+  const c = state.clinic;
+  skyHead('Αυτοματισμοί', 'Κανόνες που κάνουν μόνοι τους τη δουλειά ρουτίνας: όταν συμβεί κάτι, μπαίνει εργασία ή φεύγει το αίτημα κριτικής.');
+  if (!c.addons?.automations) return lockedAddon('automations');
+  $('view').innerHTML = `<div class="panel"><div class="skel" style="height:220px"></div></div>`;
+  const [{ data: R, error }, { data: H }] = await Promise.all([
+    sb.from('automation_rules').select('*').eq('clinic_id', c.id).order('created_at'),
+    sb.from('automation_runs').select('*').eq('clinic_id', c.id).gte('created_at', new Date(Date.now() - 30 * 86400000).toISOString()).order('created_at', { ascending: false }).limit(200),
+  ]);
+  if (state.tab !== 'automations' || state.clinic.id !== c.id) return;
+  if (error) { $('view').innerHTML = `<section class="panel"><p class="hint">Δεν φόρτωσαν οι κανόνες: ${esc(error.message)}</p></section>`; return; }
+  au.rules = R || []; au.runs = H || []; const live = c.sms_mode === 'live', cnt = (x) => au.runs.filter((h) => h.result === x).length;
+  const rule = (r) => { const b = auBlock(r); return `<div class="tk-row" data-id="${r.id}"><span class="tk-ic ${r.enabled ? 'gold' : ''}">${ic(r.action === 'task' ? 'tasks' : 'reviews')}</span><div class="tk-main"><b>${esc(r.name)}</b><small>${ATRIG[r.trigger].name} → ${AACT[r.action]}${r.action === 'task' ? ': ' + esc(r.task_title) : ''}</small>
+    <div class="tk-meta"><span class="chip">${esc(auWhen(r))}</span><span class="chip ${r.enabled ? 'ok' : ''}">${r.enabled ? 'Ενεργός' : 'Ανενεργός'}</span>${b ? `<span class="chip bad">${esc(b)}</span>` : ''}${r.action === 'review_sms' ? `<span class="chip ${live ? '' : 'gold'}">${live ? 'Στέλνει SMS, με το μηνιαίο όριο' : 'Αυτόματα SMS κλειστά: δεν στέλνει'}</span>` : ''}</div></div>
+    <div class="tk-acts"><button class="ghost sm" data-dry>Δοκιμή</button><button class="ghost sm" data-edit>Αλλαγή</button><label class="switch"><input type="checkbox" data-on ${r.enabled ? 'checked' : ''} ${b && !r.enabled ? 'disabled' : ''}>${r.enabled ? 'Ανοιχτός' : 'Κλειστός'}</label></div></div>`; };
+  $('view').innerHTML = `<p class="rx-note">${ic('alert')}<span>Κάθε κανόνας ξεκινά ανενεργός και τον ανοίγετε εσείς. Οι κανόνες ελέγχονται όσο κάποιος στην κλινική έχει ανοιχτή την εφαρμογή. Τα SMS κριτικής ακολουθούν τον διακόπτη αυτόματων SMS και το μηνιαίο όριό σας.</span></p>
+  <div class="tiles">
+    <div class="tile"><span class="lb">Ενεργοί κανόνες</span><b class="v">${au.rules.filter((r) => r.enabled).length}</b><span class="d">από ${au.rules.length}</span></div>
+    <div class="tile"><span class="lb">Εργασίες (30 ημ.)</span><b class="v">${cnt('task')}</b><span class="d">δημιουργήθηκαν αυτόματα</span></div>
+    <div class="tile"><span class="lb">Αιτήματα κριτικής (30 ημ.)</span><b class="v">${cnt('queued')}</b><span class="d">${cnt('test') ? cnt('test') + ' δοκιμαστικά, δεν στάλθηκαν' : 'μπήκαν στην ουρά SMS'}</span></div>
+    <div class="tile ${cnt('failed') ? 'warn' : ''}"><span class="lb">Παραλείψεις</span><b class="v">${cnt('skipped') + cnt('failed')}</b><span class="d">${cnt('failed') ? cnt('failed') + ' απέτυχαν' : 'χωρίς σφάλματα'}</span></div></div>
+  <section class="panel"><div class="panel-head"><h2>Οι κανόνες σας</h2><span style="flex:1"></span><button class="gold sm" id="auNew">${ic('plus')}Νέος κανόνας</button></div>
+    <div id="auRules">${au.rules.length ? au.rules.map(rule).join('') : `<div class="empty">${ic('bolt')}<b>Κανένας κανόνας ακόμα.</b><p>Ξεκινήστε από ένα έτοιμο παράδειγμα πιο κάτω. Μπαίνει ανενεργό, το δοκιμάζετε και το ανοίγετε όταν είστε έτοιμοι.</p></div>`}</div></section>
+  <section class="panel"><div class="panel-head"><h2>Έτοιμα παραδείγματα</h2></div>
+    <div id="auRec">${ARECIPES.map((x, i) => `<div class="tk-row"><span class="tk-ic">${ic(x.action === 'task' ? 'tasks' : 'reviews')}</span><div class="tk-main"><b>${esc(x.name)}</b><small>${esc(x.sub)}</small></div><div class="tk-acts"><button class="ghost sm" data-rec="${i}">${ic('plus')}Προσθήκη</button></div></div>`).join('')}</div></section>
+  <section class="panel"><div class="panel-head"><h2>Τι έγινε τις τελευταίες 30 ημέρες</h2></div>
+    ${au.runs.length ? au.runs.slice(0, 40).map((h) => `<div class="tk-row"><span class="tk-ic">${ic(h.result === 'task' ? 'tasks' : h.result === 'skipped' || h.result === 'failed' ? 'alert' : 'reviews')}</span><div class="tk-main"><b>${esc(h.subject_name || 'Πελάτης')}</b><small>${esc(au.rules.find((r) => r.id === h.rule_id)?.name || 'Κανόνας')}${h.note ? ' · ' + esc(h.note) : ''}</small></div><div class="tk-acts"><span class="chip ${ARES[h.result][1]}">${ARES[h.result][0]}</span><span class="chip">${dm(h.created_at)}</span></div></div>`).join('') : '<p class="hint">Δεν έχει τρέξει ακόμα κανένας κανόνας.</p>'}</section>`;
+  $('auNew').onclick = () => openAutoRule(null);
+  $('auRec').onclick = (e) => { const b = e.target.closest('[data-rec]'); if (b) openAutoRule(null, ARECIPES[Number(b.dataset.rec)]); };
+  $('auRules').onclick = (e) => { const row = e.target.closest('[data-id]'); if (!row) return; const r = au.rules.find((x) => x.id === row.dataset.id);
+    if (e.target.closest('[data-edit]')) openAutoRule(r); else if (e.target.closest('[data-dry]')) openAutoDry(r); };
+  $('auRules').onchange = async (e) => { const box = e.target.closest('[data-on]'); if (!box) return; const r = au.rules.find((x) => x.id === box.closest('[data-id]').dataset.id);
+    const { error: er } = await sb.from('automation_rules').update({ enabled: box.checked }).eq('id', r.id); if (er) { box.checked = !box.checked; return toast(er.message, 'alert'); }
+    toast(box.checked ? 'Ο κανόνας ενεργοποιήθηκε. Ισχύει για ό,τι συμβεί από εδώ και πέρα.' : 'Ο κανόνας απενεργοποιήθηκε.'); viewAutomations(); };
+}
+async function openAutoDry(r) {
+  sheetShell('Δοκιμή κανόνα', esc(r.name), `<p class="hint">Δεν γίνεται καμία ενέργεια και δεν στέλνεται τίποτα. Βλέπετε ποιους θα αφορούσε ο κανόνας με τα στοιχεία των τελευταίων 30 ημερών.</p><div id="adBody"><div class="skel" style="height:120px"></div></div>`);
+  let subs; try { subs = await auCandidates(r, true); } catch (e) { $('adBody').innerHTML = `<p class="hint">Δεν έγινε ο έλεγχος: ${esc(e.message || '')}${auBlock(r) ? ' · ' + esc(auBlock(r)) : ''}</p>`; return; }
+  const what = (s) => (r.action === 'task' ? 'Εργασία: ' + r.task_title.replaceAll('{όνομα}', s.name || 'πελάτης') : !s.contact?.phone ? 'Χωρίς κινητό: θα παραλειφθεί' : s.contact.opted_out ? 'Δεν θέλει μηνύματα: θα παραλειφθεί' : !isMobile(s.contact.phone) ? 'Δεν είναι κινητό: θα παραλειφθεί' : 'SMS κριτικής στο ' + prettyPhone(s.contact.phone));
+  $('adBody').innerHTML = subs.length ? `<p><b>${subs.length}${subs.length === 60 ? '+' : ''}</b> ${subs.length === 1 ? 'περίπτωση' : 'περιπτώσεις'}</p>${subs.slice(0, 25).map((s) => `<div class="tk-row"><span class="tk-ic">${ic(r.action === 'task' ? 'tasks' : 'reviews')}</span><div class="tk-main"><b>${esc(s.name || 'Πελάτης')}</b><small>${esc(what(s))}</small></div></div>`).join('')}${subs.length > 25 ? `<p class="hint">και ${subs.length - 25} ακόμη</p>` : ''}` : '<p class="hint">Με τα στοιχεία των τελευταίων 30 ημερών ο κανόνας δεν θα έκανε τίποτα.</p>';
+}
+function openAutoRule(r, pre = {}) {
+  const c = state.clinic, v = { name: '', trigger: 'appt_completed', delay_value: 1, delay_unit: 'hours', action: 'task', task_title: '', task_priority: 'normal', ...pre, ...(r || {}) };
+  sheetShell(r ? 'Αλλαγή κανόνα' : 'Νέος κανόνας', r ? (r.enabled ? 'Ενεργός' : 'Ανενεργός') : 'Αποθηκεύεται ανενεργός. Τον ανοίγετε εσείς μετά.',
+    `<label for="arName">Όνομα</label><input id="arName" maxlength="120" value="${esc(v.name)}" placeholder="π.χ. Τηλέφωνο σε όποιον δεν ήρθε">
+    <label for="arTrig">Όταν</label><select id="arTrig">${Object.entries(ATRIG).map(([k, t]) => `<option value="${k}" ${k === v.trigger ? 'selected' : ''}>${t.name}</option>`).join('')}</select>
+    <label>Πόσο μετά</label><div class="grid2"><input id="arVal" type="number" min="0" max="1000" step="1" value="${v.delay_value}"><select id="arUnit">${Object.entries(AUNIT).map(([k, u]) => `<option value="${k}" ${k === v.delay_unit ? 'selected' : ''}>${u[1]}</option>`).join('')}</select></div>
+    <label for="arAct">Τότε</label><select id="arAct">${Object.entries(AACT).map(([k, l]) => `<option value="${k}" ${k === v.action ? 'selected' : ''}>${l}</option>`).join('')}</select>
+    <div id="arTask"><label for="arTitle">Τίτλος εργασίας</label><input id="arTitle" maxlength="200" value="${esc(v.task_title)}" placeholder="π.χ. Καλέστε {όνομα}"><p class="hint">Το {όνομα} γίνεται το όνομα του πελάτη.</p>
+      <label for="arPri">Προτεραιότητα</label><select id="arPri">${[['low', 'Χαμηλή'], ['normal', 'Κανονική'], ['high', 'Υψηλή'], ['urgent', 'Επείγον']].map(([k, l]) => `<option value="${k}" ${k === v.task_priority ? 'selected' : ''}>${l}</option>`).join('')}</select></div>
+    <p class="hint" id="arSms">Στέλνεται το δικό σας κείμενο κριτικής, από την ίδια ουρά με τα υπόλοιπα αιτήματα. ${c.sms_mode === 'live' ? 'Τα αυτόματα SMS είναι ανοιχτά: κάθε αποστολή χρεώνεται και μετρά στο μηνιαίο όριο.' : 'Τα αυτόματα SMS είναι κλειστά: τα αιτήματα θα καταγράφονται ως δοκιμαστικά και δεν θα στέλνονται.'}</p>
+    <p class="hint" id="arNeed"></p>
+    <div class="row" style="margin-top:18px"><button class="gold" id="arSave" style="flex:1;min-height:50px">${r ? 'Αποθήκευση' : 'Αποθήκευση (ανενεργός)'}</button>${r ? '<button class="ghost" id="arDel">Διαγραφή</button>' : ''}</div>`);
+  const sync = () => { const t = $('arTrig').value; if (t !== 'appt_completed' && $('arAct').value === 'review_sms') $('arAct').value = 'task'; $('arAct').querySelector('[value=review_sms]').disabled = t !== 'appt_completed';
+    const a = $('arAct').value; $('arTask').classList.toggle('hide', a !== 'task'); $('arSms').classList.toggle('hide', a !== 'review_sms');
+    const b = auBlock({ trigger: t, action: a }); $('arNeed').textContent = b ? b + '. Ο κανόνας αποθηκεύεται, αλλά δεν ανοίγει μέχρι τότε.' : ''; };
+  $('arTrig').onchange = $('arAct').onchange = sync; sync();
+  $('arSave').onclick = async () => {
+    const row = { name: $('arName').value.trim(), trigger: $('arTrig').value, delay_value: Math.max(0, Math.min(1000, Math.round(Number($('arVal').value) || 0))), delay_unit: $('arUnit').value, action: $('arAct').value, task_title: $('arTitle').value.trim(), task_priority: $('arPri').value };
+    if (!row.name) return $('arName').focus(); if (row.action === 'task' && !row.task_title) return $('arTitle').focus();
+    if (!r && au.rules.length >= 20) return toast('Έως 20 κανόνες ανά κλινική.', 'alert');
+    $('arSave').disabled = true;
+    const { error } = r ? await sb.from('automation_rules').update(row).eq('id', r.id) : await sb.from('automation_rules').insert({ ...row, clinic_id: c.id, created_name: state.user.email });
+    if (error) { $('arSave').disabled = false; return toast(error.message, 'alert'); }
+    $('sheet').close(); toast(r ? 'Ο κανόνας αποθηκεύτηκε.' : 'Ο κανόνας προστέθηκε ανενεργός.'); viewAutomations();
+  };
+  if ($('arDel')) $('arDel').onclick = async () => { const b = $('arDel'); if (b.dataset.armed !== '1') { b.dataset.armed = '1'; b.textContent = 'Πατήστε ξανά για διαγραφή'; return; } const { error } = await sb.from('automation_rules').delete().eq('id', r.id); if (error) return toast(error.message, 'alert'); $('sheet').close(); toast('Ο κανόνας διαγράφηκε.'); viewAutomations(); };
 }
 
 function viewSettings() {
