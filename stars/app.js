@@ -1199,14 +1199,17 @@ function openSmsSheet(c, after) {
     `<label class="switch big"><input type="checkbox" id="smLive" ${c.sms_mode === 'live' ? 'checked' : ''}>Αυτόματα SMS ενεργά</label>
     <label for="smSender">Όνομα αποστολέα (έως 11 λατινικοί χαρακτήρες)</label><input id="smSender" maxlength="11" value="${esc(c.sender_name || '')}" placeholder="π.χ. ANTIAGERS" autocapitalize="characters">
     <p class="hint">Το όνομα πρέπει πρώτα να εγκριθεί από τον πάροχο (Yuboto → Senders). Μέχρι τότε μπορεί να εμφανίζεται αριθμός.</p>
+    ${c.sender_requested && c.sender_requested !== c.sender_name ? `<div class="rcard"><div><b>Η κλινική ζήτησε «${esc(c.sender_requested)}»</b><p>Υποβάλετέ το στο Yuboto (Sender IDs → New SMS Sender ID Request). Όταν γίνει Approved, πατήστε το κουμπί και Αποθήκευση.</p></div><button class="gold sm" id="smUse">Εγκρίθηκε</button></div>` : ''}
     <label for="smCap">Μέγιστα SMS τον μήνα</label><input id="smCap" type="number" inputmode="numeric" min="0" step="50" value="${c.sms_monthly_cap ?? 500}">
     <p class="hint">Ασφάλεια για τον λογαριασμό: πάνω από αυτό η ουρά περιμένει τον επόμενο μήνα.</p>
     <label for="smPrice">Τιμή ανά τμήμα SMS (€, χωρίς ΦΠΑ)</label><input id="smPrice" type="number" inputmode="decimal" min="0" step="0.005" value="${c.sms_price ?? 0.1}">
     <button class="gold" id="smSave" style="width:100%;margin-top:20px;min-height:50px">Αποθήκευση</button>`);
+  if ($('smUse')) $('smUse').onclick = () => { $('smSender').value = c.sender_requested; $('smLive').checked = true; };
   $('smSave').onclick = async () => {
     const sender = $('smSender').value.replace(/[^A-Za-z0-9 .\-&]/g, '').trim().slice(0, 11);
     if ($('smLive').checked && !sender) return toast('Γράψτε όνομα αποστολέα.', 'alert');
     const upd = { sms_mode: $('smLive').checked ? 'live' : 'test', sender_name: sender, sms_monthly_cap: Math.max(0, parseInt($('smCap').value, 10) || 0), sms_price: Math.max(0, Number(String($('smPrice').value).replace(',', '.')) || 0) };
+    if (c.sender_requested !== undefined && sender && sender === c.sender_requested) upd.sender_requested = '';
     const { error } = await sb.from('clinics').update(upd).eq('id', c.id);
     if (error) return toast(error.message, 'alert');
     Object.assign(c, upd); const sc = state.clinics.find((x) => x.id === c.id); if (sc) Object.assign(sc, upd);
@@ -1334,7 +1337,7 @@ async function viewAdmin() {
   const since = new Date(Date.now() - 30 * 864e5).toISOString();
   const monthStart = new Date(); monthStart.setDate(1); monthStart.setHours(0, 0, 0, 0);
   const [{ data: clinics }, msgs, { data: reqs }, { data: members }, monthMsgs] = await Promise.all([
-    sb.from('clinics').select('id,name,brand_color,logo_data,created_at,google_review_url,sms_mode,sender_name,sms_monthly_cap,sms_price,gbp_title,gbp_location,gbp_error').order('created_at', { ascending: false }),
+    sb.from('clinics').select('id,name,brand_color,logo_data,created_at,google_review_url,sms_mode,sender_name,sender_requested,sms_monthly_cap,sms_price,gbp_title,gbp_location,gbp_error').order('created_at', { ascending: false }),
     fetchAll(() => sb.from('messages').select('clinic_id,rating,created_at,kind').gte('created_at', since)),
     sb.from('demo_requests').select('*').order('created_at', { ascending: false }).limit(50),
     sb.from('clinic_users').select('clinic_id,role'),
@@ -1352,7 +1355,7 @@ async function viewAdmin() {
   <section class="panel">
     <div class="panel-head"><h2>Κλινικές (${clinics.length})</h2><div class="row"><button class="ghost sm" id="gMaster">${ic('google')}Λογαριασμός Google της Astra</button><button class="gold sm" id="newClinic">${ic('plus')}Νέα κλινική</button></div></div>
     <div class="feed" id="cls">${clinics.map((c) => { const s0 = st(c.id), mem = (members || []).filter((m) => m.clinic_id === c.id).length; return `<div class="item" data-id="${c.id}">${logoHtml(c, 'ava')}<div>
-      <div class="who">${esc(c.name)} ${!c.google_review_url ? '<span class="chip bad">χωρίς link Google</span>' : ''} ${mem ? `<span class="chip">${mem} ${mem === 1 ? 'χρήστης' : 'χρήστες'}</span>` : '<span class="chip bad">χωρίς χρήστη</span>'} ${c.sms_mode === 'live' ? `<span class="chip ok">SMS · ${esc(c.sender_name)}</span>` : ''} ${c.gbp_location ? `<span class="chip ${c.gbp_error ? 'bad' : 'ok'}">Google · ${esc(c.gbp_title)}</span>` : ''}</div>
+      <div class="who">${esc(c.name)} ${!c.google_review_url ? '<span class="chip bad">χωρίς link Google</span>' : ''} ${mem ? `<span class="chip">${mem} ${mem === 1 ? 'χρήστης' : 'χρήστες'}</span>` : '<span class="chip bad">χωρίς χρήστη</span>'} ${c.sms_mode === 'live' ? `<span class="chip ok">SMS · ${esc(c.sender_name)}</span>` : ''} ${c.sender_requested && c.sender_requested !== c.sender_name ? `<span class="chip bad">Ζητά αποστολέα · ${esc(c.sender_requested)}</span>` : ''} ${c.gbp_location ? `<span class="chip ${c.gbp_error ? 'bad' : 'ok'}">Google · ${esc(c.gbp_title)}</span>` : ''}</div>
       <div class="meta">30 μέρες: ${s0.n} αιτήματα · ${s0.r} βαθμολογίες${s0.r ? ` · ${nf1(s0.avg)}★` : ''} · από ${new Date(c.created_at).toLocaleDateString('el-GR')}</div></div>
       <div class="acts"><button class="ghost sm" data-act="open">Άνοιγμα</button><button class="ghost sm" data-act="google">${ic('google')}Google</button><button class="ghost sm" data-act="sms">${ic('sms')}SMS</button><button class="ghost sm" data-act="access">${ic('link')}Link πρόσβασης</button></div></div>`; }).join('')}</div>
   </section>
@@ -1547,10 +1550,11 @@ function viewSettings() {
         <p class="hint">Μπαίνουν αυτόματα: {όνομα}, {κλινική}, {link}</p>
         <label for="s_reactivation_template">Επαναφορά (προεπιλογή)</label><textarea id="s_reactivation_template">${esc(c.reactivation_template)}</textarea>
         <div class="grid2">
-          <div>${f('sender_name', 'Αποστολέας αυτόματου SMS', 'text', 'Έως 11 λατινικοί, π.χ. EPDermaCare.')}</div>
+          <div><label for="s_sender_name">Όνομα αποστολέα SMS</label><input id="s_sender_name" maxlength="11" value="${esc(state.isAdmin ? c.sender_name : (c.sender_requested || c.sender_name))}" placeholder="π.χ. DrPapadakis"><p class="hint">Το όνομα που βλέπει ο πελάτης ως αποστολέα. Έως 11 λατινικοί χαρακτήρες.</p></div>
           <div>${f('review_delay_minutes', 'Αυτόματο SMS μετά από (λεπτά)', 'number')}</div>
         </div>
-        <p class="hint">Αυτόματα SMS: ${c.sms_mode === 'test' ? 'ανενεργά. Όλα στέλνονται από το κινητό σας, δωρεάν. Για αυτόματα SMS με το όνομα της κλινικής, μιλήστε με την Astra.' : `ενεργά, με αποστολέα «${esc(c.sender_name || 'INFO')}». Φεύγουν μόνο 09:00–21:00· ό,τι μπει αργότερα φεύγει το πρωί.`}</p>
+        ${c.sender_requested && c.sender_requested !== c.sender_name ? `<p class="hint"><span class="chip">Σε έγκριση</span> Ζητήσατε αποστολέα «${esc(c.sender_requested)}». Τον εγκρίνει ο πάροχος, συνήθως μέσα σε μία εργάσιμη· μετά ενεργοποιούμε τα αυτόματα SMS.</p>` : ''}
+        <p class="hint">Αυτόματα SMS: ${c.sms_mode === 'test' ? 'ανενεργά. Όλα στέλνονται από το κινητό σας, δωρεάν. Για αυτόματα SMS με το όνομα της κλινικής, γράψτε πιο πάνω το όνομα αποστολέα που θέλετε και πατήστε «Αποθήκευση».' : `ενεργά, με αποστολέα «${esc(c.sender_name || 'INFO')}». Φεύγουν μόνο 09:00–21:00· ό,τι μπει αργότερα φεύγει το πρωί.`}</p>
       </section>
       <section class="panel" id="smsBill"></section>
       <section class="panel">
@@ -1611,11 +1615,16 @@ function viewSettings() {
     if (upd.email_reply_to && !EMAIL_RE.test(upd.email_reply_to)) { toast('Γράψτε σωστό email για τις απαντήσεις.', 'alert'); return; }
     if (!/^[A-Za-z0-9 .\-]{0,11}$/.test(upd.sender_name)) { toast('Αποστολέας: έως 11 λατινικοί χαρακτήρες ή αριθμοί.', 'alert'); return; }
     if (upd.google_review_url && !/^https:\/\//.test(upd.google_review_url)) { toast('Το link της Google πρέπει να ξεκινά με https://', 'alert'); return; }
+    let asked = false;
+    if (!state.isAdmin) {  // η κλινική δεν αλλάζει τον αποστολέα· αφήνει αίτημα που το βλέπει η Astra
+      const want = upd.sender_name; delete upd.sender_name;
+      if (want !== (c.sender_requested || c.sender_name)) { upd.sender_requested = want === c.sender_name ? '' : want; upd.sender_requested_at = new Date().toISOString(); asked = !!upd.sender_requested; }
+    }
     $('save').disabled = true;
     const { error } = await sb.from('clinics').update(upd).eq('id', c.id);
     $('save').disabled = false;
     if (error) { toast(error.message, 'alert'); return; }
-    Object.assign(c, upd); toast('Αποθηκεύτηκε.'); render();
+    Object.assign(c, upd); toast(asked ? 'Αποθηκεύτηκε. Το όνομα αποστολέα στάλθηκε για έγκριση.' : 'Αποθηκεύτηκε.'); render();
   };
 }
 function shrinkImage(file, size) {
