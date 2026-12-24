@@ -78,6 +78,9 @@ const TABS = [
   ['overview', 'Σύνοψη', 'overview'], ['reviews', 'Κριτικές', 'reviews'], ['google', 'Google', 'google'], ['contacts', 'Πελάτες', 'contacts'], ['calendar', 'Ραντεβού', 'calendar'],
   ['reactivation', 'Επαναφορά', 'reactivation'], ['email', 'Email', 'mail'], ['receipts', 'Αποδείξεις', 'receipt'], ['addons', 'Πρόσθετα', 'grid'], ['settings', 'Ρυθμίσεις', 'settings'],
 ];
+// Μέσα στο Astra HQ (καρτέλα «astra stars») η σελίδα φορτώνει ως /stars/?embed=1: χωρίς πλαϊνή στήλη, λογότυπο και αποσύνδεση
+const EMBED = new URLSearchParams(location.search).get('embed') === '1';
+document.documentElement.classList.toggle('embed', EMBED);
 const state = { user: null, clinics: [], clinic: null, tab: localStorage.getItem('rv_tab') || 'overview', period: 30, reviews: null, filter: 'all', q: '' };
 
 // ---------- Βοηθητικά ----------
