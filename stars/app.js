@@ -47,6 +47,7 @@ const P = {
   admin: '<path d="M12 3.5 19.5 6v5.5c0 4.4-3.1 8.1-7.5 9-4.4-.9-7.5-4.6-7.5-9V6z"/><path d="m9 12 2 2 4-4"/>',
   mail: '<rect x="3.5" y="5.5" width="17" height="13" rx="2"/><path d="m4 7 8 6 8-6"/>',
   plus: '<path d="M12 5v14M5 12h14"/>',
+  tasks: '<path d="M4 6.5l1.5 1.5L8 5.5M4 12.5l1.5 1.5L8 11.5M4 18.5l1.5 1.5L8 17.5M11.5 7h8.5M11.5 13h8.5M11.5 19h8.5"/>',
   form: '<rect x="5" y="4.5" width="14" height="16" rx="2"/><path d="M9 3h6v3H9zM9 11h6M9 15h4"/>',
   logout: '<path d="M14 4h4.5A1.5 1.5 0 0 1 20 5.5v13a1.5 1.5 0 0 1-1.5 1.5H14"/><path d="M10 16.5 5.5 12 10 7.5M5.5 12H15"/>',
   qr: '<rect x="3.5" y="3.5" width="6.5" height="6.5" rx="1"/><rect x="14" y="3.5" width="6.5" height="6.5" rx="1"/><rect x="3.5" y="14" width="6.5" height="6.5" rx="1"/><path d="M14 14h2.5v2.5H14zM18 18h2.5v2.5H18zM14 20.5h1M20.5 14v1"/>',
@@ -77,7 +78,7 @@ function starField(el, n = 14) {
 }
 
 const TABS = [
-  ['overview', 'Σύνοψη', 'overview'], ['reviews', 'Κριτικές', 'reviews'], ['google', 'Google', 'google'], ['contacts', 'Πελάτες', 'contacts'], ['calendar', 'Ραντεβού', 'calendar'], ['forms', 'Φόρμες', 'form'],
+  ['overview', 'Σύνοψη', 'overview'], ['reviews', 'Κριτικές', 'reviews'], ['google', 'Google', 'google'], ['contacts', 'Πελάτες', 'contacts'], ['calendar', 'Ραντεβού', 'calendar'], ['forms', 'Φόρμες', 'form'], ['tasks', 'Εργασίες', 'tasks'],
   ['reactivation', 'Επαναφορά', 'reactivation'], ['email', 'Email', 'mail'], ['receipts', 'Αποδείξεις', 'receipt'], ['addons', 'Πρόσθετα', 'grid'], ['settings', 'Ρυθμίσεις', 'settings'],
 ];
 // Μέσα στο Astra HQ (καρτέλα «astra stars») η σελίδα φορτώνει ως /stars/?embed=1: χωρίς πλαϊνή στήλη, λογότυπο και αποσύνδεση
@@ -248,7 +249,7 @@ function render() {
   $('fab').classList.toggle('hide', state.tab === 'settings' || state.tab === 'admin'); // στις ρυθμίσεις κάτω δεξιά είναι η «Αποθήκευση»
   if (state.tab === 'admin' && !state.isAdmin) state.tab = 'overview';
   $('app').classList.toggle('home', state.tab === 'admin');
-  ({ overview: viewOverview, reviews: viewReviews, contacts: viewContacts, reactivation: viewReactivation, settings: viewSettings, admin: viewAdmin, google: viewGoogle, email: viewEmail, receipts: viewReceipts, calendar: viewCalendar, forms: viewForms, addons: viewAddons })[state.tab]();
+  ({ overview: viewOverview, reviews: viewReviews, contacts: viewContacts, reactivation: viewReactivation, settings: viewSettings, admin: viewAdmin, google: viewGoogle, email: viewEmail, receipts: viewReceipts, calendar: viewCalendar, forms: viewForms, tasks: viewTasks, addons: viewAddons })[state.tab]();
   live();
 }
 
@@ -1536,6 +1537,7 @@ const ADDONS = {
   calendar: { name: 'Ραντεβού & Υπηρεσίες', icon: 'calendar', sub: 'Ημερολόγιο ραντεβού και υπηρεσίες με τιμές. Μόλις τελειώσει η επίσκεψη, απόδειξη και αίτημα κριτικής από το ίδιο σημείο.' },
   records: { name: 'Καρτέλα ασθενή', icon: 'folder', tab: 'contacts', sub: 'Ιστορικό ανά πελάτη: στοιχεία, αλλεργίες, σημειώσεις επίσκεψης (SOAP) με υπογραφή, συγκαταθέσεις και χρονολόγιο.' },
   forms: { name: 'Φόρμες', icon: 'form', sub: 'Ιστορικό πρώτης επίσκεψης, φύλλο επίσκεψης και επανέλεγχος με τα δικά σας πεδία. Κάθε συμπλήρωση μένει στην καρτέλα του πελάτη.' },
+  tasks: { name: 'Εργασίες', icon: 'tasks', sub: 'Μία λίστα με ό,τι περιμένει ενέργεια: δικές σας εργασίες με προθεσμία και ανάθεση, μαζί με κριτικές, ραντεβού, σημειώσεις και αποδείξεις που ζητούν προσοχή.' },
   receipts: { name: 'Αποδείξεις & myDATA', icon: 'receipt', sub: 'Απόδειξη σε 10 δευτερόλεπτα, διαβίβαση στην ΑΑΔΕ και αίτημα κριτικής με το ίδιο πάτημα.' },
 };
 const PAY = { cash: 'Μετρητά', card: 'Κάρτα', transfer: 'Έμβασμα', iris: 'IRIS' };
@@ -1936,7 +1938,7 @@ async function viewPatient(id) {
     : Object.entries(CONSENTS).map(([kind, label]) => { const x = consentNow(kind), on = x && x.granted && !x.revoked_at; return `<div class="item" style="grid-template-columns:minmax(0,1fr) auto"><div><div class="who">${label} ${on ? '<span class="chip ok">Δόθηκε</span>' : x?.revoked_at ? '<span class="chip bad">Ανακλήθηκε</span>' : '<span class="chip">Δεν έχει δοθεί</span>'}</div>
       <div class="meta">${x ? `${dLong(x.revoked_at || x.granted_at)} · ${CONSENT_CH[x.channel]}${x.evidence ? ' · ' + esc(x.evidence) : ''}` : 'Καταγράψτε πότε και πώς δόθηκε.'}</div></div>
       <div class="acts">${on ? `<button class="ghost sm" data-revoke="${x.id}">Ανάκληση</button>` : `<button class="ghost sm" data-grant="${kind}">Καταγραφή</button>`}</div></div>`; }).join('');
-  $('view').innerHTML = `<div class="row"><button class="ghost sm" id="ptBack">‹ Όλοι οι πελάτες</button>${isMobile(k.phone) && !k.opted_out ? `<button class="ghost sm" id="ptRev">${ic('reviews')}Ζήτα κριτική</button>` : ''}${c.addons?.calendar ? `<button class="ghost sm" id="ptAppt">${ic('calendar')}Νέο ραντεβού</button>` : ''}</div>
+  $('view').innerHTML = `<div class="row"><button class="ghost sm" id="ptBack">‹ Όλοι οι πελάτες</button>${isMobile(k.phone) && !k.opted_out ? `<button class="ghost sm" id="ptRev">${ic('reviews')}Ζήτα κριτική</button>` : ''}${c.addons?.calendar ? `<button class="ghost sm" id="ptAppt">${ic('calendar')}Νέο ραντεβού</button>` : ''}${c.addons?.tasks ? `<button class="ghost sm" id="ptTask">${ic('tasks')}Νέα εργασία</button>` : ''}</div>
   ${k.alerts ? `<div class="pt-alert">${ic('alert')}<b>Προσοχή:</b> ${esc(k.alerts)}</div>` : ''}
   <div class="tiles">
     <div class="tile"><span class="lb">Επισκέψεις</span><b class="v">${visits.length}</b><span class="d">${k.last_visit ? 'τελευταία ' + dm(k.last_visit) : 'καμία καταγεγραμμένη'}</span></div>
@@ -1957,6 +1959,7 @@ async function viewPatient(id) {
   $('ptBack').onclick = () => { state.patient = null; render(); };
   if ($('ptRev')) $('ptRev').onclick = () => openComposer({ name: k.name, phone: k.phone });
   if ($('ptAppt')) $('ptAppt').onclick = async () => { if (!cal.services.length) { const { data } = await sb.from('services').select('*').eq('clinic_id', c.id).order('name'); cal.services = data || []; } openApptForm(null, { contact: k }); };
+  if ($('ptTask')) $('ptTask').onclick = () => openTask(null, { contact: k });
   $('ptSeg').onclick = (e) => { const b = e.target.closest('button'); if (b) { pt.tab = b.dataset.t; viewPatient(id); } };
   $('ptSave').onclick = async () => {
     const upd = { name: $('ptName').value.trim(), birthday: $('ptBd').value || null, amka: $('ptAmka').value.replace(/\D/g, '').slice(0, 11), email: $('ptEmail').value.trim(), alerts: $('ptAl').value.trim(), tags: $('ptTags').value.split(',').map((x) => x.trim()).filter(Boolean).slice(0, 12), notes: $('ptNotes').value.trim() };
@@ -2197,6 +2200,134 @@ function openFormTemplate(t) {
     if ($('ftDel').dataset.armed !== '1') { $('ftDel').dataset.armed = '1'; $('ftDel').textContent = 'Πατήστε ξανά για διαγραφή'; return; }
     const { error } = await sb.from('form_templates').delete().eq('id', t.id); if (error) return toast(error.message, 'alert');
     $('sheet').close(); toast('Το πρότυπο διαγράφηκε. Οι συμπληρώσεις του έμειναν.'); viewForms();
+  };
+}
+
+// ---------- Εργασίες (πρόσθετο· μεταφορά από το ClinicBrain Medical OS) ----------
+// Μία λίστα με ό,τι περιμένει ενέργεια: οι δικές σας εργασίες και όσα βγάζουν μόνες τους οι άλλες ενότητες (κριτικές, ραντεβού, σημειώσεις, αποδείξεις).
+const TPRI = { urgent: ['Επείγον', 'bad'], high: ['Υψηλή', 'gold'], normal: ['Κανονική', ''], low: ['Χαμηλή', ''] };
+const TBUCKET = { now: 'Άμεσα', today: 'Σήμερα', week: 'Αυτή την εβδομάδα', later: 'Αργότερα' };
+const TKIND = { task: ['Εργασία', 'tasks'], review: ['Κριτική', 'reviews'], appt: ['Ραντεβού', 'calendar'], note: ['Σημείωση', 'folder'], receipt: ['Απόδειξη', 'receipt'] };
+const tk = { filter: 'all', tasks: [], queue: [], members: [] };
+function dueLabel(d) {
+  const t = new Date(d), n = new Date(), day = (x) => new Date(x.getFullYear(), x.getMonth(), x.getDate()).getTime(), diff = Math.round((day(t) - day(n)) / 86400000);
+  if (t < n && diff <= 0) return diff === 0 ? `Καθυστερεί από τις ${hm(t)}` : `Καθυστερεί ${-diff} ${diff === -1 ? 'ημέρα' : 'ημέρες'}`;
+  return diff === 0 ? `Σήμερα ${hm(t)}` : diff === 1 ? `Αύριο ${hm(t)}` : dm(t);
+}
+function taskBucket(it) {
+  const n = Date.now(), end = new Date(); end.setHours(23, 59, 59, 999);
+  const due = it.due ? new Date(it.due).getTime() : null;
+  if (it.priority === 'urgent' || (due != null && due < n)) return 'now';
+  if (it.priority === 'high' || (due != null && due <= end.getTime())) return 'today';
+  if (due != null && due <= n + 7 * 86400000) return 'week';
+  return 'later';
+}
+async function loadTaskQueue() {
+  const c = state.clinic, none = Promise.resolve({ data: [] }), now = new Date().toISOString(), soon = new Date(Date.now() + 86400000).toISOString();
+  const [{ data: T, error }, { data: R }, { data: A }, { data: N }, { data: RC }, { data: TM }] = await Promise.all([
+    sb.from('tasks').select('*, contacts(id,name)').eq('clinic_id', c.id).order('created_at', { ascending: false }).limit(500),
+    sb.from('messages').select('id,rating,comment,rated_at,contacts(name)').eq('clinic_id', c.id).lte('rating', 3).is('handled_at', null).order('rated_at', { ascending: false }).limit(50),
+    c.addons?.calendar ? sb.from('appointments').select('id,title,start_at,status,customer_name,contact_id,contacts(name)').eq('clinic_id', c.id).in('status', ['pending', 'confirmed']).lt('start_at', soon).order('start_at').limit(100) : none,
+    c.addons?.records ? sb.from('clinical_notes').select('id,contact_id,kind,created_at,contacts(name)').eq('clinic_id', c.id).eq('status', 'draft').order('created_at').limit(100) : none,
+    c.addons?.receipts ? sb.from('receipts').select('id,number,gross,issued_at').eq('clinic_id', c.id).eq('status', 'issued').neq('mydata_status', 'sent').order('issued_at').limit(50) : none,
+    c.addons?.team ? sb.from('team_members').select('id,name,active').eq('clinic_id', c.id).order('name') : none,
+  ]);
+  if (error) throw error;
+  tk.tasks = T || []; tk.members = (TM || []).filter((m) => m.active);
+  const q = tk.tasks.filter((t) => t.status === 'open').map((t) => ({ kind: 'task', id: t.id, title: t.title, sub: t.body, priority: t.priority, due: t.due_at, who: t.contacts, assignee: t.assignee }));
+  for (const m of R || []) if (m.rating) q.push({ kind: 'review', id: m.id, title: `Κριτική ${m.rating}★ χωρίς απάντηση`, sub: m.comment || '', priority: 'high', due: null, name: m.contacts?.name });
+  for (const a of A || []) {
+    const past = a.start_at < now; if (!past && a.status !== 'pending') continue;
+    q.push({ kind: 'appt', id: a.id, title: past ? 'Ραντεβού που δεν έκλεισε' : 'Ραντεβού που θέλει επιβεβαίωση', sub: `${a.title || 'Χωρίς υπηρεσία'} · ${dm(a.start_at)} ${hm(a.start_at)}`, priority: 'normal', due: past ? a.start_at : null, date: a.start_at, name: a.contacts?.name || a.customer_name, bucket: past ? null : 'today' });
+  }
+  for (const n of N || []) q.push({ kind: 'note', id: n.id, title: 'Ανυπόγραφη σημείωση', sub: `Προσχέδιο από ${dm(n.created_at)}`, priority: 'normal', due: null, name: n.contacts?.name, contact: n.contact_id, bucket: Date.now() - new Date(n.created_at) > 2 * 86400000 ? 'today' : 'week' });
+  for (const r of RC || []) q.push({ kind: 'receipt', id: r.id, title: `Απόδειξη ${r.number} χωρίς διαβίβαση`, sub: `${eur(Number(r.gross))} · ${dm(r.issued_at)}`, priority: 'high', due: null });
+  const rank = { urgent: 0, high: 1, normal: 2, low: 3 };
+  tk.queue = q.map((it) => ({ ...it, b: it.bucket || taskBucket(it) })).sort((a, b) => rank[a.priority] - rank[b.priority] || String(a.due || '9').localeCompare(String(b.due || '9')));
+}
+async function viewTasks() {
+  const c = state.clinic;
+  skyHead('Εργασίες', 'Ό,τι περιμένει ενέργεια, με σειρά: οι δικές σας εργασίες και όσα ζητούν προσοχή σε κριτικές, ραντεβού, σημειώσεις και αποδείξεις.');
+  if (!c.addons?.tasks) return lockedAddon('tasks');
+  $('view').innerHTML = `<div class="panel"><div class="skel" style="height:220px"></div></div>`;
+  try { await loadTaskQueue(); } catch (e) { if (state.tab === 'tasks') $('view').innerHTML = `<section class="panel"><p class="hint">Δεν φόρτωσαν οι εργασίες: ${esc(e.message)}</p></section>`; return; }
+  if (state.tab !== 'tasks' || state.clinic.id !== c.id) return;
+  const d0 = new Date(); d0.setHours(0, 0, 0, 0);
+  const doneToday = tk.tasks.filter((t) => t.status === 'done' && t.done_at && new Date(t.done_at) >= d0).length;
+  const kinds = Object.keys(TKIND).filter((k) => tk.queue.some((it) => it.kind === k));
+  if (tk.filter !== 'all' && tk.filter !== 'done' && !kinds.includes(tk.filter)) tk.filter = 'all';
+  const shown = tk.filter === 'all' ? tk.queue : tk.queue.filter((it) => it.kind === tk.filter);
+  const n = (b) => tk.queue.filter((it) => it.b === b).length;
+  const row = (it) => `<div class="tk-row" data-kind="${it.kind}" data-id="${it.id}"><span class="tk-ic ${TPRI[it.priority][1]}">${ic(TKIND[it.kind][1])}</span>
+    <div class="tk-main"><b>${esc(it.title)}</b>${it.sub ? `<small>${esc(it.sub)}</small>` : ''}
+      <div class="tk-meta">${it.priority === 'urgent' || it.priority === 'high' ? `<span class="chip ${TPRI[it.priority][1]}">${TPRI[it.priority][0]}</span>` : ''}${it.who?.name || it.name ? `<span class="chip">${esc(it.who?.name || it.name)}</span>` : ''}${it.assignee ? `<span class="chip">${ic('contacts')}${esc(it.assignee)}</span>` : ''}${it.due ? `<span class="chip ${new Date(it.due) < new Date() ? 'bad' : ''}">${dueLabel(it.due)}</span>` : ''}</div></div>
+    <div class="tk-acts">${it.kind === 'task' ? `<button class="ghost sm" data-edit>Αλλαγή</button><button class="gold sm" data-done>${ic('check')}Έγινε</button>` : `<button class="ghost sm" data-go>Άνοιγμα</button>`}</div></div>`;
+  const doneRows = tk.tasks.filter((t) => t.status !== 'open').slice(0, 60);
+  const body = tk.filter === 'done'
+    ? (doneRows.length ? doneRows.map((t) => `<div class="tk-row" data-kind="task" data-id="${t.id}"><span class="tk-ic">${ic(t.status === 'done' ? 'check' : 'x')}</span><div class="tk-main"><b class="tk-old">${esc(t.title)}</b><small>${t.status === 'done' ? 'Έγινε' : 'Απορρίφθηκε'} ${t.done_at ? dm(t.done_at) : ''}${t.assignee ? ' · ' + esc(t.assignee) : ''}</small></div><div class="tk-acts"><button class="ghost sm" data-reopen>Άνοιγμα ξανά</button></div></div>`).join('') : `<div class="empty">${ic('tasks')}<b>Τίποτα ολοκληρωμένο ακόμα.</b></div>`)
+    : shown.length ? Object.keys(TBUCKET).map((b) => { const items = shown.filter((it) => it.b === b); return items.length ? `<h3 class="tk-h">${TBUCKET[b]} <span class="faint num">${items.length}</span></h3>${items.map(row).join('')}` : ''; }).join('')
+      : `<div class="empty">${ic('check')}<b>Καθαρό τραπέζι. Τίποτα δεν περιμένει.</b><p>Ό,τι νέο χρειαστεί ενέργεια θα εμφανιστεί εδώ. Προσθέστε μια δική σας εργασία με το «Νέα εργασία».</p></div>`;
+  $('view').innerHTML = `<div class="tiles">
+    <div class="tile ${n('now') ? 'warn' : ''}"><span class="lb">Άμεσα</span><b class="v">${n('now')}</b><span class="d">${n('now') ? 'επείγοντα ή καθυστερημένα' : 'τίποτα καθυστερημένο'}</span></div>
+    <div class="tile"><span class="lb">Σήμερα</span><b class="v">${n('today')}</b><span class="d">${n('today') ? 'με προθεσμία ή προτεραιότητα' : 'καθαρή μέρα'}</span></div>
+    <div class="tile"><span class="lb">Αυτή την εβδομάδα</span><b class="v">${n('week')}</b><span class="d">${n('later')} αργότερα</span></div>
+    <div class="tile"><span class="lb">Έγιναν σήμερα</span><b class="v">${doneToday}</b><span class="d">${doneToday ? 'εργασίες που κλείσατε' : 'καμία ακόμα'}</span></div></div>
+  <section class="panel"><div class="panel-head"><div class="chips" id="tkChips"><button data-f="all" class="${tk.filter === 'all' ? 'on' : ''}">Όλα <span class="n">${tk.queue.length}</span></button>${kinds.map((k) => `<button data-f="${k}" class="${tk.filter === k ? 'on' : ''}">${TKIND[k][0]} <span class="n">${tk.queue.filter((it) => it.kind === k).length}</span></button>`).join('')}<button data-f="done" class="${tk.filter === 'done' ? 'on' : ''}">Ολοκληρωμένες</button></div>
+    <button class="gold sm" id="tkNew">${ic('plus')}Νέα εργασία</button></div><div id="tkBody">${body}</div></section>`;
+  $('tkChips').onclick = (e) => { const b = e.target.closest('button[data-f]'); if (b) { tk.filter = b.dataset.f; viewTasks(); } };
+  $('tkNew').onclick = () => openTask(null);
+  $('tkBody').onclick = async (e) => {
+    const r = e.target.closest('.tk-row'); if (!r || !e.target.closest('button')) return;
+    const id = r.dataset.id, kind = r.dataset.kind;
+    const set = async (v, msg) => { const { error } = await sb.from('tasks').update(v).eq('id', id); if (error) return toast(error.message, 'alert'); toast(msg); viewTasks(); };
+    if (e.target.closest('[data-done]')) return set({ status: 'done' }, 'Έγινε.');
+    if (e.target.closest('[data-reopen]')) return set({ status: 'open' }, 'Η εργασία άνοιξε ξανά.');
+    if (e.target.closest('[data-edit]')) return openTask(tk.tasks.find((t) => t.id === id));
+    const it = tk.queue.find((x) => x.kind === kind && x.id === id); if (!it) return;
+    if (kind === 'review') { state.filter = 'open'; state.tab = 'reviews'; }
+    else if (kind === 'appt') { cal.date = dISO(new Date(it.date)); cal.mode = 'day'; state.tab = 'calendar'; }
+    else if (kind === 'note') return openPatient(it.contact);
+    else if (kind === 'receipt') state.tab = 'receipts';
+    render(); scrollTo(0, 0);
+  };
+}
+function openTask(t, pre = {}) {
+  const c = state.clinic; let picked = t?.contacts || pre.contact || null;
+  const due = t?.due_at ? new Date(t.due_at) : null;
+  const names = tk.members.map((m) => m.name);
+  sheetShell(t ? 'Αλλαγή εργασίας' : 'Νέα εργασία', t ? `Δημιουργήθηκε ${dm(t.created_at)}${t.created_name ? ' από ' + esc(t.created_name) : ''}` : '',
+    `<label for="tkTitle">Τι πρέπει να γίνει</label><input id="tkTitle" maxlength="200" placeholder="π.χ. Τηλέφωνο στο εργαστήριο για τα αποτελέσματα" value="${esc(t?.title || '')}">
+    <div class="grid2"><div><label for="tkPri">Προτεραιότητα</label><select id="tkPri">${Object.entries(TPRI).map(([k, [l]]) => `<option value="${k}" ${k === (t?.priority || 'normal') ? 'selected' : ''}>${l}</option>`).join('')}</select></div>
+    <div><label for="tkWho">Ανάθεση σε</label>${names.length ? `<select id="tkWho"><option value="">Κανέναν</option>${[...new Set([...names, ...(t?.assignee ? [t.assignee] : [])])].map((nm) => `<option ${nm === t?.assignee ? 'selected' : ''}>${esc(nm)}</option>`).join('')}</select>` : `<input id="tkWho" maxlength="80" placeholder="π.χ. Γραμματεία" value="${esc(t?.assignee || '')}">`}</div>
+    <div><label for="tkDate">Προθεσμία</label><input id="tkDate" type="date" value="${due ? dISO(due) : ''}"></div>
+    <div><label for="tkTime">Ώρα</label><input id="tkTime" type="time" step="300" value="${due ? hm(due) : ''}"></div></div>
+    <label for="tkNm">Πελάτης (προαιρετικά)</label><input id="tkNm" autocomplete="off" placeholder="Γράψτε όνομα για αναζήτηση" value="${esc(picked?.name || '')}"><div class="sug" id="tkSug"></div>
+    <label for="tkText">Σημείωση</label><textarea id="tkText" placeholder="Προαιρετικά">${esc(t?.body || '')}</textarea>
+    <div class="row" style="margin-top:18px"><button class="gold" id="tkGo" style="flex:1;min-height:50px">${t ? 'Αποθήκευση' : 'Δημιουργία'}</button>${t && t.status === 'open' ? '<button class="ghost" id="tkDrop">Απόρριψη</button>' : ''}</div>`);
+  let tm;
+  $('tkNm').oninput = () => {
+    picked = null; clearTimeout(tm); const q = $('tkNm').value.trim();
+    if (q.length < 2) { $('tkSug').innerHTML = ''; return; }
+    tm = setTimeout(async () => {
+      const { data } = await sb.from('contacts').select('id,name,phone').eq('clinic_id', c.id).ilike('name', `%${q}%`).limit(5);
+      $('tkSug').innerHTML = (data || []).map((k) => `<button data-id="${k.id}"><b>${esc(k.name)}</b>&nbsp;· ${esc(prettyPhone(k.phone))}</button>`).join('');
+      $('tkSug').onclick = (e) => { const b = e.target.closest('button'); if (!b) return; picked = data.find((k) => k.id === b.dataset.id); $('tkNm').value = picked.name; $('tkSug').innerHTML = ''; };
+    }, 200);
+  };
+  $('tkGo').onclick = async () => {
+    const title = $('tkTitle').value.trim(); if (!title) { toast('Γράψτε τι πρέπει να γίνει.', 'alert'); return $('tkTitle').focus(); }
+    const d = $('tkDate').value, dueAt = d ? new Date(`${d}T${$('tkTime').value || '18:00'}`) : null;
+    if ($('tkNm').value.trim() && !picked) { toast('Διαλέξτε τον πελάτη από τη λίστα ή αφήστε το πεδίο κενό.', 'alert'); return $('tkNm').focus(); }
+    const v = { title, body: $('tkText').value.trim(), priority: $('tkPri').value, assignee: $('tkWho').value.trim(), due_at: dueAt && !isNaN(dueAt) ? dueAt.toISOString() : null, contact_id: picked?.id || null };
+    $('tkGo').disabled = true;
+    const { error } = t ? await sb.from('tasks').update(v).eq('id', t.id) : await sb.from('tasks').insert({ ...v, clinic_id: c.id, created_name: state.user.email });
+    if (error) { $('tkGo').disabled = false; return toast(error.message, 'alert'); }
+    $('sheet').close(); toast(t ? 'Η εργασία αποθηκεύτηκε.' : 'Η εργασία μπήκε.'); if (state.tab === 'tasks') viewTasks();
+  };
+  if ($('tkDrop')) $('tkDrop').onclick = async () => {
+    if ($('tkDrop').dataset.armed !== '1') { $('tkDrop').dataset.armed = '1'; $('tkDrop').textContent = 'Πατήστε ξανά για απόρριψη'; return; }
+    const { error } = await sb.from('tasks').update({ status: 'dismissed' }).eq('id', t.id); if (error) return toast(error.message, 'alert');
+    $('sheet').close(); toast('Η εργασία απορρίφθηκε.'); viewTasks();
   };
 }
 
