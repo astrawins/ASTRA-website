@@ -37,6 +37,8 @@ const P = {
   chev: '<path d="M9.5 6l6 6-6 6"/>',
   check: '<path d="M4.5 12.5l4.5 4.5L19.5 6.5"/>',
   receipt: '<path d="M6 3.5h12v17l-2.5-1.5-2 1.5-1.5-1.5-1.5 1.5-2-1.5L6 20.5z"/><path d="M9 8.5h6M9 12h6M9 15.5h3"/>',
+  calendar: '<rect x="3.5" y="5" width="17" height="15.5" rx="2"/><path d="M3.5 9.5h17M8 3v4M16 3v4"/>',
+  grid: '<rect x="4" y="4" width="6.5" height="6.5" rx="1.5"/><rect x="13.5" y="4" width="6.5" height="6.5" rx="1.5"/><rect x="4" y="13.5" width="6.5" height="6.5" rx="1.5"/><rect x="13.5" y="13.5" width="6.5" height="6.5" rx="1.5"/>',
   lock: '<rect x="5" y="10.5" width="14" height="10" rx="2"/><path d="M8 10.5V8a4 4 0 0 1 8 0v2.5"/>',
   alert: '<path d="M12 3.5 2.5 20h19z"/><path d="M12 10v4M12 17h.01"/>',
   upload: '<path d="M12 15V4M7.5 8.5 12 4l4.5 4.5"/><path d="M4 15v3.5A1.5 1.5 0 0 0 5.5 20h13a1.5 1.5 0 0 0 1.5-1.5V15"/>',
@@ -73,8 +75,8 @@ function starField(el, n = 14) {
 }
 
 const TABS = [
-  ['overview', 'Σύνοψη', 'overview'], ['reviews', 'Κριτικές', 'reviews'], ['google', 'Google', 'google'], ['contacts', 'Πελάτες', 'contacts'],
-  ['reactivation', 'Επαναφορά', 'reactivation'], ['email', 'Email', 'mail'], ['receipts', 'Αποδείξεις', 'receipt'], ['settings', 'Ρυθμίσεις', 'settings'],
+  ['overview', 'Σύνοψη', 'overview'], ['reviews', 'Κριτικές', 'reviews'], ['google', 'Google', 'google'], ['contacts', 'Πελάτες', 'contacts'], ['calendar', 'Ραντεβού', 'calendar'],
+  ['reactivation', 'Επαναφορά', 'reactivation'], ['email', 'Email', 'mail'], ['receipts', 'Αποδείξεις', 'receipt'], ['addons', 'Πρόσθετα', 'grid'], ['settings', 'Ρυθμίσεις', 'settings'],
 ];
 const state = { user: null, clinics: [], clinic: null, tab: localStorage.getItem('rv_tab') || 'overview', period: 30, reviews: null, filter: 'all', q: '' };
 
@@ -162,8 +164,7 @@ async function boot() {
   $('logout').innerHTML = ic('logout');
   $('fab').innerHTML = ic('plus') + '<span>Ζήτα κριτική</span>';
   $('fab').onclick = () => openComposer();
-  const navHtml = (withIcons) => TABS.map(([k, l, i]) => `<button data-t="${k}">${withIcons ? ic(i) : ''}${l}</button>`).join('');
-  $('nav').innerHTML = `<span class="rail-brand"><svg viewBox="0 0 24 24"><path d="M12 2.8l2.7 5.6 6.1.9-4.4 4.3 1 6.1L12 16.9l-5.4 2.8 1-6.1-4.4-4.3 6.1-.9z"/></svg>astra stars</span>` + navHtml(true); $('tabbar').innerHTML = navHtml(true);
+  buildNav();
   const onTab = (e) => { const b = e.target.closest('button[data-t]'); if (!b) return; state.tab = b.dataset.t; localStorage.setItem('rv_tab', state.tab); render(); scrollTo({ top: 0, behavior: reduced ? 'auto' : 'smooth' }); };
   $('nav').onclick = onTab; $('tabbar').onclick = onTab;
   const back = sessionStorage.getItem('rv_g_back'); if (back && sessionStorage.getItem('rv_g_result')) { state.tab = back; sessionStorage.removeItem('rv_g_back'); }
@@ -223,8 +224,17 @@ $('forgot').onclick = async (e) => {
 $('pw').addEventListener('keydown', (e) => { if (e.key === 'Enter') $('loginBtn').click(); });
 $('logout').onclick = async () => { await sb.auth.signOut(); location.reload(); };
 
+let navLast = '';
+function buildNav() {
+  const on = state.clinic?.addons || {};
+  const html = TABS.filter(([k]) => !(k in ADDONS) || on[k]).map(([k, l, i]) => `<button data-t="${k}">${ic(i)}${l}</button>`).join('');
+  if (html === navLast) return; navLast = html;
+  $('nav').innerHTML = `<span class="rail-brand"><svg viewBox="0 0 24 24"><path d="M12 2.8l2.7 5.6 6.1.9-4.4 4.3 1 6.1L12 16.9l-5.4 2.8 1-6.1-4.4-4.3 6.1-.9z"/></svg>astra stars</span>` + html; $('tabbar').innerHTML = html;
+}
 function render() {
   const c = state.clinic;
+  if ((state.tab in ADDONS) && !c.addons?.[state.tab]) state.tab = 'addons';
+  buildNav();
   document.documentElement.style.setProperty('--brand', c.brand_color || '#241B14');
   $('clinicLogo').outerHTML = logoHtml(c).replace('class="clinic-logo"', 'class="clinic-logo" id="clinicLogo"');
   $('clinicName').textContent = c.name;
@@ -233,7 +243,7 @@ function render() {
   $('fab').classList.toggle('hide', state.tab === 'settings' || state.tab === 'admin'); // στις ρυθμίσεις κάτω δεξιά είναι η «Αποθήκευση»
   if (state.tab === 'admin' && !state.isAdmin) state.tab = 'overview';
   $('app').classList.toggle('home', state.tab === 'admin');
-  ({ overview: viewOverview, reviews: viewReviews, contacts: viewContacts, reactivation: viewReactivation, settings: viewSettings, admin: viewAdmin, google: viewGoogle, email: viewEmail, receipts: viewReceipts })[state.tab]();
+  ({ overview: viewOverview, reviews: viewReviews, contacts: viewContacts, reactivation: viewReactivation, settings: viewSettings, admin: viewAdmin, google: viewGoogle, email: viewEmail, receipts: viewReceipts, calendar: viewCalendar, addons: viewAddons })[state.tab]();
   live();
 }
 
@@ -1514,7 +1524,10 @@ async function viewGoogle() {
 // ---------- Ρυθμίσεις ----------
 const SWATCHES = ['#241B14', '#1F3A5F', '#2E6A48', '#7A2E3B', '#5B3F8C', '#0F6E74', '#B05A2A', '#8A6A3A'];
 // ---------- Αποδείξεις με myDATA (πρόσθετο με επιπλέον χρέωση: το ανοίγει η Astra ανά κλινική) ----------
-const ADDONS = { receipts: { name: 'Αποδείξεις & myDATA', sub: 'Απόδειξη σε 10 δευτερόλεπτα, διαβίβαση στην ΑΑΔΕ και αίτημα κριτικής με το ίδιο πάτημα.' } };
+const ADDONS = {
+  calendar: { name: 'Ραντεβού & Υπηρεσίες', icon: 'calendar', sub: 'Ημερολόγιο ραντεβού και υπηρεσίες με τιμές. Μόλις τελειώσει η επίσκεψη, απόδειξη και αίτημα κριτικής από το ίδιο σημείο.' },
+  receipts: { name: 'Αποδείξεις & myDATA', icon: 'receipt', sub: 'Απόδειξη σε 10 δευτερόλεπτα, διαβίβαση στην ΑΑΔΕ και αίτημα κριτικής με το ίδιο πάτημα.' },
+};
 const PAY = { cash: 'Μετρητά', card: 'Κάρτα', transfer: 'Έμβασμα', iris: 'IRIS' };
 async function mdCall(body) {
   const { data: { session } } = await sb.auth.getSession();
@@ -1528,12 +1541,13 @@ function lockedAddon(key) {
   $('view').innerHTML = `<section class="panel"><div class="empty">${ic('lock')}<b>${a.name}: πρόσθετη λειτουργία</b><p>${a.sub}</p>
     <p>Δεν περιλαμβάνεται στο βασικό πακέτο. Ενεργοποιείται από την Astra με επιπλέον μηνιαία χρέωση.</p>
     ${asked ? `<span class="chip gold">Το ζητήσατε ${ago(asked)}. Θα επικοινωνήσουμε μαζί σας.</span>` : `<button class="gold" id="adAsk" style="margin-top:8px">${ic('lock')}Θέλω να το ενεργοποιήσω</button>`}</div></section>`;
-  if ($('adAsk')) $('adAsk').onclick = async () => {
-    const req = { ...(c.addon_requests || {}), [key]: new Date().toISOString() };
-    const { error } = await sb.from('clinics').update({ addon_requests: req }).eq('id', c.id);
-    if (error) return toast(error.message, 'alert');
-    c.addon_requests = req; toast('Το αίτημα στάλθηκε στην Astra.'); lockedAddon(key);
-  };
+  if ($('adAsk')) $('adAsk').onclick = async () => { if (await askAddon(key)) lockedAddon(key); };
+}
+async function askAddon(key) {
+  const c = state.clinic, req = { ...(c.addon_requests || {}), [key]: new Date().toISOString() };
+  const { error } = await sb.from('clinics').update({ addon_requests: req }).eq('id', c.id);
+  if (error) { toast(error.message, 'alert'); return false; }
+  c.addon_requests = req; toast('Το αίτημα στάλθηκε στην Astra.'); return true;
 }
 async function viewReceipts() {
   const c = state.clinic;
@@ -1604,19 +1618,20 @@ function confirmLive() {
   if (Date.now() - liveArmed < 8000) return true;
   liveArmed = Date.now(); toast('Στην Παραγωγή κάθε απόδειξη έχει φορολογική ισχύ. Πατήστε ξανά «Αποθήκευση» για επιβεβαίωση.', 'alert'); return false;
 }
-function openReceipt(cfg) {
-  const c = state.clinic; let picked = null;
+function openReceipt(cfg, pre = {}) {
+  const c = state.clinic; let picked = pre.contact || null;
   sheetShell('Νέα απόδειξη', cfg.env === 'sandbox' ? 'Δοκιμαστικό περιβάλλον: η απόδειξη δεν έχει φορολογική ισχύ.' : 'Διαβιβάζεται αμέσως στο myDATA.',
-    `<label for="rcName">Πελάτης</label><input id="rcName" autocomplete="off" placeholder="π.χ. Μαρία Παπαδοπούλου"><div class="sug" id="rcSug"></div>
-    <div class="grid2"><div><label for="rcAmt">Ποσό που πλήρωσε (€, με ΦΠΑ)</label><input id="rcAmt" inputmode="decimal" placeholder="π.χ. 50"></div>
+    `<label for="rcName">Πελάτης</label><input id="rcName" autocomplete="off" placeholder="π.χ. Μαρία Παπαδοπούλου" value="${esc(pre.name || '')}"><div class="sug" id="rcSug"></div>
+    <div class="grid2"><div><label for="rcAmt">Ποσό που πλήρωσε (€, με ΦΠΑ)</label><input id="rcAmt" inputmode="decimal" placeholder="π.χ. 50" value="${pre.amount ?? ''}"></div>
     <div><label for="rcPay">Τρόπος πληρωμής</label><select id="rcPay">${Object.entries(PAY).map(([k, l]) => `<option value="${k}">${l}</option>`).join('')}</select></div></div>
-    <label for="rcDesc">Περιγραφή</label><input id="rcDesc" value="${esc(localStorage.getItem('rv_rc_desc_' + c.id) || 'Παροχή υπηρεσιών')}">
+    <label for="rcDesc">Περιγραφή</label><input id="rcDesc" value="${esc(pre.description || localStorage.getItem('rv_rc_desc_' + c.id) || 'Παροχή υπηρεσιών')}">
     <label class="switch" style="margin-top:14px"><input type="checkbox" id="rcInv">Τιμολόγιο σε επιχείρηση (με ΑΦΜ)</label>
     <div id="rcInvBox" class="hide"><div class="grid2"><div><label for="rcCvat">ΑΦΜ λήπτη</label><input id="rcCvat" inputmode="numeric" maxlength="9"></div><div><label for="rcCname">Επωνυμία λήπτη</label><input id="rcCname"></div></div></div>
     <label class="switch" style="margin-top:14px"><input type="checkbox" id="rcRev" checked>Ζήτα και κριτική με αυτόματο SMS</label>
     <p class="hint" id="rcRevHint">Διαλέξτε πελάτη από τη λίστα για να σταλεί αίτημα κριτικής.</p>
     <button class="gold" id="rcGo" style="width:100%;margin-top:18px;min-height:50px">${ic('receipt')}Έκδοση απόδειξης</button>`);
   const hint = () => { $('rcRevHint').textContent = picked ? (picked.opted_out ? 'Ο πελάτης δεν θέλει μηνύματα: δεν θα σταλεί αίτημα.' : `Θα σταλεί στο ${prettyPhone(picked.phone)}${c.sms_mode === 'test' ? ' (δοκιμή: δεν στέλνεται πραγματικά)' : ''}.`) : 'Διαλέξτε πελάτη από τη λίστα για να σταλεί αίτημα κριτικής.'; };
+  hint();
   let t;
   $('rcName').oninput = () => {
     picked = null; hint(); clearTimeout(t); const q = $('rcName').value.trim();
@@ -1636,19 +1651,20 @@ function openReceipt(cfg) {
     const j = await mdCall({ action: 'issue', kind: $('rcInv').checked ? 'invoice' : 'receipt', amount, description, payment_method: $('rcPay').value, customer_name: $('rcName').value.trim(), contact_id: picked?.id || null, counterpart_vat: $('rcCvat').value, counterpart_name: $('rcCname').value.trim() }).catch((e) => ({ error: e.message }));
     b.disabled = false;
     if (!j.receipt) return toast(j.error || 'Η απόδειξη δεν εκδόθηκε.', 'alert');
-    localStorage.setItem('rv_rc_desc_' + c.id, description);
+    if (!pre.description) localStorage.setItem('rv_rc_desc_' + c.id, description);
+    if (pre.onDone) { try { await pre.onDone(j.receipt); } catch {} }
     let asked = 0;
     if (j.ok && $('rcRev').checked && picked && !picked.opted_out) { try { asked = await queueMessages('review', [picked], c.review_template); } catch {} }
     $('sheet').close();
     toast(j.ok ? `Εκδόθηκε η ${j.receipt.number} και διαβιβάστηκε στο myDATA.${asked ? ' Μπήκε και αίτημα κριτικής.' : ''}` : `Η ${j.receipt.number} εκδόθηκε αλλά ΔΕΝ διαβιβάστηκε: ${j.error}`, j.ok ? 'check' : 'alert');
-    viewReceipts();
+    render();
   };
 }
 function openReceiptView(r) {
   if (!r) return;
   const sent = r.mydata_status === 'sent', live = r.status === 'issued';
   sheetShell(`${r.kind === 'invoice' ? 'Τιμολόγιο' : 'Απόδειξη'} ${esc(r.number)}`, `${new Date(r.issued_at).toLocaleString('el-GR', { dateStyle: 'long', timeStyle: 'short' })}${r.env === 'sandbox' ? ' · δοκιμαστικό' : ''}`,
-    `<div class="rcard" style="background:var(--bg)"><div><b>${esc(r.customer_name || r.counterpart_name || 'Πελάτης')}</b><p>${esc(r.description)} · ${PAY[r.payment_method] || ''}${r.counterpart_vat ? ' · ΑΦΜ ' + esc(r.counterpart_vat) : ''}</p>
+    `<div class="rcard" style="background:#FBF6EE"><div><b>${esc(r.customer_name || r.counterpart_name || 'Πελάτης')}</b><p>${esc(r.description)} · ${PAY[r.payment_method] || ''}${r.counterpart_vat ? ' · ΑΦΜ ' + esc(r.counterpart_vat) : ''}</p>
       <p>Καθαρό ${eur(Number(r.net))} · ΦΠΑ ${Number(r.vat_rate)}% ${eur(Number(r.vat))}</p></div><b style="font-size:20px">${eur(Number(r.gross))}</b></div>
     ${r.status === 'void' ? `<p class="hint">Ακυρωμένη${r.cancel_mark ? ' στο myDATA (ΜΑΡΚ ακύρωσης ' + esc(r.cancel_mark) + ')' : ''}.</p>` : sent ? `<p class="hint">ΜΑΡΚ ${esc(r.mark)}${r.qr_url ? ` · <a href="${esc(r.qr_url)}" target="_blank" rel="noopener">Προβολή στην ΑΑΔΕ</a>` : ''}</p>` : `<p class="hint" style="color:var(--red)">Δεν διαβιβάστηκε: ${esc(r.mydata_error || 'άγνωστο σφάλμα')}</p>`}
     <div class="row" style="margin-top:16px">${live && !sent ? `<button class="gold" id="rvRetry">Διαβίβαση ξανά</button>` : ''}${live ? `<button class="ghost" id="rvVoid">Ακύρωση</button>` : ''}</div>`);
@@ -1672,6 +1688,194 @@ function openAddonsSheet(c, after) {
     if (error) return toast(error.message, 'alert');
     for (const x of [c, state.clinics.find((y) => y.id === c.id)]) if (x) Object.assign(x, { addons, addon_requests: req });
     $('sheet').close(); toast('Αποθηκεύτηκε.'); after && after();
+  };
+}
+
+// ---------- Πρόσθετα: κατάλογος (ό,τι είναι κλειστό φαίνεται εδώ, κλειδωμένο) ----------
+function viewAddons() {
+  const c = state.clinic;
+  skyHead('Πρόσθετα', 'Επιπλέον λειτουργίες για την κλινική σας. Ενεργοποιούνται από την Astra με επιπλέον μηνιαία χρέωση.');
+  $('view').innerHTML = `<div class="addon-grid" id="adGrid">${Object.entries(ADDONS).map(([k, a]) => { const on = c.addons?.[k], asked = c.addon_requests?.[k]; return `<section class="panel addon">
+    <span class="addon-ic ${on ? 'on' : ''}">${ic(on ? a.icon : 'lock')}</span><h2>${a.name}</h2><p class="soft">${a.sub}</p>
+    ${on ? `<div class="row"><span class="chip ok">Ενεργό</span><button class="ghost sm" data-open="${k}">Άνοιγμα</button></div>` : asked ? `<span class="chip gold">Το ζητήσατε ${ago(asked)}. Θα επικοινωνήσουμε μαζί σας.</span>` : `<button class="gold" data-ask="${k}">${ic('lock')}Θέλω να το ενεργοποιήσω</button>`}</section>`; }).join('')}</div>`;
+  $('adGrid').onclick = async (e) => {
+    const o = e.target.closest('[data-open]'), a = e.target.closest('[data-ask]');
+    if (o) { state.tab = o.dataset.open; localStorage.setItem('rv_tab', state.tab); return render(); }
+    if (a && await askAddon(a.dataset.ask)) viewAddons();
+  };
+}
+
+// ---------- Ραντεβού & Υπηρεσίες (πρόσθετο· μεταφορά από το ClinicBrain Medical OS) ----------
+const AST = { pending: ['Εκκρεμεί', 'gold'], confirmed: ['Επιβεβαιωμένο', 'ok'], completed: ['Ολοκληρώθηκε', 'done'], no_show: ['Δεν ήρθε', 'bad'], cancelled: ['Ακυρώθηκε', 'off'] };
+const dISO = (d) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+const hm = (d) => { const x = new Date(d); return `${String(x.getHours()).padStart(2, '0')}:${String(x.getMinutes()).padStart(2, '0')}`; };
+const apName = (a) => a.contacts?.name || a.customer_name || 'Πελάτης';
+const cal = { date: dISO(new Date()), mode: 'day', services: [], appts: [] };
+const CAL_PX = 1.4; // ύψος ενός λεπτού στο ημερήσιο πρόγραμμα
+async function viewCalendar() {
+  const c = state.clinic;
+  skyHead('Ραντεβού', 'Το ημερολόγιο της κλινικής. Μόλις τελειώσει η επίσκεψη, κόβετε απόδειξη και ζητάτε κριτική από το ίδιο σημείο.');
+  if (!c.addons?.calendar) return lockedAddon('calendar');
+  const base = new Date(cal.date + 'T00:00'), from = new Date(base);
+  if (cal.mode === 'week') from.setDate(base.getDate() - ((base.getDay() + 6) % 7));
+  const to = new Date(from); to.setDate(from.getDate() + (cal.mode === 'week' ? 7 : 1));
+  const [{ data: sv }, { data: ap, error }] = await Promise.all([
+    sb.from('services').select('*').eq('clinic_id', c.id).order('name'),
+    sb.from('appointments').select('*, contacts(id,name,phone,opted_out)').eq('clinic_id', c.id).gte('start_at', from.toISOString()).lt('start_at', to.toISOString()).order('start_at'),
+  ]);
+  if (state.tab !== 'calendar' || state.clinic.id !== c.id) return;
+  if (error) { $('view').innerHTML = `<section class="panel"><p class="hint">Δεν φόρτωσαν τα ραντεβού: ${esc(error.message)}</p></section>`; return; }
+  cal.services = sv || []; cal.appts = ap || [];
+  const on = cal.appts.filter((a) => a.status !== 'cancelled'), n = (s) => cal.appts.filter((a) => a.status === s).length;
+  const money = on.filter((a) => a.status !== 'no_show').reduce((t, a) => t + (Number(a.price) || 0), 0);
+  const last = new Date(to); last.setDate(to.getDate() - 1);
+  const label = cal.mode === 'day' ? base.toLocaleDateString('el-GR', { weekday: 'long', day: 'numeric', month: 'long' }) : `${from.toLocaleDateString('el-GR', { day: 'numeric', month: 'short' })} – ${last.toLocaleDateString('el-GR', { day: 'numeric', month: 'short' })}`;
+  const per = cal.mode === 'day' ? 'της ημέρας' : 'της εβδομάδας';
+  $('view').innerHTML = `<div class="tiles">
+    <div class="tile"><span class="lb">Ραντεβού</span><b class="v">${on.length}</b><span class="d">${per}</span></div>
+    <div class="tile"><span class="lb">Αναμενόμενα έσοδα</span><b class="v">${eur(money)}</b><span class="d">από τις τιμές των ραντεβού</span></div>
+    <div class="tile"><span class="lb">Ολοκληρώθηκαν</span><b class="v">${n('completed')}</b><span class="d">από ${on.length}</span></div>
+    <div class="tile ${n('no_show') ? 'warn' : ''}"><span class="lb">Δεν ήρθαν</span><b class="v">${n('no_show')}</b><span class="d">${per}</span></div></div>
+  <section class="panel">
+    <div class="panel-head"><div class="row" style="flex:1;min-width:220px"><button class="ghost sm" id="clPrev" aria-label="Προηγούμενο">‹</button><button class="ghost sm" id="clToday">Σήμερα</button><button class="ghost sm" id="clNext" aria-label="Επόμενο">›</button><h2 style="flex:none;min-width:0">${label}</h2></div>
+      <div class="row"><div class="seg" id="clMode"><button data-m="day" class="${cal.mode === 'day' ? 'on' : ''}">Ημέρα</button><button data-m="week" class="${cal.mode === 'week' ? 'on' : ''}">Εβδομάδα</button></div>
+      <button class="ghost sm" id="clSvc">${ic('settings')}Υπηρεσίες</button><button class="gold sm" id="clNew">${ic('plus')}Νέο ραντεβού</button></div></div>
+    ${cal.mode === 'day' ? calDay(base) : calWeek(from)}</section>`;
+  const step = (k) => { const d = new Date(cal.date + 'T00:00'); d.setDate(d.getDate() + k * (cal.mode === 'week' ? 7 : 1)); cal.date = dISO(d); viewCalendar(); };
+  $('clPrev').onclick = () => step(-1); $('clNext').onclick = () => step(1);
+  $('clToday').onclick = () => { cal.date = dISO(new Date()); viewCalendar(); };
+  $('clMode').onclick = (e) => { const b = e.target.closest('button'); if (b) { cal.mode = b.dataset.m; viewCalendar(); } };
+  $('clSvc').onclick = openServices; $('clNew').onclick = () => openApptForm(null, { date: cal.date });
+  $('clBody').onclick = (e) => {
+    const a = e.target.closest('[data-ap]'); if (a) return openApptView(cal.appts.find((x) => x.id === a.dataset.ap));
+    const h = e.target.closest('[data-day]'); if (h) { cal.date = h.dataset.day; cal.mode = 'day'; return viewCalendar(); }
+    const g = e.target.closest('.cal-grid'); if (!g) return;
+    const min = Math.max(0, Math.round((e.clientY - g.getBoundingClientRect().top) / CAL_PX / 15) * 15) + Number(g.dataset.h0) * 60;
+    openApptForm(null, { date: cal.date, time: `${String(Math.floor(min / 60)).padStart(2, '0')}:${String(min % 60).padStart(2, '0')}` });
+  };
+}
+function calDay(base) {
+  const list = cal.appts, mins = (d) => { const x = new Date(d); return x.getHours() * 60 + x.getMinutes(); };
+  const h0 = Math.min(8, ...list.map((a) => new Date(a.start_at).getHours())), h1 = Math.max(21, ...list.map((a) => Math.ceil(mins(a.end_at) / 60) || 24));
+  const nowMin = cal.date === dISO(new Date()) ? mins(new Date()) - h0 * 60 : -1;
+  return `<div id="clBody"><div class="cal-day"><div class="cal-hours">${Array.from({ length: h1 - h0 }, (_, i) => `<span>${String(h0 + i).padStart(2, '0')}:00</span>`).join('')}</div>
+    <div class="cal-grid" data-h0="${h0}" style="height:${(h1 - h0) * 60 * CAL_PX}px">${nowMin >= 0 && nowMin <= (h1 - h0) * 60 ? `<i class="cal-now" style="top:${nowMin * CAL_PX}px"></i>` : ''}
+    ${list.map((a, i) => { const top = (mins(a.start_at) - h0 * 60) * CAL_PX, dur = Math.max(26, (new Date(a.end_at) - new Date(a.start_at)) / 60000 * CAL_PX), lane = list.slice(0, i).filter((b) => b.status !== 'cancelled' && new Date(b.end_at) > new Date(a.start_at)).length % 3;
+      return `<button class="cal-ap ${AST[a.status][1]}${dur < 40 ? ' short' : ''}" data-ap="${a.id}" style="top:${top}px;height:${dur - 2}px;left:${lane * 32}%"><b>${hm(a.start_at)} ${esc(apName(a))}</b><span>${esc(a.title || '')}${a.price != null ? ' · ' + eur(Number(a.price)) : ''}</span></button>`; }).join('')}</div></div>
+    ${list.length ? '' : '<p class="hint" style="text-align:center;margin-top:12px">Κανένα ραντεβού αυτή τη μέρα. Πατήστε πάνω στην ώρα για να βάλετε ένα.</p>'}</div>`;
+}
+function calWeek(from) {
+  const today = dISO(new Date());
+  return `<div id="clBody"><div class="cal-week">${Array.from({ length: 7 }, (_, i) => { const d = new Date(from); d.setDate(from.getDate() + i); const iso = dISO(d), list = cal.appts.filter((a) => dISO(new Date(a.start_at)) === iso);
+    return `<div class="cal-col ${iso === today ? 'today' : ''}"><button class="cal-colhead" data-day="${iso}"><b>${d.toLocaleDateString('el-GR', { weekday: 'short' })}</b> ${d.getDate()}/${d.getMonth() + 1}</button>
+      ${list.map((a) => `<button class="cal-chip ${AST[a.status][1]}" data-ap="${a.id}"><b>${hm(a.start_at)}</b> ${esc(apName(a))}</button>`).join('') || '<span class="cal-none">–</span>'}</div>`; }).join('')}</div></div>`;
+}
+// Νέο ραντεβού ή αλλαγή υπάρχοντος
+function openApptForm(a, pre = {}) {
+  const c = state.clinic; let picked = a?.contacts || null, armed = 0;
+  const act = cal.services.filter((s) => s.active || s.id === a?.service_id);
+  const st = a ? new Date(a.start_at) : null;
+  sheetShell(a ? 'Αλλαγή ραντεβού' : 'Νέο ραντεβού', '',
+    `${a ? `<p class="soft"><b>${esc(apName(a))}</b></p>` : `<label for="apNm">Πελάτης</label><input id="apNm" autocomplete="off" placeholder="π.χ. Μαρία Παπαδοπούλου"><div class="sug" id="apSug"></div>
+    <label for="apPh">Κινητό (για νέο πελάτη)</label><input id="apPh" inputmode="tel" autocomplete="off" placeholder="69Χ ΧΧΧ ΧΧΧΧ">`}
+    <label for="apSvc">Υπηρεσία</label><select id="apSvc"><option value="">Χωρίς υπηρεσία</option>${act.map((s) => `<option value="${s.id}" ${s.id === a?.service_id ? 'selected' : ''}>${esc(s.name)} · ${s.duration_min}′${s.price != null ? ' · ' + eur(Number(s.price)) : ''}</option>`).join('')}</select>
+    <div class="grid2"><div><label for="apDate">Ημέρα</label><input id="apDate" type="date" value="${st ? dISO(st) : pre.date || cal.date}"></div>
+    <div><label for="apTime">Ώρα</label><input id="apTime" type="time" step="300" value="${st ? hm(st) : pre.time || '10:00'}"></div>
+    <div><label for="apDur">Διάρκεια (λεπτά)</label><input id="apDur" type="number" inputmode="numeric" min="5" max="480" step="5" value="${a ? Math.round((new Date(a.end_at) - st) / 60000) : 30}"></div>
+    <div><label for="apPrice">Τιμή (€)</label><input id="apPrice" inputmode="decimal" value="${a?.price ?? ''}"></div></div>
+    <label for="apNotes">Σημειώσεις</label><input id="apNotes" value="${esc(a?.notes || '')}">
+    <button class="gold" id="apGo" style="width:100%;margin-top:18px;min-height:50px">Αποθήκευση</button>`);
+  $('apSvc').onchange = () => { const s = cal.services.find((x) => x.id === $('apSvc').value); if (s) { $('apDur').value = s.duration_min; if (s.price != null) $('apPrice').value = s.price; } };
+  if (!a) {
+    let t;
+    $('apNm').oninput = () => {
+      picked = null; clearTimeout(t); const q = $('apNm').value.trim();
+      if (q.length < 2) { $('apSug').innerHTML = ''; return; }
+      t = setTimeout(async () => {
+        const { data } = await sb.from('contacts').select('id,name,phone,opted_out').eq('clinic_id', c.id).ilike('name', `%${q}%`).limit(5);
+        $('apSug').innerHTML = (data || []).map((k) => `<button data-id="${k.id}"><b>${esc(k.name)}</b>&nbsp;· ${esc(prettyPhone(k.phone))}</button>`).join('');
+        $('apSug').onclick = (e) => { const b = e.target.closest('button'); if (!b) return; picked = data.find((k) => k.id === b.dataset.id); $('apNm').value = picked.name; $('apPh').value = prettyPhone(picked.phone); $('apSug').innerHTML = ''; };
+      }, 200);
+    };
+  }
+  $('apGo').onclick = async () => {
+    const start = new Date(`${$('apDate').value}T${$('apTime').value}`), dur = Math.min(480, Math.max(5, parseInt($('apDur').value, 10) || 30));
+    if (isNaN(start)) return toast('Διαλέξτε ημέρα και ώρα.', 'alert');
+    const end = new Date(start.getTime() + dur * 60000), svc = cal.services.find((x) => x.id === $('apSvc').value);
+    const priceRaw = String($('apPrice').value).replace(',', '.').trim(), price = priceRaw === '' ? null : Math.max(0, Number(priceRaw) || 0);
+    const name = a ? '' : $('apNm').value.trim(), phone = a ? '' : normPhone($('apPh').value);
+    if (!a && !picked && !name) { toast('Γράψτε το όνομα του πελάτη.', 'alert'); $('apNm').focus(); return; }
+    if (!a && !picked && $('apPh').value.trim() && !isMobile(phone)) { toast('Το κινητό δεν φαίνεται σωστό.', 'alert'); $('apPh').focus(); return; }
+    const b = $('apGo'); b.disabled = true;
+    try {
+      let q = sb.from('appointments').select('id').eq('clinic_id', c.id).lt('start_at', end.toISOString()).gt('end_at', start.toISOString()).in('status', ['pending', 'confirmed', 'completed']);
+      if (a) q = q.neq('id', a.id);
+      const { data: clash } = await q.limit(1);
+      if (clash?.length && Date.now() - armed > 8000) { armed = Date.now(); b.disabled = false; return toast('Υπάρχει ήδη ραντεβού εκείνη την ώρα. Πατήστε ξανά «Αποθήκευση» για να μπει έτσι κι αλλιώς.', 'alert'); }
+      const row = { service_id: svc?.id || null, title: svc?.name || a?.title || '', start_at: start.toISOString(), end_at: end.toISOString(), price, notes: $('apNotes').value.trim() };
+      if (a) { const { error } = await sb.from('appointments').update(row).eq('id', a.id); if (error) throw error; }
+      else {
+        let contact = picked;
+        if (!contact && isMobile(phone)) {
+          const { data: ex } = await sb.from('contacts').select('id,name,phone').eq('clinic_id', c.id).eq('phone', phone).maybeSingle();
+          if (ex) contact = ex; else { const { data, error } = await sb.from('contacts').insert({ clinic_id: c.id, name, phone, source: 'calendar' }).select().single(); if (error) throw error; contact = data; }
+        }
+        const { error } = await sb.from('appointments').insert({ ...row, clinic_id: c.id, contact_id: contact?.id || null, customer_name: contact?.name || name });
+        if (error) throw error;
+      }
+      cal.date = dISO(start); $('sheet').close(); toast(a ? 'Το ραντεβού άλλαξε.' : 'Το ραντεβού μπήκε.'); viewCalendar();
+    } catch (e) { b.disabled = false; toast(e.message || 'Δεν αποθηκεύτηκε.', 'alert'); }
+  };
+}
+function openApptView(a) {
+  if (!a) return;
+  const c = state.clinic, k = a.contacts, s = a.status, open = s === 'pending' || s === 'confirmed';
+  sheetShell(esc(apName(a)), `${new Date(a.start_at).toLocaleDateString('el-GR', { weekday: 'long', day: 'numeric', month: 'long' })} · ${hm(a.start_at)}–${hm(a.end_at)}`,
+    `<div class="rcard" style="background:#FBF6EE"><div><b>${esc(a.title || 'Ραντεβού')}</b><p><span class="chip ${AST[s][1] === 'ok' || AST[s][1] === 'bad' || AST[s][1] === 'gold' ? AST[s][1] : ''}">${AST[s][0]}</span>${k?.phone ? `<a href="tel:${esc(k.phone)}">${esc(prettyPhone(k.phone))}</a>` : ''}</p>${a.notes ? `<p>${esc(a.notes)}</p>` : ''}</div>${a.price != null ? `<b style="font-size:20px">${eur(Number(a.price))}</b>` : ''}</div>
+    <div class="ap-acts">
+      ${s === 'pending' ? `<button class="ghost" data-s="confirmed">${ic('check')}Επιβεβαίωση</button>` : ''}
+      ${open ? `<button class="gold" data-s="completed">${ic('check')}Ολοκληρώθηκε</button><button class="ghost" data-s="no_show">Δεν ήρθε</button><button class="ghost" id="avEdit">Αλλαγή ώρας</button><button class="ghost" data-s="cancelled">Ακύρωση</button>` : ''}
+      ${s === 'completed' ? `${a.receipt_id ? '<span class="chip ok">Κόπηκε απόδειξη</span>' : `<button class="gold" id="avRc">${ic('receipt')}Απόδειξη</button>`}${k?.phone ? `<button class="ghost" id="avRev">${ic('reviews')}Ζήτα κριτική</button>` : ''}` : ''}
+      ${s === 'cancelled' || s === 'no_show' || s === 'completed' ? `<button class="ghost" data-s="confirmed">Επαναφορά σε «Επιβεβαιωμένο»</button>` : ''}</div>`);
+  $('sheet').querySelector('.ap-acts').onclick = async (e) => {
+    const b = e.target.closest('button[data-s]'); if (!b) return;
+    b.disabled = true;
+    const { error } = await sb.from('appointments').update({ status: b.dataset.s }).eq('id', a.id);
+    if (error) { b.disabled = false; return toast(error.message, 'alert'); }
+    if (b.dataset.s === 'completed' && k?.id) await sb.from('contacts').update({ last_visit: dISO(new Date(a.start_at)) }).eq('id', k.id);
+    a.status = b.dataset.s; viewCalendar();
+    if (a.status === 'completed') return openApptView(a); // επόμενο βήμα: απόδειξη και κριτική
+    $('sheet').close(); toast(AST[a.status][0] + '.');
+  };
+  if ($('avEdit')) $('avEdit').onclick = () => openApptForm(a);
+  if ($('avRev')) $('avRev').onclick = () => openComposer({ name: k.name, phone: k.phone });
+  if ($('avRc')) $('avRc').onclick = async () => {
+    if (!c.addons?.receipts) return toast('Οι αποδείξεις είναι πρόσθετη λειτουργία. Δείτε τα «Πρόσθετα».', 'alert');
+    const { data: cfg } = await sb.from('clinic_mydata').select('*').eq('clinic_id', c.id).maybeSingle();
+    if (!cfg?.key_last4) { $('sheet').close(); state.tab = 'receipts'; return render(); }
+    openReceipt(cfg, { contact: k?.id ? k : null, name: apName(a), amount: a.price, description: a.title, onDone: (r) => sb.from('appointments').update({ receipt_id: r.id }).eq('id', a.id) });
+  };
+}
+function openServices() {
+  const c = state.clinic;
+  const row = (s) => `<div class="svc-row" data-id="${s.id || ''}"><input class="sv-n" placeholder="Όνομα υπηρεσίας" value="${esc(s.name || '')}"><input class="sv-d" type="number" inputmode="numeric" min="5" max="480" step="5" value="${s.duration_min || 30}" aria-label="Διάρκεια σε λεπτά"><input class="sv-p" inputmode="decimal" placeholder="€" value="${s.price ?? ''}" aria-label="Τιμή"><label class="switch" title="Ενεργή"><input type="checkbox" class="sv-a" ${s.active === false ? '' : 'checked'}></label></div>`;
+  sheetShell('Υπηρεσίες', 'Όνομα, διάρκεια σε λεπτά και τιμή. Όποια κλείσετε με τον διακόπτη δεν εμφανίζεται στα νέα ραντεβού.',
+    `<div class="svc-row head"><span>Υπηρεσία</span><span>Λεπτά</span><span>Τιμή €</span><span></span></div><div id="svList">${cal.services.map(row).join('')}${row({})}</div>
+    <button class="ghost sm" id="svAdd" style="margin-top:10px">${ic('plus')}Άλλη μία</button>
+    <button class="gold" id="svSave" style="width:100%;margin-top:18px;min-height:50px">Αποθήκευση</button>`);
+  $('svAdd').onclick = () => $('svList').insertAdjacentHTML('beforeend', row({}));
+  $('svSave').onclick = async () => {
+    $('svSave').disabled = true;
+    try {
+      for (const r of $('svList').querySelectorAll('.svc-row')) {
+        const name = r.querySelector('.sv-n').value.trim(); if (!name) continue;
+        const p = String(r.querySelector('.sv-p').value).replace(',', '.').trim();
+        const v = { name: name.slice(0, 120), duration_min: Math.min(480, Math.max(5, parseInt(r.querySelector('.sv-d').value, 10) || 30)), price: p === '' ? null : Math.max(0, Number(p) || 0), active: r.querySelector('.sv-a').checked };
+        const { error } = r.dataset.id ? await sb.from('services').update(v).eq('id', r.dataset.id) : await sb.from('services').insert({ ...v, clinic_id: c.id });
+        if (error) throw error;
+      }
+      $('sheet').close(); toast('Οι υπηρεσίες αποθηκεύτηκαν.'); viewCalendar();
+    } catch (e) { $('svSave').disabled = false; toast(e.message, 'alert'); }
   };
 }
 
