@@ -1883,9 +1883,36 @@ const AST = { pending: ['Εκκρεμεί', 'gold'], confirmed: ['Επιβεβα
 const dISO = (d) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
 const hm = (d) => { const x = new Date(d); return `${String(x.getHours()).padStart(2, '0')}:${String(x.getMinutes()).padStart(2, '0')}`; };
 const apName = (a) => a.contacts?.name || a.customer_name || 'Πελάτης';
-const cal = { date: dISO(new Date()), mode: 'day', services: [], appts: [], members: [] };
+const cal = { date: dISO(new Date()), mode: 'day', who: '', services: [], appts: [], members: [] };
 const apWho = (a) => cal.members.find((m) => m.id === a.member_id);
-const CAL_PX = 1.4; // ύψος ενός λεπτού στο ημερήσιο πρόγραμμα
+const CAL_PX = 1.4; // ύψος ενός λεπτού στο πρόγραμμα
+const CAL_COLORS = ['#B7791F', '#2E6A48', '#1F5A8A', '#8C3B5E', '#5B3F8C', '#0F6E74', '#B05A2A', '#6B7A2A', '#A23B3B', '#4A5568'];
+const CAL_DAYS = ['Δευτέρα', 'Τρίτη', 'Τετάρτη', 'Πέμπτη', 'Παρασκευή', 'Σάββατο', 'Κυριακή'];
+const HEX6 = /^#[0-9a-f]{6}$/i;
+const toMin = (t) => Number(String(t).slice(0, 2)) * 60 + Number(String(t).slice(3, 5));
+const mmOf = (n) => `${String(Math.floor(n / 60)).padStart(2, '0')}:${String(n % 60).padStart(2, '0')}`;
+const dayMin = (d) => { const x = new Date(d); return x.getHours() * 60 + x.getMinutes(); };
+// Χρώμα υπηρεσίας: το δικό της, αλλιώς σταθερό από την παλέτα με τη σειρά της λίστας
+const svcColor = (id) => { const k = cal.services.findIndex((x) => x.id === id); if (k < 0) return '#8A7A6A'; return HEX6.test(cal.services[k].color || '') ? cal.services[k].color : CAL_COLORS[k % CAL_COLORS.length]; };
+// Όσοι δέχονται ραντεβού: ενεργά μέλη εκτός υποδοχής
+const calDocs = () => cal.members.filter((m) => m.active && m.role !== 'receptionist');
+// Ωράριο μιας ημέρας: undefined = δεν έχει οριστεί (όλες οι ώρες ελεύθερες), [] = δεν εργάζεται, αλλιώς διαστήματα σε λεπτά.
+// Μέλος χωρίς δικό του ωράριο ακολουθεί της κλινικής.
+function calAvail(m, d) {
+  const h = (m && m.hours) || state.clinic.cal_hours; if (!h || typeof h !== 'object') return undefined;
+  const v = h[(new Date(d).getDay() + 6) % 7 + 1];
+  return (Array.isArray(v) ? v : []).filter((x) => Array.isArray(x) && x.length === 2).map((x) => [toMin(x[0]), toMin(x[1])]).filter(([a, b]) => b > a);
+}
+const inAvail = (av, a, b) => av === undefined || av.some(([x, y]) => x <= a && b <= y);
+const availText = (av) => av === undefined ? '' : av.length ? av.map(([a, b]) => `${mmOf(a)}–${mmOf(b)}`).join(', ') : 'Δεν εργάζεται';
+// Ραντεβού που πέφτουν το ένα πάνω στο άλλο μπαίνουν δίπλα δίπλα: επιστρέφει id → [θέση, πόσες θέσεις]
+function calLanes(list) {
+  const out = new Map(), end = (a) => Math.max(+new Date(a.end_at), +new Date(a.start_at) + 20 * 60000);
+  let group = [], gEnd = 0;
+  const flush = () => { const ends = []; for (const a of group) { let l = ends.findIndex((e) => e <= +new Date(a.start_at)); if (l < 0) l = ends.length; ends[l] = end(a); out.set(a.id, [l, 1]); } for (const a of group) out.get(a.id)[1] = ends.length; group = []; gEnd = 0; };
+  for (const a of [...list].sort((x, y) => new Date(x.start_at) - new Date(y.start_at))) { if (group.length && +new Date(a.start_at) >= gEnd) flush(); group.push(a); gEnd = Math.max(gEnd, end(a)); }
+  flush(); return out;
+}
 async function viewCalendar() {
   const c = state.clinic;
   skyHead('Ραντεβού', 'Το ημερολόγιο της κλινικής. Μόλις τελειώσει η επίσκεψη, κόβετε απόδειξη και ζητάτε κριτική από το ίδιο σημείο.');
@@ -1896,16 +1923,39 @@ async function viewCalendar() {
   const [{ data: sv }, { data: ap, error }, { data: tm }] = await Promise.all([
     sb.from('services').select('*').eq('clinic_id', c.id).order('name'),
     sb.from('appointments').select('*, contacts(id,name,phone,opted_out)').eq('clinic_id', c.id).gte('start_at', from.toISOString()).lt('start_at', to.toISOString()).order('start_at'),
-    c.addons?.team ? sb.from('team_members').select('id,name,color,active,service_ids').eq('clinic_id', c.id).order('name') : Promise.resolve({ data: [] }),
+    sb.from('team_members').select('*').eq('clinic_id', c.id).order('name'),
   ]);
   if (state.tab !== 'calendar' || state.clinic.id !== c.id) return;
   if (error) { $('view').innerHTML = `<section class="panel"><p class="hint">Δεν φόρτωσαν τα ραντεβού: ${esc(error.message)}</p></section>`; return; }
   cal.services = sv || []; cal.appts = ap || []; cal.members = tm || [];
-  const on = cal.appts.filter((a) => a.status !== 'cancelled'), n = (s) => cal.appts.filter((a) => a.status === s).length;
+  const docs = calDocs(), isDoc = (id) => docs.some((m) => m.id === id);
+  if (cal.who && cal.who !== 'none' && !isDoc(cal.who)) cal.who = '';
+  const live = cal.appts.filter((a) => a.status !== 'cancelled'), gone = cal.appts.filter((a) => a.status === 'cancelled');
+  const mine = (a) => !cal.who || (cal.who === 'none' ? !isDoc(a.member_id) : a.member_id === cal.who);
+  const on = live.filter(mine), n = (st) => on.filter((a) => a.status === st).length;
   const money = on.filter((a) => a.status !== 'no_show').reduce((t, a) => t + (Number(a.price) || 0), 0);
   const last = new Date(to); last.setDate(to.getDate() - 1);
   const label = cal.mode === 'day' ? base.toLocaleDateString('el-GR', { weekday: 'long', day: 'numeric', month: 'long' }) : `${from.toLocaleDateString('el-GR', { day: 'numeric', month: 'short' })} – ${last.toLocaleDateString('el-GR', { day: 'numeric', month: 'short' })}`;
   const per = cal.mode === 'day' ? 'της ημέρας' : 'της εβδομάδας';
+  // Στήλες: ημέρα = μία ανά γιατρό, εβδομάδα = μία ανά ημέρα
+  const today = dISO(new Date()), one = docs.find((m) => m.id === cal.who) || null;
+  let cols;
+  if (cal.mode === 'day') {
+    const un = on.filter((a) => !isDoc(a.member_id));
+    const ms = one ? [one] : cal.who === 'none' ? [] : docs;
+    cols = ms.map((m) => { const list = on.filter((a) => a.member_id === m.id), av = calAvail(m, base); return { iso: cal.date, who: m.id, list, av, dots: false,
+      head: `<div class="cal-head"><span class="ava" style="background:${esc(m.color)}">${esc(initials(m.name))}</span><div><b>${esc(m.name)}</b><small>${[list.length ? `${list.length} ραντεβού` : '', availText(av)].filter(Boolean).join(' · ') || (m.title ? esc(m.title) : 'Κανένα ραντεβού')}</small></div></div>` }; });
+    if (!ms.length || (un.length && !one)) { const av = calAvail(null, base); cols.push({ iso: cal.date, who: '', list: un, av, dots: false,
+      head: `<div class="cal-head"><span class="ava">${ic('calendar')}</span><div><b>${docs.length ? 'Χωρίς ανάθεση' : 'Ραντεβού'}</b><small>${[un.length ? `${un.length} ραντεβού` : '', availText(av)].filter(Boolean).join(' · ') || 'Κανένα ραντεβού'}</small></div></div>` }); }
+  } else {
+    cols = Array.from({ length: 7 }, (_, k) => { const d = new Date(from); d.setDate(from.getDate() + k); const iso = dISO(d), list = on.filter((a) => dISO(new Date(a.start_at)) === iso), av = calAvail(one, d);
+      return { iso, who: one?.id || '', list, av, dots: !one && docs.length > 0,
+        head: `<button class="cal-head day ${iso === today ? 'today' : ''}" data-day="${iso}"><div><b>${d.toLocaleDateString('el-GR', { weekday: 'short' })} ${d.getDate()}/${d.getMonth() + 1}</b><small>${av !== undefined && !av.length ? 'Κλειστά' : list.length ? `${list.length} ραντεβού` : '–'}</small></div></button>` }; });
+  }
+  const avs = cols.map((x) => x.av).filter((v) => v && v.length).flat();
+  const h0 = Math.min(avs.length ? Math.floor(Math.min(...avs.map((v) => v[0])) / 60) : 8, ...on.map((a) => new Date(a.start_at).getHours()));
+  const h1 = Math.max(avs.length ? Math.ceil(Math.max(...avs.map((v) => v[1])) / 60) : 21, ...on.map((a) => Math.ceil(dayMin(a.end_at) / 60) || 24));
+  const used = [...new Set(on.map((a) => a.service_id).filter(Boolean))].map((id) => cal.services.find((x) => x.id === id)).filter(Boolean);
   $('view').innerHTML = `<div class="tiles">
     <div class="tile"><span class="lb">Ραντεβού</span><b class="v">${on.length}</b><span class="d">${per}</span></div>
     <div class="tile"><span class="lb">Αναμενόμενα έσοδα</span><b class="v">${eur(money)}</b><span class="d">από τις τιμές των ραντεβού</span></div>
@@ -1914,42 +1964,90 @@ async function viewCalendar() {
   <section class="panel">
     <div class="panel-head"><div class="row" style="flex:1;min-width:220px"><button class="ghost sm" id="clPrev" aria-label="Προηγούμενο">‹</button><button class="ghost sm" id="clToday">Σήμερα</button><button class="ghost sm" id="clNext" aria-label="Επόμενο">›</button><h2 style="flex:none;min-width:0">${label}</h2></div>
       <div class="row"><div class="seg" id="clMode"><button data-m="day" class="${cal.mode === 'day' ? 'on' : ''}">Ημέρα</button><button data-m="week" class="${cal.mode === 'week' ? 'on' : ''}">Εβδομάδα</button></div>
-      <button class="ghost sm" id="clSvc">${ic('settings')}Υπηρεσίες</button><button class="gold sm" id="clNew">${ic('plus')}Νέο ραντεβού</button></div></div>
-    ${cal.mode === 'day' ? calDay(base) : calWeek(from)}</section>`;
+      <button class="ghost sm" id="clStaff">${ic('team')}Γιατροί &amp; ωράριο</button><button class="ghost sm" id="clSvc">${ic('settings')}Υπηρεσίες</button><button class="gold sm" id="clNew">${ic('plus')}Νέο ραντεβού</button></div></div>
+    ${docs.length ? `<div class="cal-who" id="clWho"><button data-w="" class="${cal.who ? '' : 'on'}">Όλοι</button>${docs.map((m) => `<button data-w="${m.id}" class="${cal.who === m.id ? 'on' : ''}"><i style="background:${esc(m.color)}"></i>${esc(m.name)}</button>`).join('')}${live.some((a) => !isDoc(a.member_id)) || cal.who === 'none' ? `<button data-w="none" class="${cal.who === 'none' ? 'on' : ''}">Χωρίς ανάθεση</button>` : ''}</div>` : ''}
+    <div id="clBody"><div class="cal-board" style="--cols:${cols.length};--cw:${cal.mode === 'week' ? 116 : 170}px"><span class="cal-corner"></span>${cols.map((x) => x.head).join('')}
+      <div class="cal-hours">${Array.from({ length: h1 - h0 }, (_, k) => `<span>${String(h0 + k).padStart(2, '0')}:00</span>`).join('')}</div>${cols.map((x) => calCol(x, h0, h1)).join('')}</div>
+      ${on.length ? '' : `<p class="hint" style="text-align:center;margin-top:12px">Κανένα ραντεβού ${cal.mode === 'day' ? 'αυτή τη μέρα' : 'αυτή την εβδομάδα'}. Πατήστε πάνω στην ώρα για να βάλετε ένα.</p>`}
+      <div class="cal-legend">${used.map((x) => `<span><i style="background:${svcColor(x.id)}"></i>${esc(x.name)}</span>`).join('')}<span><i class="lg-pend"></i>Περιμένει επιβεβαίωση</span><span><i class="lg-done"></i>Ολοκληρώθηκε</span>${cols.some((x) => x.av !== undefined) ? '<span><i class="lg-off"></i>Εκτός ωραρίου</span>' : ''}</div>
+      ${gone.filter(mine).length ? `<div class="cal-gone"><span>Ακυρωμένα</span>${gone.filter(mine).map((a) => `<button class="cal-chip off" data-ap="${a.id}"><b>${cal.mode === 'week' ? new Date(a.start_at).toLocaleDateString('el-GR', { weekday: 'short' }) + ' ' : ''}${hm(a.start_at)}</b> ${esc(apName(a))}</button>`).join('')}</div>` : ''}</div></section>`;
   const step = (k) => { const d = new Date(cal.date + 'T00:00'); d.setDate(d.getDate() + k * (cal.mode === 'week' ? 7 : 1)); cal.date = dISO(d); viewCalendar(); };
   $('clPrev').onclick = () => step(-1); $('clNext').onclick = () => step(1);
   $('clToday').onclick = () => { cal.date = dISO(new Date()); viewCalendar(); };
   $('clMode').onclick = (e) => { const b = e.target.closest('button'); if (b) { cal.mode = b.dataset.m; viewCalendar(); } };
-  $('clSvc').onclick = openServices; $('clNew').onclick = () => openApptForm(null, { date: cal.date });
+  if ($('clWho')) $('clWho').onclick = (e) => { const b = e.target.closest('button'); if (b) { cal.who = b.dataset.w; viewCalendar(); } };
+  $('clSvc').onclick = openServices; $('clStaff').onclick = openCalStaff; $('clNew').onclick = () => openApptForm(null, { date: cal.date, member: one?.id });
   $('clBody').onclick = (e) => {
     const a = e.target.closest('[data-ap]'); if (a) return openApptView(cal.appts.find((x) => x.id === a.dataset.ap));
-    const h = e.target.closest('[data-day]'); if (h) { cal.date = h.dataset.day; cal.mode = 'day'; return viewCalendar(); }
+    const h = e.target.closest('.cal-head[data-day]'); if (h) { cal.date = h.dataset.day; cal.mode = 'day'; return viewCalendar(); }
     const g = e.target.closest('.cal-grid'); if (!g) return;
-    const min = Math.max(0, Math.round((e.clientY - g.getBoundingClientRect().top) / CAL_PX / 15) * 15) + Number(g.dataset.h0) * 60;
-    openApptForm(null, { date: cal.date, time: `${String(Math.floor(min / 60)).padStart(2, '0')}:${String(min % 60).padStart(2, '0')}` });
+    const min = Math.min(23 * 60 + 45, Math.max(0, Math.round((e.clientY - g.getBoundingClientRect().top) / CAL_PX / 15) * 15) + Number(g.dataset.h0) * 60);
+    openApptForm(null, { date: g.dataset.day, time: mmOf(min), member: g.dataset.who || undefined });
   };
 }
-function calDay(base) {
-  const list = cal.appts, mins = (d) => { const x = new Date(d); return x.getHours() * 60 + x.getMinutes(); };
-  const h0 = Math.min(8, ...list.map((a) => new Date(a.start_at).getHours())), h1 = Math.max(21, ...list.map((a) => Math.ceil(mins(a.end_at) / 60) || 24));
-  const nowMin = cal.date === dISO(new Date()) ? mins(new Date()) - h0 * 60 : -1;
-  return `<div id="clBody"><div class="cal-day"><div class="cal-hours">${Array.from({ length: h1 - h0 }, (_, i) => `<span>${String(h0 + i).padStart(2, '0')}:00</span>`).join('')}</div>
-    <div class="cal-grid" data-h0="${h0}" style="height:${(h1 - h0) * 60 * CAL_PX}px">${nowMin >= 0 && nowMin <= (h1 - h0) * 60 ? `<i class="cal-now" style="top:${nowMin * CAL_PX}px"></i>` : ''}
-    ${list.map((a, i) => { const top = (mins(a.start_at) - h0 * 60) * CAL_PX, dur = Math.max(26, (new Date(a.end_at) - new Date(a.start_at)) / 60000 * CAL_PX), lane = list.slice(0, i).filter((b) => b.status !== 'cancelled' && new Date(b.end_at) > new Date(a.start_at)).length % 3;
-      return `<button class="cal-ap ${AST[a.status][1]}${dur < 40 ? ' short' : ''}" data-ap="${a.id}" style="top:${top}px;height:${dur - 2}px;left:${lane * 32}%"><b>${hm(a.start_at)} ${esc(apName(a))}</b><span>${esc(a.title || '')}${a.price != null ? ' · ' + eur(Number(a.price)) : ''}${apWho(a) ? ' · ' + esc(apWho(a).name) : ''}</span></button>`; }).join('')}</div></div>
-    ${list.length ? '' : '<p class="hint" style="text-align:center;margin-top:12px">Κανένα ραντεβού αυτή τη μέρα. Πατήστε πάνω στην ώρα για να βάλετε ένα.</p>'}</div>`;
+// Μία στήλη του προγράμματος: γκρι ζώνες εκτός ωραρίου, γραμμή «τώρα», ραντεβού δίπλα δίπλα όταν συμπίπτουν
+function calCol(x, h0, h1) {
+  const lo = h0 * 60, hi = h1 * 60, lanes = calLanes(x.list);
+  let offs = '';
+  if (x.av !== undefined) { let t = lo; for (const [a, b] of [...x.av].sort((p, q) => p[0] - q[0]).concat([[hi, hi]])) { const e = Math.min(Math.max(a, lo), hi); if (e > t) offs += `<i class="cal-off" style="top:${(t - lo) * CAL_PX}px;height:${(e - t) * CAL_PX}px"></i>`; t = Math.max(t, Math.min(b, hi)); } }
+  const nowMin = x.iso === dISO(new Date()) ? dayMin(new Date()) - lo : -1;
+  return `<div class="cal-grid" data-day="${x.iso}" data-who="${x.who}" data-h0="${h0}" style="height:${(hi - lo) * CAL_PX}px">${offs}${nowMin >= 0 && nowMin <= hi - lo ? `<i class="cal-now" style="top:${nowMin * CAL_PX}px"></i>` : ''}
+    ${x.list.map((a) => { const top = (dayMin(a.start_at) - lo) * CAL_PX, dur = Math.max(26, (new Date(a.end_at) - new Date(a.start_at)) / 60000 * CAL_PX), [l, k] = lanes.get(a.id), w = apWho(a);
+      return `<button class="cal-ap st-${a.status}${dur < 40 ? ' short' : ''}" data-ap="${a.id}" title="${esc(`${hm(a.start_at)}–${hm(a.end_at)} ${apName(a)}${a.title ? ' · ' + a.title : ''}${w ? ' · ' + w.name : ''}`)}" style="--c:${svcColor(a.service_id)};top:${top}px;height:${dur - 2}px;left:calc(${l / k * 100}% + 2px);width:calc(${100 / k}% - 5px)"><b>${x.dots && w ? `<i class="dot" style="background:${esc(w.color)}"></i>` : ''}${hm(a.start_at)} ${esc(apName(a))}</b><span>${esc(a.title || '')}${a.price != null ? ' · ' + eur(Number(a.price)) : ''}</span></button>`; }).join('')}</div>`;
 }
-function calWeek(from) {
-  const today = dISO(new Date());
-  return `<div id="clBody"><div class="cal-week">${Array.from({ length: 7 }, (_, i) => { const d = new Date(from); d.setDate(from.getDate() + i); const iso = dISO(d), list = cal.appts.filter((a) => dISO(new Date(a.start_at)) === iso);
-    return `<div class="cal-col ${iso === today ? 'today' : ''}"><button class="cal-colhead" data-day="${iso}"><b>${d.toLocaleDateString('el-GR', { weekday: 'short' })}</b> ${d.getDate()}/${d.getMonth() + 1}</button>
-      ${list.map((a) => `<button class="cal-chip ${AST[a.status][1]}" data-ap="${a.id}"><b>${hm(a.start_at)}</b> ${esc(apName(a))}</button>`).join('') || '<span class="cal-none">–</span>'}</div>`; }).join('')}</div></div>`;
+// Ωράριο: επιλογή «όχι δικό» ή πίνακας 7 ημερών με έως δύο διαστήματα την ημέρα (πρωί και απόγευμα)
+function hoursBlock(p, h, noneLabel, ownLabel) {
+  const v = h && typeof h === 'object' ? h : null, def = { 1: [['09:00', '17:00']], 2: [['09:00', '17:00']], 3: [['09:00', '17:00']], 4: [['09:00', '17:00']], 5: [['09:00', '17:00']] }, src = v || def;
+  return `<select id="${p}Mode"><option value="">${noneLabel}</option><option value="own" ${v ? 'selected' : ''}>${ownLabel}</option></select>
+    <div class="hr-box" id="${p}Box" ${v ? '' : 'hidden'}>${CAL_DAYS.map((nm, k) => { const d = Array.isArray(src[k + 1]) ? src[k + 1] : [], a = d[0] || [], b = d[1] || [];
+      return `<div class="hr-row" data-d="${k + 1}"><label class="switch"><input type="checkbox" class="hr-on" ${d.length ? 'checked' : ''}>${nm}</label><div class="hr-t"><input type="time" class="hr-a1" value="${esc(a[0] || '09:00')}" aria-label="${nm} από"><span>–</span><input type="time" class="hr-b1" value="${esc(a[1] || '17:00')}" aria-label="${nm} έως"><span class="hr-and">και</span><input type="time" class="hr-a2" value="${esc(b[0] || '')}" aria-label="${nm} απόγευμα από"><span>–</span><input type="time" class="hr-b2" value="${esc(b[1] || '')}" aria-label="${nm} απόγευμα έως"></div></div>`; }).join('')}
+      <p class="hint">Το δεύτερο διάστημα είναι για σπαστό ωράριο (π.χ. 09:00–14:00 και 17:00–21:00). Αφήστε το κενό αν δεν χρειάζεται.</p></div>`;
+}
+function hoursWire(p) { $(p + 'Mode').onchange = () => { $(p + 'Box').hidden = !$(p + 'Mode').value; }; }
+// Επιστρέφει { value } (null = όχι δικό ωράριο) ή { error }
+function hoursRead(p) {
+  if (!$(p + 'Mode').value) return { value: null };
+  const out = {};
+  for (const r of $(p + 'Box').querySelectorAll('.hr-row')) {
+    if (!r.querySelector('.hr-on').checked) continue;
+    const g = (k) => r.querySelector(k).value, nm = CAL_DAYS[r.dataset.d - 1], list = [];
+    if (!g('.hr-a1') || !g('.hr-b1') || toMin(g('.hr-b1')) <= toMin(g('.hr-a1'))) return { error: `${nm}: η ώρα λήξης πρέπει να είναι μετά την έναρξη.` };
+    list.push([g('.hr-a1'), g('.hr-b1')]);
+    if (g('.hr-a2') || g('.hr-b2')) {
+      if (!g('.hr-a2') || !g('.hr-b2') || toMin(g('.hr-b2')) <= toMin(g('.hr-a2')) || toMin(g('.hr-a2')) < toMin(g('.hr-b1'))) return { error: `${nm}: το δεύτερο διάστημα πρέπει να αρχίζει μετά το πρώτο και να έχει έναρξη και λήξη.` };
+      list.push([g('.hr-a2'), g('.hr-b2')]);
+    }
+    out[r.dataset.d] = list;
+  }
+  return { value: out };
+}
+function openCalStaff() {
+  const c = state.clinic, sum = (m) => { if (!m.hours) return 'Ωράριο κλινικής'; const d = CAL_DAYS.filter((_, k) => Array.isArray(m.hours[k + 1]) && m.hours[k + 1].length).map((x) => x.slice(0, 3)); return d.length ? 'Δικό του ωράριο: ' + d.join(', ') : 'Δεν εργάζεται καμία ημέρα'; };
+  const list = [...cal.members].sort((a, b) => Number(b.active) - Number(a.active) || a.name.localeCompare(b.name, 'el'));
+  sheetShell('Γιατροί &amp; ωράριο', 'Κάθε γιατρός έχει δική του στήλη στο ημερολόγιο. Οι ώρες εκτός ωραρίου φαίνονται γκρι, και στο νέο ραντεβού βλέπετε ποιος έχει ελεύθερη ώρα.',
+    `<h3 class="sh-h">Γιατροί και προσωπικό</h3><div id="csList">${list.map((m) => `<div class="item tm-row ${m.active ? '' : 'off'}"><span class="ava" style="background:${esc(m.color)}">${esc(initials(m.name))}</span><div><div class="who">${esc(m.name)}${m.active ? '' : ' <span class="chip bad">Ανενεργό</span>'}${m.role === 'receptionist' ? ' <span class="chip">Υποδοχή · χωρίς στήλη</span>' : ''}</div><div class="meta">${[m.title, sum(m)].filter(Boolean).map(esc).join(' · ')}</div></div><div class="acts"><button class="ghost sm" data-edit="${m.id}">Αλλαγή</button></div></div>`).join('') || '<p class="hint">Κανένας ακόμα. Προσθέστε όσους δέχονται ραντεβού, για να έχει ο καθένας τη στήλη και το ωράριό του.</p>'}</div>
+    <button class="ghost sm" id="csNew" style="margin-top:10px">${ic('plus')}Νέος γιατρός</button>
+    <h3 class="sh-h">Ωράριο κλινικής</h3>${hoursBlock('ch', c.cal_hours, 'Χωρίς ωράριο: όλες οι ώρες είναι διαθέσιμες', 'Με ωράριο')}
+    <button class="gold" id="chSave" style="width:100%;margin-top:18px;min-height:50px">Αποθήκευση ωραρίου</button>`);
+  hoursWire('ch');
+  const back = async () => { await viewCalendar(); if (state.tab === 'calendar') openCalStaff(); };
+  $('csNew').onclick = () => openMember(null, cal.services, back, cal.members);
+  $('csList').onclick = (e) => { const b = e.target.closest('[data-edit]'); if (b) openMember(cal.members.find((m) => m.id === b.dataset.edit), cal.services, back, cal.members); };
+  $('chSave').onclick = async () => {
+    const r = hoursRead('ch'); if (r.error) return toast(r.error, 'alert');
+    $('chSave').disabled = true;
+    const { error } = await sb.from('clinics').update({ cal_hours: r.value }).eq('id', c.id);
+    if (error) { $('chSave').disabled = false; return toast(error.message, 'alert'); }
+    c.cal_hours = r.value; $('sheet').close(); toast('Το ωράριο αποθηκεύτηκε.'); viewCalendar();
+  };
 }
 // Νέο ραντεβού ή αλλαγή υπάρχοντος
 function openApptForm(a, pre = {}) {
-  const c = state.clinic; let picked = a?.contacts || pre.contact || null, armed = 0;
+  const c = state.clinic; let picked = a?.contacts || pre.contact || null, armed = 0, fseq = 0, ft;
   const act = cal.services.filter((s) => s.active || s.id === a?.service_id);
   const st = a ? new Date(a.start_at) : null;
+  const pool = cal.members.filter((m) => (m.active && m.role !== 'receptionist') || m.id === a?.member_id);
+  const elig = () => { const sid = $('apSvc').value; return pool.filter((m) => !sid || !(m.service_ids || []).length || m.service_ids.includes(sid) || m.id === a?.member_id); };
   sheetShell(a ? 'Αλλαγή ραντεβού' : 'Νέο ραντεβού', '',
     `${a ? `<p class="soft"><b>${esc(apName(a))}</b></p>` : `<label for="apNm">Πελάτης</label><input id="apNm" autocomplete="off" placeholder="π.χ. Μαρία Παπαδοπούλου" value="${esc(pre.contact?.name || '')}"><div class="sug" id="apSug"></div>
     <label for="apPh">Κινητό (για νέο πελάτη)</label><input id="apPh" inputmode="tel" autocomplete="off" placeholder="69Χ ΧΧΧ ΧΧΧΧ" value="${esc(prettyPhone(pre.contact?.phone || ''))}">`}
@@ -1958,10 +2056,25 @@ function openApptForm(a, pre = {}) {
     <div><label for="apTime">Ώρα</label><input id="apTime" type="time" step="300" value="${st ? hm(st) : pre.time || '10:00'}"></div>
     <div><label for="apDur">Διάρκεια (λεπτά)</label><input id="apDur" type="number" inputmode="numeric" min="5" max="480" step="5" value="${a ? Math.round((new Date(a.end_at) - st) / 60000) : 30}"></div>
     <div><label for="apPrice">Τιμή (€)</label><input id="apPrice" inputmode="decimal" value="${a?.price ?? ''}"></div></div>
-    ${cal.members.some((m) => m.active || m.id === a?.member_id) ? `<label for="apWho">Με ποιον</label><select id="apWho"><option value="">Χωρίς ανάθεση</option>${cal.members.filter((m) => m.active || m.id === a?.member_id).map((m) => `<option value="${m.id}" ${m.id === a?.member_id ? 'selected' : ''}>${esc(m.name)}</option>`).join('')}</select>` : ''}
+    ${pool.length ? `<label for="apWho">Με ποιον</label><select id="apWho"></select><div class="free-list" id="apFree" aria-live="polite"></div>` : ''}
     <label for="apNotes">Σημειώσεις</label><input id="apNotes" value="${esc(a?.notes || '')}">
     <button class="gold" id="apGo" style="width:100%;margin-top:18px;min-height:50px">Αποθήκευση</button>`);
-  $('apSvc').onchange = () => { const s = cal.services.find((x) => x.id === $('apSvc').value); if (s) { $('apDur').value = s.duration_min; if (s.price != null) $('apPrice').value = s.price; } };
+  const win = () => { const start = new Date(`${$('apDate').value}T${$('apTime').value}`), dur = Math.min(480, Math.max(5, parseInt($('apDur').value, 10) || 30)); return isNaN(start) ? null : { start, end: new Date(start.getTime() + dur * 60000) }; };
+  const overlaps = async (w) => { let q = sb.from('appointments').select('id,member_id').eq('clinic_id', c.id).lt('start_at', w.end.toISOString()).gt('end_at', w.start.toISOString()).in('status', ['pending', 'confirmed', 'completed']); if (a) q = q.neq('id', a.id); const { data } = await q.limit(200); return data || []; };
+  const offHours = (m, w) => !inAvail(calAvail(m, w.start), dayMin(w.start), dayMin(w.start) + (w.end - w.start) / 60000);
+  const fillWho = (keep) => { if (!$('apWho')) return; const l = elig(), cur = keep ?? $('apWho').value; $('apWho').innerHTML = `<option value="">Χωρίς ανάθεση</option>` + l.map((m) => `<option value="${m.id}">${esc(m.name)}</option>`).join(''); $('apWho').value = l.some((m) => m.id === cur) ? cur : ''; };
+  // Ποιος έχει ελεύθερη την ώρα που γράφτηκε: ξαναϋπολογίζεται σε κάθε αλλαγή ημέρας, ώρας, διάρκειας ή υπηρεσίας
+  const freeNow = async () => {
+    if (!$('apFree')) return; const w = win(); if (!w) { $('apFree').innerHTML = ''; return; }
+    const k = ++fseq, ov = await overlaps(w); if (k !== fseq || !$('apFree')) return;
+    const lab = { free: 'ελεύθερη ώρα', busy: 'έχει ραντεβού', off: 'εκτός ωραρίου' };
+    $('apFree').innerHTML = elig().map((m) => { const s = ov.some((x) => x.member_id === m.id) ? 'busy' : offHours(m, w) ? 'off' : 'free'; return `<button type="button" class="free-chip ${s}${$('apWho').value === m.id ? ' on' : ''}" data-m="${m.id}"><i style="background:${esc(m.color)}"></i>${esc(m.name)}<small>${lab[s]}</small></button>`; }).join('');
+  };
+  const later = () => { clearTimeout(ft); ft = setTimeout(freeNow, 250); };
+  fillWho(a?.member_id || pre.member || ''); freeNow();
+  if ($('apWho')) { $('apWho').onchange = freeNow; $('apFree').onclick = (e) => { const b = e.target.closest('[data-m]'); if (!b) return; $('apWho').value = $('apWho').value === b.dataset.m ? '' : b.dataset.m; freeNow(); }; }
+  for (const id of ['apDate', 'apTime', 'apDur']) $(id).oninput = later;
+  $('apSvc').onchange = () => { const s = cal.services.find((x) => x.id === $('apSvc').value); if (s) { $('apDur').value = s.duration_min; if (s.price != null) $('apPrice').value = s.price; } fillWho(); freeNow(); };
   if (!a) {
     let t;
     $('apNm').oninput = () => {
@@ -1975,19 +2088,19 @@ function openApptForm(a, pre = {}) {
     };
   }
   $('apGo').onclick = async () => {
-    const start = new Date(`${$('apDate').value}T${$('apTime').value}`), dur = Math.min(480, Math.max(5, parseInt($('apDur').value, 10) || 30));
-    if (isNaN(start)) return toast('Διαλέξτε ημέρα και ώρα.', 'alert');
-    const end = new Date(start.getTime() + dur * 60000), svc = cal.services.find((x) => x.id === $('apSvc').value);
+    const w = win(); if (!w) return toast('Διαλέξτε ημέρα και ώρα.', 'alert');
+    const { start, end } = w, svc = cal.services.find((x) => x.id === $('apSvc').value);
     const priceRaw = String($('apPrice').value).replace(',', '.').trim(), price = priceRaw === '' ? null : Math.max(0, Number(priceRaw) || 0);
     const name = a ? '' : $('apNm').value.trim(), phone = a ? '' : normPhone($('apPh').value);
     if (!a && !picked && !name) { toast('Γράψτε το όνομα του πελάτη.', 'alert'); $('apNm').focus(); return; }
     if (!a && !picked && $('apPh').value.trim() && !isMobile(phone)) { toast('Το κινητό δεν φαίνεται σωστό.', 'alert'); $('apPh').focus(); return; }
     const b = $('apGo'); b.disabled = true;
     try {
-      let q = sb.from('appointments').select('id').eq('clinic_id', c.id).lt('start_at', end.toISOString()).gt('end_at', start.toISOString()).in('status', ['pending', 'confirmed', 'completed']);
-      if (a) q = q.neq('id', a.id);
-      const { data: clash } = await q.limit(1);
-      if (clash?.length && Date.now() - armed > 8000) { armed = Date.now(); b.disabled = false; return toast('Υπάρχει ήδη ραντεβού εκείνη την ώρα. Πατήστε ξανά «Αποθήκευση» για να μπει έτσι κι αλλιώς.', 'alert'); }
+      // Δύο ραντεβού την ίδια ώρα επιτρέπονται όταν είναι σε διαφορετικό γιατρό. Προειδοποίηση μόνο για τον ίδιο γιατρό ή εκτός ωραρίου.
+      const ov = await overlaps(w), who = pool.find((m) => m.id === ($('apWho')?.value || '')), warn = [];
+      if (who) { if (ov.some((x) => x.member_id === who.id)) warn.push(`${who.name}: υπάρχει ήδη ραντεβού εκείνη την ώρα`); if (offHours(who, w)) warn.push(`${who.name}: η ώρα είναι εκτός ωραρίου`); }
+      else { if (ov.length && (!pool.length || ov.some((x) => !x.member_id))) warn.push(pool.length ? 'Υπάρχει ήδη ραντεβού χωρίς ανάθεση εκείνη την ώρα' : 'Υπάρχει ήδη ραντεβού εκείνη την ώρα'); if (offHours(null, w)) warn.push('Η ώρα είναι εκτός ωραρίου της κλινικής'); }
+      if (warn.length && Date.now() - armed > 8000) { armed = Date.now(); b.disabled = false; return toast(warn.join('. ') + '. Πατήστε ξανά «Αποθήκευση» για να μπει έτσι κι αλλιώς.', 'alert'); }
       const row = { service_id: svc?.id || null, title: svc?.name || a?.title || '', start_at: start.toISOString(), end_at: end.toISOString(), price, notes: $('apNotes').value.trim(), ...($('apWho') ? { member_id: $('apWho').value || null } : {}) };
       if (a) { const { error } = await sb.from('appointments').update(row).eq('id', a.id); if (error) throw error; }
       else {
@@ -2037,19 +2150,19 @@ function openApptView(a) {
 }
 function openServices() {
   const c = state.clinic;
-  const row = (s) => `<div class="svc-row" data-id="${s.id || ''}"><input class="sv-n" placeholder="Όνομα υπηρεσίας" value="${esc(s.name || '')}"><input class="sv-d" type="number" inputmode="numeric" min="5" max="480" step="5" value="${s.duration_min || 30}" aria-label="Διάρκεια σε λεπτά"><input class="sv-p" inputmode="decimal" placeholder="€" value="${s.price ?? ''}" aria-label="Τιμή"><label class="switch" title="Ενεργή"><input type="checkbox" class="sv-a" ${s.active === false ? '' : 'checked'}></label></div>`;
-  sheetShell('Υπηρεσίες', 'Όνομα, διάρκεια σε λεπτά και τιμή. Όποια κλείσετε με τον διακόπτη δεν εμφανίζεται στα νέα ραντεβού.',
-    `<div class="svc-row head"><span>Υπηρεσία</span><span>Λεπτά</span><span>Τιμή €</span><span></span></div><div id="svList">${cal.services.map(row).join('')}${row({})}</div>
+  const row = (s, k = 0) => `<div class="svc-row" data-id="${s.id || ''}"><input class="sv-n" placeholder="Όνομα υπηρεσίας" value="${esc(s.name || '')}"><input class="sv-d" type="number" inputmode="numeric" min="5" max="480" step="5" value="${s.duration_min || 30}" aria-label="Διάρκεια σε λεπτά"><input class="sv-p" inputmode="decimal" placeholder="€" value="${s.price ?? ''}" aria-label="Τιμή"><input class="sv-c" type="color" value="${HEX6.test(s.color || '') ? s.color : (s.id ? svcColor(s.id) : CAL_COLORS[(cal.services.length + k) % CAL_COLORS.length])}" aria-label="Χρώμα στο ημερολόγιο"><label class="switch" title="Ενεργή"><input type="checkbox" class="sv-a" ${s.active === false ? '' : 'checked'}></label></div>`;
+  sheetShell('Υπηρεσίες', 'Όνομα, διάρκεια σε λεπτά, τιμή και χρώμα στο ημερολόγιο. Όποια κλείσετε με τον διακόπτη δεν εμφανίζεται στα νέα ραντεβού.',
+    `<div class="svc-row head"><span>Υπηρεσία</span><span>Λεπτά</span><span>Τιμή €</span><span>Χρώμα</span><span></span></div><div id="svList">${cal.services.map((x) => row(x)).join('')}${row({})}</div>
     <button class="ghost sm" id="svAdd" style="margin-top:10px">${ic('plus')}Άλλη μία</button>
     <button class="gold" id="svSave" style="width:100%;margin-top:18px;min-height:50px">Αποθήκευση</button>`);
-  $('svAdd').onclick = () => $('svList').insertAdjacentHTML('beforeend', row({}));
+  $('svAdd').onclick = () => $('svList').insertAdjacentHTML('beforeend', row({}, $('svList').children.length - cal.services.length));
   $('svSave').onclick = async () => {
     $('svSave').disabled = true;
     try {
       for (const r of $('svList').querySelectorAll('.svc-row')) {
         const name = r.querySelector('.sv-n').value.trim(); if (!name) continue;
         const p = String(r.querySelector('.sv-p').value).replace(',', '.').trim();
-        const v = { name: name.slice(0, 120), duration_min: Math.min(480, Math.max(5, parseInt(r.querySelector('.sv-d').value, 10) || 30)), price: p === '' ? null : Math.max(0, Number(p) || 0), active: r.querySelector('.sv-a').checked };
+        const v = { name: name.slice(0, 120), duration_min: Math.min(480, Math.max(5, parseInt(r.querySelector('.sv-d').value, 10) || 30)), price: p === '' ? null : Math.max(0, Number(p) || 0), color: r.querySelector('.sv-c').value, active: r.querySelector('.sv-a').checked };
         const { error } = r.dataset.id ? await sb.from('services').update(v).eq('id', r.dataset.id) : await sb.from('services').insert({ ...v, clinic_id: c.id });
         if (error) throw error;
       }
@@ -2537,8 +2650,8 @@ async function viewTeam() {
   $('tmNew').onclick = () => openMember(null, sv);
   $('tmList').onclick = (e) => { const b = e.target.closest('[data-edit]'); if (b) openMember(team.members.find((m) => m.id === b.dataset.edit), sv); };
 }
-function openMember(m, sv = []) {
-  const c = state.clinic; let color = m?.color || SWATCHES[(team.members.length + 6) % SWATCHES.length];
+function openMember(m, sv = [], after = viewTeam, all = team.members) {
+  const c = state.clinic; let color = m?.color || SWATCHES[(all.length + 6) % SWATCHES.length];
   const has = new Set(m?.service_ids || []), list = sv.filter((s) => s.active || has.has(s.id));
   sheetShell(m ? 'Αλλαγή μέλους' : 'Νέο μέλος', '',
     `<label for="tmName">Ονοματεπώνυμο</label><input id="tmName" maxlength="120" placeholder="π.χ. Δρ. Μαρία Παππά" value="${esc(m?.name || '')}">
@@ -2548,24 +2661,27 @@ function openMember(m, sv = []) {
     <div><label for="tmEmail">Email</label><input id="tmEmail" type="email" maxlength="120" value="${esc(m?.email || '')}"></div></div>
     <label>Χρώμα</label><div class="swatches" id="tmSw">${SWATCHES.map((s) => `<button class="sw ${s === color ? 'on' : ''}" data-c="${s}" style="background:${s}" aria-label="Χρώμα ${s}"></button>`).join('')}</div>
     ${list.length ? `<label>Υπηρεσίες που κάνει</label><div class="tm-svcs" id="tmSvc">${list.map((s) => `<label class="tm-svc"><input type="checkbox" value="${s.id}" ${has.has(s.id) ? 'checked' : ''}>${esc(s.name)}</label>`).join('')}</div>` : ''}
+    ${c.addons?.calendar ? `<label for="tmhMode">Ωράριο στο ημερολόγιο</label>${hoursBlock('tmh', m?.hours, 'Ίδιο με την κλινική', 'Δικό του ωράριο')}` : ''}
     <label for="tmNotes">Σημειώσεις</label><input id="tmNotes" maxlength="300" placeholder="π.χ. Τρίτη και Πέμπτη απόγευμα" value="${esc(m?.notes || '')}">
     ${m ? `<label class="switch big" style="margin-top:18px"><input type="checkbox" id="tmAct" ${m.active ? 'checked' : ''}>Ενεργό μέλος</label>` : ''}
     <div class="row" style="margin-top:18px"><button class="gold" id="tmGo" style="flex:1;min-height:50px">Αποθήκευση</button>${m ? '<button class="ghost" id="tmDel">Διαγραφή</button>' : ''}</div>`);
+  if ($('tmhMode')) hoursWire('tmh');
   $('tmSw').onclick = (e) => { const b = e.target.closest('.sw'); if (!b) return; color = b.dataset.c; $('tmSw').querySelectorAll('.sw').forEach((x) => x.classList.toggle('on', x === b)); };
   $('tmGo').onclick = async () => {
     const name = $('tmName').value.trim(); if (!name) { toast('Γράψτε το ονοματεπώνυμο.', 'alert'); return $('tmName').focus(); }
     const email = $('tmEmail').value.trim(); if (email && !EMAIL_RE.test(email)) return toast('Το email δεν φαίνεται σωστό.', 'alert');
-    const v = { name, title: $('tmTitle').value.trim(), role: $('tmRole').value, phone: $('tmPhone').value.trim(), email, color, notes: $('tmNotes').value.trim(), service_ids: $('tmSvc') ? [...$('tmSvc').querySelectorAll('input:checked')].map((i) => i.value) : (m?.service_ids || []), ...(m ? { active: $('tmAct').checked } : {}) };
+    const hr = $('tmhMode') ? hoursRead('tmh') : null; if (hr?.error) return toast(hr.error, 'alert');
+    const v = { ...(hr ? { hours: hr.value } : {}), name, title: $('tmTitle').value.trim(), role: $('tmRole').value, phone: $('tmPhone').value.trim(), email, color, notes: $('tmNotes').value.trim(), service_ids: $('tmSvc') ? [...$('tmSvc').querySelectorAll('input:checked')].map((i) => i.value) : (m?.service_ids || []), ...(m ? { active: $('tmAct').checked } : {}) };
     $('tmGo').disabled = true;
     const { error } = m ? await sb.from('team_members').update(v).eq('id', m.id) : await sb.from('team_members').insert({ ...v, clinic_id: c.id });
     if (error) { $('tmGo').disabled = false; return toast(error.message, 'alert'); }
     if (m && m.name !== name && c.addons?.tasks) await sb.from('tasks').update({ assignee: name }).eq('clinic_id', c.id).eq('assignee', m.name).eq('status', 'open');
-    $('sheet').close(); toast('Αποθηκεύτηκε.'); viewTeam();
+    $('sheet').close(); toast('Αποθηκεύτηκε.'); after();
   };
   if ($('tmDel')) $('tmDel').onclick = async () => {
     if ($('tmDel').dataset.armed !== '1') { $('tmDel').dataset.armed = '1'; $('tmDel').textContent = 'Πατήστε ξανά για διαγραφή'; return; }
     const { error } = await sb.from('team_members').delete().eq('id', m.id); if (error) return toast(error.message, 'alert');
-    $('sheet').close(); toast('Το μέλος διαγράφηκε. Τα ραντεβού του έμειναν χωρίς ανάθεση.'); viewTeam();
+    $('sheet').close(); toast('Το μέλος διαγράφηκε. Τα ραντεβού του έμειναν χωρίς ανάθεση.'); after();
   };
 }
 
