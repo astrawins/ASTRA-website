@@ -1199,7 +1199,7 @@ function openSmsSheet(c, after) {
     `<label class="switch big"><input type="checkbox" id="smLive" ${c.sms_mode === 'live' ? 'checked' : ''}>Αυτόματα SMS ενεργά</label>
     <label for="smSender">Όνομα αποστολέα (έως 11 λατινικοί χαρακτήρες)</label><input id="smSender" maxlength="11" value="${esc(c.sender_name || '')}" placeholder="π.χ. ANTIAGERS" autocapitalize="characters">
     <p class="hint">Το όνομα πρέπει πρώτα να εγκριθεί από τον πάροχο (Yuboto → Senders). Μέχρι τότε μπορεί να εμφανίζεται αριθμός.</p>
-    ${c.sender_requested && c.sender_requested !== c.sender_name ? `<div class="rcard"><div><b>Η κλινική ζήτησε «${esc(c.sender_requested)}»</b><p>Υποβάλετέ το στο Yuboto (Sender IDs → New SMS Sender ID Request). Όταν γίνει Approved, πατήστε το κουμπί και Αποθήκευση.</p></div><button class="gold sm" id="smUse">Εγκρίθηκε</button></div>` : ''}
+    ${c.sender_requested && c.sender_requested !== c.sender_name ? `<div class="rcard"><div><b>Η κλινική ζήτησε «${esc(c.sender_requested)}»</b><p>${esc(c.sender_note || 'Υποβάλλεται αυτόματα στο Yuboto μέσα σε μισή ώρα.')} Μόλις εγκριθεί, ενεργοποιείται μόνο του. Με το κουμπί το ενεργοποιείτε εσείς με το χέρι.</p></div><button class="gold sm" id="smUse">Εγκρίθηκε</button></div>` : ''}
     <label for="smCap">Μέγιστα SMS τον μήνα</label><input id="smCap" type="number" inputmode="numeric" min="0" step="50" value="${c.sms_monthly_cap ?? 500}">
     <p class="hint">Ασφάλεια για τον λογαριασμό: πάνω από αυτό η ουρά περιμένει τον επόμενο μήνα.</p>
     <label for="smPrice">Τιμή ανά τμήμα SMS (€, χωρίς ΦΠΑ)</label><input id="smPrice" type="number" inputmode="decimal" min="0" step="0.005" value="${c.sms_price ?? 0.1}">
@@ -1337,7 +1337,7 @@ async function viewAdmin() {
   const since = new Date(Date.now() - 30 * 864e5).toISOString();
   const monthStart = new Date(); monthStart.setDate(1); monthStart.setHours(0, 0, 0, 0);
   const [{ data: clinics }, msgs, { data: reqs }, { data: members }, monthMsgs] = await Promise.all([
-    sb.from('clinics').select('id,name,brand_color,logo_data,created_at,google_review_url,sms_mode,sender_name,sender_requested,sms_monthly_cap,sms_price,gbp_title,gbp_location,gbp_error').order('created_at', { ascending: false }),
+    sb.from('clinics').select('id,name,brand_color,logo_data,created_at,google_review_url,sms_mode,sender_name,sender_requested,sender_note,sms_monthly_cap,sms_price,gbp_title,gbp_location,gbp_error').order('created_at', { ascending: false }),
     fetchAll(() => sb.from('messages').select('clinic_id,rating,created_at,kind').gte('created_at', since)),
     sb.from('demo_requests').select('*').order('created_at', { ascending: false }).limit(50),
     sb.from('clinic_users').select('clinic_id,role'),
@@ -1353,15 +1353,21 @@ async function viewAdmin() {
       <div class="acts"><button class="gold sm" data-act="make">${ic('plus')}Λογαριασμός</button><button class="ghost sm" data-act="done">${ic('check')}Έγινε</button></div></div>`).join('')}</div></section>` : ''}
   <section class="panel" id="smsPanel"></section>
   <section class="panel">
-    <div class="panel-head"><h2>Κλινικές (${clinics.length})</h2><div class="row"><button class="ghost sm" id="gMaster">${ic('google')}Λογαριασμός Google της Astra</button><button class="gold sm" id="newClinic">${ic('plus')}Νέα κλινική</button></div></div>
+    <div class="panel-head"><h2>Κλινικές (${clinics.length})</h2><div class="row"><button class="ghost sm" id="sndRun">${ic('bell')}Έλεγχος αποστολέων</button><button class="ghost sm" id="gMaster">${ic('google')}Λογαριασμός Google της Astra</button><button class="gold sm" id="newClinic">${ic('plus')}Νέα κλινική</button></div></div>
     <div class="feed" id="cls">${clinics.map((c) => { const s0 = st(c.id), mem = (members || []).filter((m) => m.clinic_id === c.id).length; return `<div class="item" data-id="${c.id}">${logoHtml(c, 'ava')}<div>
-      <div class="who">${esc(c.name)} ${!c.google_review_url ? '<span class="chip bad">χωρίς link Google</span>' : ''} ${mem ? `<span class="chip">${mem} ${mem === 1 ? 'χρήστης' : 'χρήστες'}</span>` : '<span class="chip bad">χωρίς χρήστη</span>'} ${c.sms_mode === 'live' ? `<span class="chip ok">SMS · ${esc(c.sender_name)}</span>` : ''} ${c.sender_requested && c.sender_requested !== c.sender_name ? `<span class="chip bad">Ζητά αποστολέα · ${esc(c.sender_requested)}</span>` : ''} ${c.gbp_location ? `<span class="chip ${c.gbp_error ? 'bad' : 'ok'}">Google · ${esc(c.gbp_title)}</span>` : ''}</div>
+      <div class="who">${esc(c.name)} ${!c.google_review_url ? '<span class="chip bad">χωρίς link Google</span>' : ''} ${mem ? `<span class="chip">${mem} ${mem === 1 ? 'χρήστης' : 'χρήστες'}</span>` : '<span class="chip bad">χωρίς χρήστη</span>'} ${c.sms_mode === 'live' ? `<span class="chip ok">SMS · ${esc(c.sender_name)}</span>` : ''} ${c.sender_requested && c.sender_requested !== c.sender_name ? `<span class="chip bad">Αποστολέας «${esc(c.sender_requested)}»: ${esc(c.sender_note || 'θα υποβληθεί αυτόματα')}</span>` : ''} ${c.gbp_location ? `<span class="chip ${c.gbp_error ? 'bad' : 'ok'}">Google · ${esc(c.gbp_title)}</span>` : ''}</div>
       <div class="meta">30 μέρες: ${s0.n} αιτήματα · ${s0.r} βαθμολογίες${s0.r ? ` · ${nf1(s0.avg)}★` : ''} · από ${new Date(c.created_at).toLocaleDateString('el-GR')}</div></div>
       <div class="acts"><button class="ghost sm" data-act="open">Άνοιγμα</button><button class="ghost sm" data-act="google">${ic('google')}Google</button><button class="ghost sm" data-act="sms">${ic('sms')}SMS</button><button class="ghost sm" data-act="access">${ic('link')}Link πρόσβασης</button></div></div>`; }).join('')}</div>
   </section>
   <p class="hint" style="text-align:center">Για παρουσίαση σε πελάτη: ανοίξτε την «Κλινική Αισθητικής DEMO». Όλα τα δεδομένα της είναι πλασματικά.</p>`;
   $('newClinic').onclick = () => openNewClinic();
   $('gMaster').onclick = () => startGoogle(null);
+  $('sndRun').onclick = async () => {
+    $('sndRun').disabled = true; let j = {}; try { j = await smsCall({ action: 'senders' }); } catch (e) { j = { error: e.message }; } $('sndRun').disabled = false;
+    if (j.error) return toast(j.error, 'alert');
+    toast(`Yuboto: ${(j.senders || []).map((x) => x.name + ' ' + x.status).join(' · ') || 'καμία αίτηση'}${j.submitted?.length ? ' | Υποβλήθηκαν: ' + j.submitted.join(', ') : ''}${j.approved?.length ? ' | Ενεργοποιήθηκαν: ' + j.approved.join(', ') : ''}`);
+    if (j.submitted?.length || j.approved?.length) render();
+  };
   smsPanel(clinics, monthMsgs);
   $('cls').onclick = (e) => {
     const b = e.target.closest('button[data-act]'); if (!b) return;
@@ -1553,7 +1559,7 @@ function viewSettings() {
           <div><label for="s_sender_name">Όνομα αποστολέα SMS</label><input id="s_sender_name" maxlength="11" value="${esc(state.isAdmin ? c.sender_name : (c.sender_requested || c.sender_name))}" placeholder="π.χ. DrPapadakis"><p class="hint">Το όνομα που βλέπει ο πελάτης ως αποστολέα. Έως 11 λατινικοί χαρακτήρες.</p></div>
           <div>${f('review_delay_minutes', 'Αυτόματο SMS μετά από (λεπτά)', 'number')}</div>
         </div>
-        ${c.sender_requested && c.sender_requested !== c.sender_name ? `<p class="hint"><span class="chip">Σε έγκριση</span> Ζητήσατε αποστολέα «${esc(c.sender_requested)}». Τον εγκρίνει ο πάροχος, συνήθως μέσα σε μία εργάσιμη· μετά ενεργοποιούμε τα αυτόματα SMS.</p>` : ''}
+        ${c.sender_requested && c.sender_requested !== c.sender_name ? `<p class="hint"><span class="chip">Σε έγκριση</span> Ζητήσατε αποστολέα «${esc(c.sender_requested)}». Τον εγκρίνει ο πάροχος, συνήθως μέσα σε μία εργάσιμη· μόλις εγκριθεί, τα αυτόματα SMS ενεργοποιούνται μόνα τους.</p>` : ''}
         <p class="hint">Αυτόματα SMS: ${c.sms_mode === 'test' ? 'ανενεργά. Όλα στέλνονται από το κινητό σας, δωρεάν. Για αυτόματα SMS με το όνομα της κλινικής, γράψτε πιο πάνω το όνομα αποστολέα που θέλετε και πατήστε «Αποθήκευση».' : `ενεργά, με αποστολέα «${esc(c.sender_name || 'INFO')}». Φεύγουν μόνο 09:00–21:00· ό,τι μπει αργότερα φεύγει το πρωί.`}</p>
       </section>
       <section class="panel" id="smsBill"></section>
