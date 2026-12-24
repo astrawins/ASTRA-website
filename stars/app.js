@@ -48,6 +48,7 @@ const P = {
   mail: '<rect x="3.5" y="5.5" width="17" height="13" rx="2"/><path d="m4 7 8 6 8-6"/>',
   plus: '<path d="M12 5v14M5 12h14"/>',
   tasks: '<path d="M4 6.5l1.5 1.5L8 5.5M4 12.5l1.5 1.5L8 11.5M4 18.5l1.5 1.5L8 17.5M11.5 7h8.5M11.5 13h8.5M11.5 19h8.5"/>',
+  team: '<circle cx="8.5" cy="8.5" r="3"/><circle cx="16.8" cy="9.5" r="2.4"/><path d="M2.5 19.5c.6-3.2 3-5 6-5s5.4 1.8 6 5M15.5 14.6c3 0 5 1.6 6 4.4"/>',
   form: '<rect x="5" y="4.5" width="14" height="16" rx="2"/><path d="M9 3h6v3H9zM9 11h6M9 15h4"/>',
   logout: '<path d="M14 4h4.5A1.5 1.5 0 0 1 20 5.5v13a1.5 1.5 0 0 1-1.5 1.5H14"/><path d="M10 16.5 5.5 12 10 7.5M5.5 12H15"/>',
   qr: '<rect x="3.5" y="3.5" width="6.5" height="6.5" rx="1"/><rect x="14" y="3.5" width="6.5" height="6.5" rx="1"/><rect x="3.5" y="14" width="6.5" height="6.5" rx="1"/><path d="M14 14h2.5v2.5H14zM18 18h2.5v2.5H18zM14 20.5h1M20.5 14v1"/>',
@@ -78,7 +79,7 @@ function starField(el, n = 14) {
 }
 
 const TABS = [
-  ['overview', 'Σύνοψη', 'overview'], ['reviews', 'Κριτικές', 'reviews'], ['google', 'Google', 'google'], ['contacts', 'Πελάτες', 'contacts'], ['calendar', 'Ραντεβού', 'calendar'], ['forms', 'Φόρμες', 'form'], ['tasks', 'Εργασίες', 'tasks'],
+  ['overview', 'Σύνοψη', 'overview'], ['reviews', 'Κριτικές', 'reviews'], ['google', 'Google', 'google'], ['contacts', 'Πελάτες', 'contacts'], ['calendar', 'Ραντεβού', 'calendar'], ['forms', 'Φόρμες', 'form'], ['tasks', 'Εργασίες', 'tasks'], ['team', 'Ομάδα', 'team'],
   ['reactivation', 'Επαναφορά', 'reactivation'], ['email', 'Email', 'mail'], ['receipts', 'Αποδείξεις', 'receipt'], ['addons', 'Πρόσθετα', 'grid'], ['settings', 'Ρυθμίσεις', 'settings'],
 ];
 // Μέσα στο Astra HQ (καρτέλα «astra stars») η σελίδα φορτώνει ως /stars/?embed=1: χωρίς πλαϊνή στήλη, λογότυπο και αποσύνδεση
@@ -249,7 +250,7 @@ function render() {
   $('fab').classList.toggle('hide', state.tab === 'settings' || state.tab === 'admin'); // στις ρυθμίσεις κάτω δεξιά είναι η «Αποθήκευση»
   if (state.tab === 'admin' && !state.isAdmin) state.tab = 'overview';
   $('app').classList.toggle('home', state.tab === 'admin');
-  ({ overview: viewOverview, reviews: viewReviews, contacts: viewContacts, reactivation: viewReactivation, settings: viewSettings, admin: viewAdmin, google: viewGoogle, email: viewEmail, receipts: viewReceipts, calendar: viewCalendar, forms: viewForms, tasks: viewTasks, addons: viewAddons })[state.tab]();
+  ({ overview: viewOverview, reviews: viewReviews, contacts: viewContacts, reactivation: viewReactivation, settings: viewSettings, admin: viewAdmin, google: viewGoogle, email: viewEmail, receipts: viewReceipts, calendar: viewCalendar, forms: viewForms, tasks: viewTasks, team: viewTeam, addons: viewAddons })[state.tab]();
   live();
 }
 
@@ -1538,6 +1539,7 @@ const ADDONS = {
   records: { name: 'Καρτέλα ασθενή', icon: 'folder', tab: 'contacts', sub: 'Ιστορικό ανά πελάτη: στοιχεία, αλλεργίες, σημειώσεις επίσκεψης (SOAP) με υπογραφή, συγκαταθέσεις και χρονολόγιο.' },
   forms: { name: 'Φόρμες', icon: 'form', sub: 'Ιστορικό πρώτης επίσκεψης, φύλλο επίσκεψης και επανέλεγχος με τα δικά σας πεδία. Κάθε συμπλήρωση μένει στην καρτέλα του πελάτη.' },
   tasks: { name: 'Εργασίες', icon: 'tasks', sub: 'Μία λίστα με ό,τι περιμένει ενέργεια: δικές σας εργασίες με προθεσμία και ανάθεση, μαζί με κριτικές, ραντεβού, σημειώσεις και αποδείξεις που ζητούν προσοχή.' },
+  team: { name: 'Ομάδα', icon: 'team', sub: 'Το προσωπικό της κλινικής: θέσεις, υπηρεσίες ανά μέλος και ανάθεση ραντεβού και εργασιών στον καθένα.' },
   receipts: { name: 'Αποδείξεις & myDATA', icon: 'receipt', sub: 'Απόδειξη σε 10 δευτερόλεπτα, διαβίβαση στην ΑΑΔΕ και αίτημα κριτικής με το ίδιο πάτημα.' },
 };
 const PAY = { cash: 'Μετρητά', card: 'Κάρτα', transfer: 'Έμβασμα', iris: 'IRIS' };
@@ -1722,7 +1724,8 @@ const AST = { pending: ['Εκκρεμεί', 'gold'], confirmed: ['Επιβεβα
 const dISO = (d) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
 const hm = (d) => { const x = new Date(d); return `${String(x.getHours()).padStart(2, '0')}:${String(x.getMinutes()).padStart(2, '0')}`; };
 const apName = (a) => a.contacts?.name || a.customer_name || 'Πελάτης';
-const cal = { date: dISO(new Date()), mode: 'day', services: [], appts: [] };
+const cal = { date: dISO(new Date()), mode: 'day', services: [], appts: [], members: [] };
+const apWho = (a) => cal.members.find((m) => m.id === a.member_id);
 const CAL_PX = 1.4; // ύψος ενός λεπτού στο ημερήσιο πρόγραμμα
 async function viewCalendar() {
   const c = state.clinic;
@@ -1731,13 +1734,14 @@ async function viewCalendar() {
   const base = new Date(cal.date + 'T00:00'), from = new Date(base);
   if (cal.mode === 'week') from.setDate(base.getDate() - ((base.getDay() + 6) % 7));
   const to = new Date(from); to.setDate(from.getDate() + (cal.mode === 'week' ? 7 : 1));
-  const [{ data: sv }, { data: ap, error }] = await Promise.all([
+  const [{ data: sv }, { data: ap, error }, { data: tm }] = await Promise.all([
     sb.from('services').select('*').eq('clinic_id', c.id).order('name'),
     sb.from('appointments').select('*, contacts(id,name,phone,opted_out)').eq('clinic_id', c.id).gte('start_at', from.toISOString()).lt('start_at', to.toISOString()).order('start_at'),
+    c.addons?.team ? sb.from('team_members').select('id,name,color,active,service_ids').eq('clinic_id', c.id).order('name') : Promise.resolve({ data: [] }),
   ]);
   if (state.tab !== 'calendar' || state.clinic.id !== c.id) return;
   if (error) { $('view').innerHTML = `<section class="panel"><p class="hint">Δεν φόρτωσαν τα ραντεβού: ${esc(error.message)}</p></section>`; return; }
-  cal.services = sv || []; cal.appts = ap || [];
+  cal.services = sv || []; cal.appts = ap || []; cal.members = tm || [];
   const on = cal.appts.filter((a) => a.status !== 'cancelled'), n = (s) => cal.appts.filter((a) => a.status === s).length;
   const money = on.filter((a) => a.status !== 'no_show').reduce((t, a) => t + (Number(a.price) || 0), 0);
   const last = new Date(to); last.setDate(to.getDate() - 1);
@@ -1773,7 +1777,7 @@ function calDay(base) {
   return `<div id="clBody"><div class="cal-day"><div class="cal-hours">${Array.from({ length: h1 - h0 }, (_, i) => `<span>${String(h0 + i).padStart(2, '0')}:00</span>`).join('')}</div>
     <div class="cal-grid" data-h0="${h0}" style="height:${(h1 - h0) * 60 * CAL_PX}px">${nowMin >= 0 && nowMin <= (h1 - h0) * 60 ? `<i class="cal-now" style="top:${nowMin * CAL_PX}px"></i>` : ''}
     ${list.map((a, i) => { const top = (mins(a.start_at) - h0 * 60) * CAL_PX, dur = Math.max(26, (new Date(a.end_at) - new Date(a.start_at)) / 60000 * CAL_PX), lane = list.slice(0, i).filter((b) => b.status !== 'cancelled' && new Date(b.end_at) > new Date(a.start_at)).length % 3;
-      return `<button class="cal-ap ${AST[a.status][1]}${dur < 40 ? ' short' : ''}" data-ap="${a.id}" style="top:${top}px;height:${dur - 2}px;left:${lane * 32}%"><b>${hm(a.start_at)} ${esc(apName(a))}</b><span>${esc(a.title || '')}${a.price != null ? ' · ' + eur(Number(a.price)) : ''}</span></button>`; }).join('')}</div></div>
+      return `<button class="cal-ap ${AST[a.status][1]}${dur < 40 ? ' short' : ''}" data-ap="${a.id}" style="top:${top}px;height:${dur - 2}px;left:${lane * 32}%"><b>${hm(a.start_at)} ${esc(apName(a))}</b><span>${esc(a.title || '')}${a.price != null ? ' · ' + eur(Number(a.price)) : ''}${apWho(a) ? ' · ' + esc(apWho(a).name) : ''}</span></button>`; }).join('')}</div></div>
     ${list.length ? '' : '<p class="hint" style="text-align:center;margin-top:12px">Κανένα ραντεβού αυτή τη μέρα. Πατήστε πάνω στην ώρα για να βάλετε ένα.</p>'}</div>`;
 }
 function calWeek(from) {
@@ -1795,6 +1799,7 @@ function openApptForm(a, pre = {}) {
     <div><label for="apTime">Ώρα</label><input id="apTime" type="time" step="300" value="${st ? hm(st) : pre.time || '10:00'}"></div>
     <div><label for="apDur">Διάρκεια (λεπτά)</label><input id="apDur" type="number" inputmode="numeric" min="5" max="480" step="5" value="${a ? Math.round((new Date(a.end_at) - st) / 60000) : 30}"></div>
     <div><label for="apPrice">Τιμή (€)</label><input id="apPrice" inputmode="decimal" value="${a?.price ?? ''}"></div></div>
+    ${cal.members.some((m) => m.active || m.id === a?.member_id) ? `<label for="apWho">Με ποιον</label><select id="apWho"><option value="">Χωρίς ανάθεση</option>${cal.members.filter((m) => m.active || m.id === a?.member_id).map((m) => `<option value="${m.id}" ${m.id === a?.member_id ? 'selected' : ''}>${esc(m.name)}</option>`).join('')}</select>` : ''}
     <label for="apNotes">Σημειώσεις</label><input id="apNotes" value="${esc(a?.notes || '')}">
     <button class="gold" id="apGo" style="width:100%;margin-top:18px;min-height:50px">Αποθήκευση</button>`);
   $('apSvc').onchange = () => { const s = cal.services.find((x) => x.id === $('apSvc').value); if (s) { $('apDur').value = s.duration_min; if (s.price != null) $('apPrice').value = s.price; } };
@@ -1824,7 +1829,7 @@ function openApptForm(a, pre = {}) {
       if (a) q = q.neq('id', a.id);
       const { data: clash } = await q.limit(1);
       if (clash?.length && Date.now() - armed > 8000) { armed = Date.now(); b.disabled = false; return toast('Υπάρχει ήδη ραντεβού εκείνη την ώρα. Πατήστε ξανά «Αποθήκευση» για να μπει έτσι κι αλλιώς.', 'alert'); }
-      const row = { service_id: svc?.id || null, title: svc?.name || a?.title || '', start_at: start.toISOString(), end_at: end.toISOString(), price, notes: $('apNotes').value.trim() };
+      const row = { service_id: svc?.id || null, title: svc?.name || a?.title || '', start_at: start.toISOString(), end_at: end.toISOString(), price, notes: $('apNotes').value.trim(), ...($('apWho') ? { member_id: $('apWho').value || null } : {}) };
       if (a) { const { error } = await sb.from('appointments').update(row).eq('id', a.id); if (error) throw error; }
       else {
         let contact = picked;
@@ -1843,7 +1848,7 @@ function openApptView(a) {
   if (!a) return;
   const c = state.clinic, k = a.contacts, s = a.status, open = s === 'pending' || s === 'confirmed';
   sheetShell(esc(apName(a)), `${new Date(a.start_at).toLocaleDateString('el-GR', { weekday: 'long', day: 'numeric', month: 'long' })} · ${hm(a.start_at)}–${hm(a.end_at)}`,
-    `<div class="rcard" style="background:#FBF6EE"><div><b>${esc(a.title || 'Ραντεβού')}</b><p><span class="chip ${AST[s][1] === 'ok' || AST[s][1] === 'bad' || AST[s][1] === 'gold' ? AST[s][1] : ''}">${AST[s][0]}</span>${k?.phone ? `<a href="tel:${esc(k.phone)}">${esc(prettyPhone(k.phone))}</a>` : ''}</p>${a.notes ? `<p>${esc(a.notes)}</p>` : ''}</div>${a.price != null ? `<b style="font-size:20px">${eur(Number(a.price))}</b>` : ''}</div>
+    `<div class="rcard" style="background:#FBF6EE"><div><b>${esc(a.title || 'Ραντεβού')}</b><p><span class="chip ${AST[s][1] === 'ok' || AST[s][1] === 'bad' || AST[s][1] === 'gold' ? AST[s][1] : ''}">${AST[s][0]}</span>${apWho(a) ? `<span class="chip">${ic('team')}${esc(apWho(a).name)}</span>` : ''}${k?.phone ? `<a href="tel:${esc(k.phone)}">${esc(prettyPhone(k.phone))}</a>` : ''}</p>${a.notes ? `<p>${esc(a.notes)}</p>` : ''}</div>${a.price != null ? `<b style="font-size:20px">${eur(Number(a.price))}</b>` : ''}</div>
     <div class="ap-acts">
       ${s === 'pending' ? `<button class="ghost" data-s="confirmed">${ic('check')}Επιβεβαίωση</button>` : ''}
       ${open ? `<button class="gold" data-s="completed">${ic('check')}Ολοκληρώθηκε</button><button class="ghost" data-s="no_show">Δεν ήρθε</button><button class="ghost" id="avEdit">Αλλαγή ώρας</button><button class="ghost" data-s="cancelled">Ακύρωση</button>` : ''}
@@ -2328,6 +2333,74 @@ function openTask(t, pre = {}) {
     if ($('tkDrop').dataset.armed !== '1') { $('tkDrop').dataset.armed = '1'; $('tkDrop').textContent = 'Πατήστε ξανά για απόρριψη'; return; }
     const { error } = await sb.from('tasks').update({ status: 'dismissed' }).eq('id', t.id); if (error) return toast(error.message, 'alert');
     $('sheet').close(); toast('Η εργασία απορρίφθηκε.'); viewTasks();
+  };
+}
+
+// ---------- Ομάδα (πρόσθετο· μεταφορά από το ClinicBrain Medical OS) ----------
+// Κατάλογος προσωπικού: ποιος κάνει τι. Δεν φτιάχνει λογαριασμούς· η πρόσβαση στο Astra Stars δίνεται από την Astra.
+const TROLE = { owner: 'Ιδιοκτήτης', manager: 'Υπεύθυνος', practitioner: 'Θεραπευτής', receptionist: 'Υποδοχή' };
+const team = { members: [] };
+async function viewTeam() {
+  const c = state.clinic;
+  skyHead('Ομάδα', 'Ποιος κάνει τι: το προσωπικό, οι θέσεις και οι υπηρεσίες του καθενός. Από εδώ αναθέτετε ραντεβού και εργασίες.');
+  if (!c.addons?.team) return lockedAddon('team');
+  $('view').innerHTML = `<div class="panel"><div class="skel" style="height:220px"></div></div>`;
+  const none = Promise.resolve({ data: [] }), now = new Date().toISOString(), wk = new Date(Date.now() + 7 * 86400000).toISOString();
+  const [{ data: M, error }, { data: SV }, { data: AP }, { data: TK }] = await Promise.all([
+    sb.from('team_members').select('*').eq('clinic_id', c.id).order('name'),
+    c.addons?.calendar ? sb.from('services').select('id,name,active').eq('clinic_id', c.id).order('name') : none,
+    c.addons?.calendar ? sb.from('appointments').select('id,member_id').eq('clinic_id', c.id).gte('start_at', now).lt('start_at', wk).in('status', ['pending', 'confirmed']).limit(1000) : none,
+    c.addons?.tasks ? sb.from('tasks').select('id,assignee').eq('clinic_id', c.id).eq('status', 'open').limit(1000) : none,
+  ]);
+  if (state.tab !== 'team' || state.clinic.id !== c.id) return;
+  if (error) { $('view').innerHTML = `<section class="panel"><p class="hint">Δεν φόρτωσε η ομάδα: ${esc(error.message)}</p></section>`; return; }
+  team.members = M || []; const sv = SV || [], ap = AP || [], tks = TK || [];
+  const act = team.members.filter((m) => m.active), svc = (id) => sv.find((s) => s.id === id)?.name;
+  const apOf = (m) => ap.filter((a) => a.member_id === m.id).length, tkOf = (m) => tks.filter((t) => t.assignee === m.name).length;
+  const row = (m) => { const names = (m.service_ids || []).map(svc).filter(Boolean); return `<div class="item tm-row ${m.active ? '' : 'off'}"><span class="ava" style="background:${esc(m.color)}22;color:${esc(m.color)}">${esc(initials(m.name))}</span>
+    <div><div class="who">${esc(m.name)} <span class="chip">${TROLE[m.role]}</span>${m.active ? '' : ' <span class="chip bad">Ανενεργό</span>'}</div>
+      <div class="meta">${[m.title, m.phone, m.email].filter(Boolean).map(esc).join(' · ') || 'Χωρίς στοιχεία'}</div>
+      <div class="tk-meta">${c.addons?.calendar ? `<span class="chip">${ic('calendar')}${apOf(m)} ραντεβού 7 ημερών</span>` : ''}${c.addons?.tasks ? `<span class="chip">${ic('tasks')}${tkOf(m)} ανοιχτές εργασίες</span>` : ''}${names.length ? `<span class="chip">${esc(names.slice(0, 3).join(', '))}${names.length > 3 ? ` +${names.length - 3}` : ''}</span>` : ''}</div></div>
+    <div class="acts"><button class="ghost sm" data-edit="${m.id}">Αλλαγή</button></div></div>`; };
+  $('view').innerHTML = `<div class="tiles">
+    <div class="tile"><span class="lb">Ενεργά μέλη</span><b class="v">${act.length}</b><span class="d">${team.members.length - act.length} ανενεργά</span></div>
+    ${c.addons?.calendar ? `<div class="tile"><span class="lb">Ραντεβού 7 ημερών</span><b class="v">${ap.length}</b><span class="d">${ap.filter((a) => !a.member_id).length} χωρίς ανάθεση</span></div>` : ''}
+    ${c.addons?.tasks ? `<div class="tile"><span class="lb">Ανοιχτές εργασίες</span><b class="v">${tks.length}</b><span class="d">${tks.filter((t) => !t.assignee).length} χωρίς ανάθεση</span></div>` : ''}</div>
+  <section class="panel"><div class="panel-head"><h2>Μέλη <span class="faint num">${team.members.length || ''}</span></h2><button class="gold sm" id="tmNew">${ic('plus')}Νέο μέλος</button></div>
+    <div id="tmList">${team.members.length ? [...act, ...team.members.filter((m) => !m.active)].map(row).join('') : `<div class="empty">${ic('team')}<b>Κανένα μέλος ακόμα.</b><p>Προσθέστε τον γιατρό, τους θεραπευτές και την υποδοχή. Μετά διαλέγετε ποιος έχει κάθε ραντεβού και κάθε εργασία.</p></div>`}</div>
+    <p class="hint" style="margin-top:14px">Η λίστα είναι για οργάνωση. Για να συνδέεται ένα μέλος στο Astra Stars με δικό του λογαριασμό, ζητήστε το από την Astra.</p></section>`;
+  $('tmNew').onclick = () => openMember(null, sv);
+  $('tmList').onclick = (e) => { const b = e.target.closest('[data-edit]'); if (b) openMember(team.members.find((m) => m.id === b.dataset.edit), sv); };
+}
+function openMember(m, sv = []) {
+  const c = state.clinic; let color = m?.color || SWATCHES[(team.members.length + 6) % SWATCHES.length];
+  const has = new Set(m?.service_ids || []), list = sv.filter((s) => s.active || has.has(s.id));
+  sheetShell(m ? 'Αλλαγή μέλους' : 'Νέο μέλος', '',
+    `<label for="tmName">Ονοματεπώνυμο</label><input id="tmName" maxlength="120" placeholder="π.χ. Δρ. Μαρία Παππά" value="${esc(m?.name || '')}">
+    <div class="grid2"><div><label for="tmTitle">Θέση</label><input id="tmTitle" maxlength="80" placeholder="π.χ. Γυναικολόγος" value="${esc(m?.title || '')}"></div>
+    <div><label for="tmRole">Ρόλος</label><select id="tmRole">${Object.entries(TROLE).map(([k, l]) => `<option value="${k}" ${k === (m?.role || 'practitioner') ? 'selected' : ''}>${l}</option>`).join('')}</select></div>
+    <div><label for="tmPhone">Τηλέφωνο</label><input id="tmPhone" inputmode="tel" maxlength="20" value="${esc(m?.phone || '')}"></div>
+    <div><label for="tmEmail">Email</label><input id="tmEmail" type="email" maxlength="120" value="${esc(m?.email || '')}"></div></div>
+    <label>Χρώμα</label><div class="swatches" id="tmSw">${SWATCHES.map((s) => `<button class="sw ${s === color ? 'on' : ''}" data-c="${s}" style="background:${s}" aria-label="Χρώμα ${s}"></button>`).join('')}</div>
+    ${list.length ? `<label>Υπηρεσίες που κάνει</label><div class="tm-svcs" id="tmSvc">${list.map((s) => `<label class="tm-svc"><input type="checkbox" value="${s.id}" ${has.has(s.id) ? 'checked' : ''}>${esc(s.name)}</label>`).join('')}</div>` : ''}
+    <label for="tmNotes">Σημειώσεις</label><input id="tmNotes" maxlength="300" placeholder="π.χ. Τρίτη και Πέμπτη απόγευμα" value="${esc(m?.notes || '')}">
+    ${m ? `<label class="switch big" style="margin-top:18px"><input type="checkbox" id="tmAct" ${m.active ? 'checked' : ''}>Ενεργό μέλος</label>` : ''}
+    <div class="row" style="margin-top:18px"><button class="gold" id="tmGo" style="flex:1;min-height:50px">Αποθήκευση</button>${m ? '<button class="ghost" id="tmDel">Διαγραφή</button>' : ''}</div>`);
+  $('tmSw').onclick = (e) => { const b = e.target.closest('.sw'); if (!b) return; color = b.dataset.c; $('tmSw').querySelectorAll('.sw').forEach((x) => x.classList.toggle('on', x === b)); };
+  $('tmGo').onclick = async () => {
+    const name = $('tmName').value.trim(); if (!name) { toast('Γράψτε το ονοματεπώνυμο.', 'alert'); return $('tmName').focus(); }
+    const email = $('tmEmail').value.trim(); if (email && !EMAIL_RE.test(email)) return toast('Το email δεν φαίνεται σωστό.', 'alert');
+    const v = { name, title: $('tmTitle').value.trim(), role: $('tmRole').value, phone: $('tmPhone').value.trim(), email, color, notes: $('tmNotes').value.trim(), service_ids: $('tmSvc') ? [...$('tmSvc').querySelectorAll('input:checked')].map((i) => i.value) : (m?.service_ids || []), ...(m ? { active: $('tmAct').checked } : {}) };
+    $('tmGo').disabled = true;
+    const { error } = m ? await sb.from('team_members').update(v).eq('id', m.id) : await sb.from('team_members').insert({ ...v, clinic_id: c.id });
+    if (error) { $('tmGo').disabled = false; return toast(error.message, 'alert'); }
+    if (m && m.name !== name && c.addons?.tasks) await sb.from('tasks').update({ assignee: name }).eq('clinic_id', c.id).eq('assignee', m.name).eq('status', 'open');
+    $('sheet').close(); toast('Αποθηκεύτηκε.'); viewTeam();
+  };
+  if ($('tmDel')) $('tmDel').onclick = async () => {
+    if ($('tmDel').dataset.armed !== '1') { $('tmDel').dataset.armed = '1'; $('tmDel').textContent = 'Πατήστε ξανά για διαγραφή'; return; }
+    const { error } = await sb.from('team_members').delete().eq('id', m.id); if (error) return toast(error.message, 'alert');
+    $('sheet').close(); toast('Το μέλος διαγράφηκε. Τα ραντεβού του έμειναν χωρίς ανάθεση.'); viewTeam();
   };
 }
 
