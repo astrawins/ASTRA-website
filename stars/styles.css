@@ -922,3 +922,19 @@ input[type="range"] { width: 100%; padding: 0; min-height: 34px; accent-color: v
 .rx-steps ol { margin: 8px 0 12px; padding-left: 20px; display: grid; gap: 4px; line-height: 1.45; }
 #rxDxList .chip, .rx-item .chip { white-space: normal; }
 @media (max-width: 560px) { .rx-g { grid-template-columns: 1fr 1fr; } #rxQ { max-width: none !important; } }
+/* ΕΡΓΑΝΗ */
+.eg-cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 12px; }
+.eg-card { display: grid; gap: 10px; padding: 16px; border-radius: 16px; background: #FBF6EE; box-shadow: inset 0 0 0 1.5px transparent; }
+.eg-card.in { box-shadow: inset 0 0 0 1.5px var(--green); background: var(--green-wash); }
+.eg-card small { display: block; color: var(--soft); font-size: 13px; margin-top: 2px; }
+.eg-time { margin: 0; font-family: var(--serif); font-size: 22px; }
+.eg-table { width: 100%; border-collapse: collapse; font-size: 14px; }
+.eg-table th, .eg-table td { padding: 10px 8px; text-align: left; border-bottom: 1px solid var(--line); white-space: nowrap; }
+.eg-table th { font-size: 12px; letter-spacing: .06em; text-transform: uppercase; color: var(--soft); font-weight: 650; }
+.table-wrap { overflow-x: auto; }
+.eg-week { display: grid; gap: 8px; }
+.eg-day { display: grid; grid-template-columns: minmax(0, 1fr) 112px 112px; gap: 8px; align-items: center; }
+.eg-day input[type=time] { min-height: 40px; padding: 0 8px; }
+.tk-ic { font-weight: 700; }
+#egSeg { flex-wrap: wrap; }
+@media (max-width: 560px) { .eg-day { grid-template-columns: minmax(0, 1fr) 92px 92px; } }
