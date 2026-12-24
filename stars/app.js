@@ -162,7 +162,7 @@ async function boot() {
   if (error) { toast(error.message, 'alert'); return; }
   state.clinics = noRetired(clinics || []);
   const { data: adm } = await sb.from('admins').select('user_id').eq('user_id', session.user.id).maybeSingle();
-  state.isAdmin = !!adm;
+  state.isAdmin = !!adm && !BASIC;
   // Ο λογαριασμός της Astra ανοίγει στις κλινικές-πελάτες· οι υπόλοιπες ενότητες φαίνονται μόνο όταν ανοίξει μια κλινική
   if (state.isAdmin && !TABS.some((t) => t[0] === 'admin')) { TABS.unshift(['admin', 'Κλινικές', 'admin']); state.tab = 'admin'; }
   if (!state.clinics.length) { showLogin(); $('loginMsg').textContent = 'Ο λογαριασμός δεν είναι συνδεδεμένος με κλινική.'; return; }
@@ -242,7 +242,9 @@ $('logout').onclick = async () => { await sb.auth.signOut(); location.reload(); 
 let navLast = '';
 // Πρόσθετα που αποσύρθηκαν (οδηγία 24/12/2026): δεν φαίνονται πουθενά, ο κώδικας και τα δεδομένα τους μένουν.
 const RETIRED = ['consulting', 'ergani', 'automations', 'assistant', 'leads'];
-const noRetired = (list) => { for (const c of list || []) for (const k of RETIRED) { if (c.addons) delete c.addons[k]; if (c.addon_requests) delete c.addon_requests[k]; } return list; };
+// Προεπισκόπηση βασικού πακέτου: ?plan=basic δείχνει την κλινική όπως τη βλέπει πελάτης χωρίς πρόσθετα. Μόνο στην οθόνη, δεν αλλάζει τίποτα στη βάση.
+const BASIC = /[?&]plan=basic\b/.test(location.search);
+const noRetired = (list) => { for (const c of list || []) { for (const k of RETIRED) { if (c.addons) delete c.addons[k]; if (c.addon_requests) delete c.addon_requests[k]; } if (BASIC) { c.addons = {}; c.addon_requests = {}; } } return list; };
 function buildNav() {
   const on = state.clinic?.addons || {};
   const html = TABS.filter(([k]) => !RETIRED.includes(k) && (!(k in ADDONS) || on[k])).map(([k, l, i]) => `<button data-t="${k}">${ic(i)}${l}</button>`).join('');
