@@ -50,6 +50,7 @@ const P = {
   tasks: '<path d="M4 6.5l1.5 1.5L8 5.5M4 12.5l1.5 1.5L8 11.5M4 18.5l1.5 1.5L8 17.5M11.5 7h8.5M11.5 13h8.5M11.5 19h8.5"/>',
   team: '<circle cx="8.5" cy="8.5" r="3"/><circle cx="16.8" cy="9.5" r="2.4"/><path d="M2.5 19.5c.6-3.2 3-5 6-5s5.4 1.8 6 5M15.5 14.6c3 0 5 1.6 6 4.4"/>',
   compass: '<circle cx="12" cy="12" r="8.5"/><path d="m15.5 8.5-2 5-5 2 2-5z"/>',
+  rx: '<rect x="3.5" y="8.5" width="17" height="7" rx="3.5" transform="rotate(-45 12 12)"/><path d="m9.2 9.2 5.6 5.6"/>',
   ledger: '<path d="M4 20V4M4 20h16M8 16v-4M12 16V8M16 16v-6M20 16v-9"/>',
   leads: '<path d="M3.5 5h17l-6.5 7.5v6l-4 2v-8z"/>',
   form: '<rect x="5" y="4.5" width="14" height="16" rx="2"/><path d="M9 3h6v3H9zM9 11h6M9 15h4"/>',
@@ -82,7 +83,7 @@ function starField(el, n = 14) {
 }
 
 const TABS = [
-  ['overview', 'Σύνοψη', 'overview'], ['reviews', 'Κριτικές', 'reviews'], ['google', 'Google', 'google'], ['contacts', 'Πελάτες', 'contacts'], ['calendar', 'Ραντεβού', 'calendar'], ['forms', 'Φόρμες', 'form'], ['tasks', 'Εργασίες', 'tasks'], ['team', 'Ομάδα', 'team'], ['leads', 'Leads', 'leads'], ['consulting', 'Συμβουλευτική', 'compass'],
+  ['overview', 'Σύνοψη', 'overview'], ['reviews', 'Κριτικές', 'reviews'], ['google', 'Google', 'google'], ['contacts', 'Πελάτες', 'contacts'], ['calendar', 'Ραντεβού', 'calendar'], ['forms', 'Φόρμες', 'form'], ['tasks', 'Εργασίες', 'tasks'], ['team', 'Ομάδα', 'team'], ['leads', 'Leads', 'leads'], ['consulting', 'Συμβουλευτική', 'compass'], ['prescriptions', 'Συνταγές', 'rx'],
   ['reactivation', 'Επαναφορά', 'reactivation'], ['email', 'Email', 'mail'], ['receipts', 'Αποδείξεις', 'receipt'], ['accounting', 'Λογιστήριο', 'ledger'], ['addons', 'Πρόσθετα', 'grid'], ['settings', 'Ρυθμίσεις', 'settings'],
 ];
 // Μέσα στο Astra HQ (καρτέλα «astra stars») η σελίδα φορτώνει ως /stars/?embed=1: χωρίς πλαϊνή στήλη, λογότυπο και αποσύνδεση
@@ -253,7 +254,7 @@ function render() {
   $('fab').classList.toggle('hide', state.tab === 'settings' || state.tab === 'admin'); // στις ρυθμίσεις κάτω δεξιά είναι η «Αποθήκευση»
   if (state.tab === 'admin' && !state.isAdmin) state.tab = 'overview';
   $('app').classList.toggle('home', state.tab === 'admin');
-  ({ overview: viewOverview, reviews: viewReviews, contacts: viewContacts, reactivation: viewReactivation, settings: viewSettings, admin: viewAdmin, google: viewGoogle, email: viewEmail, receipts: viewReceipts, calendar: viewCalendar, forms: viewForms, tasks: viewTasks, team: viewTeam, leads: viewLeads, accounting: viewAccounting, consulting: viewConsulting, addons: viewAddons })[state.tab]();
+  ({ overview: viewOverview, reviews: viewReviews, contacts: viewContacts, reactivation: viewReactivation, settings: viewSettings, admin: viewAdmin, google: viewGoogle, email: viewEmail, receipts: viewReceipts, calendar: viewCalendar, forms: viewForms, tasks: viewTasks, team: viewTeam, leads: viewLeads, accounting: viewAccounting, consulting: viewConsulting, prescriptions: viewPrescriptions, addons: viewAddons })[state.tab]();
   live();
 }
 
@@ -1545,6 +1546,7 @@ const ADDONS = {
   leads: { name: 'Leads', icon: 'leads', sub: 'Όσοι ενδιαφέρθηκαν και δεν έχουν κλείσει ακόμα: στάδια επικοινωνίας, υπενθύμιση για το επόμενο τηλέφωνο, μετατροπή σε πελάτη και ραντεβού.' },
   team: { name: 'Ομάδα', icon: 'team', sub: 'Το προσωπικό της κλινικής: θέσεις, υπηρεσίες ανά μέλος και ανάθεση ραντεβού και εργασιών στον καθένα.' },
   consulting: { name: 'Συμβουλευτική ειδικότητας', icon: 'compass', sub: 'Περιπτώσεις ανά πελάτη με έτοιμα πεδία για 6 ειδικότητες: επισκέψεις, ερωτηματολόγια με ενδεικτικό σκορ, στόχοι, πρόοδος και σημεία προσοχής.' },
+  prescriptions: { name: 'Συνταγογράφηση', icon: 'rx', sub: 'Προσχέδια συνταγών και παραπεμπτικών με αναζήτηση ICD-10, φαρμάκων και εξετάσεων, πρότυπα και ιστορικό ανά πελάτη. Η έκδοση γίνεται από εσάς στην ΗΔΙΚΑ.' },
   accounting: { name: 'Λογιστήριο', icon: 'ledger', sub: 'Έξοδα με κατηγορίες, έσοδα, αποτέλεσμα και ΦΠΑ ανά μήνα, και ένα αρχείο έτοιμο για τον λογιστή.' },
   receipts: { name: 'Αποδείξεις & myDATA', icon: 'receipt', sub: 'Απόδειξη σε 10 δευτερόλεπτα, διαβίβαση στην ΑΑΔΕ και αίτημα κριτικής με το ίδιο πάτημα.' },
 };
@@ -1950,7 +1952,7 @@ async function viewPatient(id) {
     : Object.entries(CONSENTS).map(([kind, label]) => { const x = consentNow(kind), on = x && x.granted && !x.revoked_at; return `<div class="item" style="grid-template-columns:minmax(0,1fr) auto"><div><div class="who">${label} ${on ? '<span class="chip ok">Δόθηκε</span>' : x?.revoked_at ? '<span class="chip bad">Ανακλήθηκε</span>' : '<span class="chip">Δεν έχει δοθεί</span>'}</div>
       <div class="meta">${x ? `${dLong(x.revoked_at || x.granted_at)} · ${CONSENT_CH[x.channel]}${x.evidence ? ' · ' + esc(x.evidence) : ''}` : 'Καταγράψτε πότε και πώς δόθηκε.'}</div></div>
       <div class="acts">${on ? `<button class="ghost sm" data-revoke="${x.id}">Ανάκληση</button>` : `<button class="ghost sm" data-grant="${kind}">Καταγραφή</button>`}</div></div>`; }).join('');
-  $('view').innerHTML = `<div class="row"><button class="ghost sm" id="ptBack">‹ Όλοι οι πελάτες</button>${isMobile(k.phone) && !k.opted_out ? `<button class="ghost sm" id="ptRev">${ic('reviews')}Ζήτα κριτική</button>` : ''}${c.addons?.calendar ? `<button class="ghost sm" id="ptAppt">${ic('calendar')}Νέο ραντεβού</button>` : ''}${c.addons?.tasks ? `<button class="ghost sm" id="ptTask">${ic('tasks')}Νέα εργασία</button>` : ''}</div>
+  $('view').innerHTML = `<div class="row"><button class="ghost sm" id="ptBack">‹ Όλοι οι πελάτες</button>${isMobile(k.phone) && !k.opted_out ? `<button class="ghost sm" id="ptRev">${ic('reviews')}Ζήτα κριτική</button>` : ''}${c.addons?.calendar ? `<button class="ghost sm" id="ptAppt">${ic('calendar')}Νέο ραντεβού</button>` : ''}${c.addons?.tasks ? `<button class="ghost sm" id="ptTask">${ic('tasks')}Νέα εργασία</button>` : ''}${c.addons?.prescriptions ? `<button class="ghost sm" id="ptRx">${ic('rx')}Συνταγές</button>` : ''}</div>
   ${k.alerts ? `<div class="pt-alert">${ic('alert')}<b>Προσοχή:</b> ${esc(k.alerts)}</div>` : ''}
   <div class="tiles">
     <div class="tile"><span class="lb">Επισκέψεις</span><b class="v">${visits.length}</b><span class="d">${k.last_visit ? 'τελευταία ' + dm(k.last_visit) : 'καμία καταγεγραμμένη'}</span></div>
@@ -1972,6 +1974,7 @@ async function viewPatient(id) {
   if ($('ptRev')) $('ptRev').onclick = () => openComposer({ name: k.name, phone: k.phone });
   if ($('ptAppt')) $('ptAppt').onclick = async () => { if (!cal.services.length) { const { data } = await sb.from('services').select('*').eq('clinic_id', c.id).order('name'); cal.services = data || []; } openApptForm(null, { contact: k }); };
   if ($('ptTask')) $('ptTask').onclick = () => openTask(null, { contact: k });
+  if ($('ptRx')) $('ptRx').onclick = () => openPatientRx(k);
   $('ptSeg').onclick = (e) => { const b = e.target.closest('button'); if (b) { pt.tab = b.dataset.t; viewPatient(id); } };
   $('ptSave').onclick = async () => {
     const upd = { name: $('ptName').value.trim(), birthday: $('ptBd').value || null, amka: $('ptAmka').value.replace(/\D/g, '').slice(0, 11), email: $('ptEmail').value.trim(), alerts: $('ptAl').value.trim(), tags: $('ptTags').value.split(',').map((x) => x.trim()).filter(Boolean).slice(0, 12), notes: $('ptNotes').value.trim() };
@@ -2855,6 +2858,171 @@ function openCaseEntry(x, kind) {
     if (error) { $('ceGo').disabled = false; return toast(error.message, 'alert'); }
     $('sheet').close(); toast(S ? `Αποθηκεύτηκε · ${row.label}` : 'Η επίσκεψη αποθηκεύτηκε.'); if (state.tab === 'consulting') viewCase(x.id);
   };
+}
+
+// ---------- Συνταγογράφηση (πρόσθετο· μεταφορά από το ClinicBrain Medical OS) ----------
+// Προσχέδια συνταγών και παραπεμπτικών: ετοιμάζονται εδώ, εκδίδονται ΜΟΝΟ στο σύστημα της ΗΔΙΚΑ (e-prescription.gr) από τον ίδιο τον γιατρό,
+// και μετά περνιέται εδώ το barcode. Δεν υπάρχει διασύνδεση, ούτε κωδικοί ΗΔΙΚΑ. Οι λίστες ICD-10/φαρμάκων/εξετάσεων είναι βοήθημα πληκτρολόγησης.
+const RXS = { draft: ['Πρόχειρο', ''], ready: ['Έτοιμο για ΗΔΙΚΑ', 'gold'], issued: ['Εκδόθηκε στην ΗΔΙΚΑ', 'ok'], cancelled: ['Ακυρώθηκε', 'bad'] };
+const RX_NOTE = 'Εσωτερικό προσχέδιο, όχι ηλεκτρονική συνταγή. Η συνταγή εκδίδεται νόμιμα μόνο στο σύστημα της ΗΔΙΚΑ (e-prescription.gr). Υπεύθυνος για κάθε γραμμή είναι ο θεράπων ιατρός.';
+const rx = { M: null, tab: 'list', filter: 'all', q: '', list: [], tpl: [] };
+async function rxLoadLib() { rx.M ||= await import('./prescription-math.js'); return rx.M; }
+async function viewPrescriptions() {
+  const c = state.clinic;
+  skyHead('Συνταγογράφηση', 'Ετοιμάζετε εδώ τη συνταγή ή το παραπεμπτικό, το εκδίδετε στην ΗΔΙΚΑ και κρατάτε το ιστορικό ανά πελάτη.');
+  if (!c.addons?.prescriptions) return lockedAddon('prescriptions');
+  $('view').innerHTML = `<div class="panel"><div class="skel" style="height:220px"></div></div>`;
+  let M; try { M = await rxLoadLib(); } catch { $('view').innerHTML = '<section class="panel"><p class="hint">Δεν φόρτωσαν οι λίστες συνταγογράφησης. Δοκιμάστε ανανέωση.</p></section>'; return; }
+  const [{ data: L, error }, { data: T }] = await Promise.all([
+    sb.from('prescriptions').select('*, contacts(id,name,phone,amka)').eq('clinic_id', c.id).order('created_at', { ascending: false }).limit(500),
+    sb.from('prescription_templates').select('*').eq('clinic_id', c.id).order('name'),
+  ]);
+  if (state.tab !== 'prescriptions' || state.clinic.id !== c.id) return;
+  if (error) { $('view').innerHTML = `<section class="panel"><p class="hint">Δεν φόρτωσαν οι συνταγές: ${esc(error.message)}</p></section>`; return; }
+  rx.list = L || []; rx.tpl = T || [];
+  const ym = dISO(new Date()).slice(0, 7), n = (s) => rx.list.filter((p) => p.status === s).length;
+  const exp = rx.list.filter((p) => M.repeatExpiresSoon(p));
+  const q = M.fold(rx.q), shown = rx.list.filter((p) => (rx.filter === 'all' || p.status === rx.filter) && (!q || M.fold(p.contacts?.name).includes(q) || M.fold(M.prescriptionSummary(p)).includes(q)));
+  const row = (p) => `<div class="tk-row" data-id="${p.id}"><span class="tk-ic ${p.status === 'cancelled' ? 'bad' : p.status === 'ready' ? 'gold' : ''}">${ic(p.kind === 'referral' ? 'form' : 'rx')}</span><div class="tk-main"><b>${esc(p.contacts?.name || 'Πελάτης')}</b><small>${esc(M.prescriptionSummary(p))}</small>
+    <div class="tk-meta"><span class="chip ${RXS[p.status][1]}">${RXS[p.status][0]}${p.status === 'issued' ? ' · ' + esc(p.idika_barcode) : ''}</span><span class="chip">${p.kind === 'referral' ? 'Παραπεμπτικό' : 'Φάρμακα'}</span><span class="chip">${dm(p.issued_at || p.created_at)}</span>${M.repeatExpiresSoon(p) ? '<span class="chip bad">Η επανάληψη λήγει σύντομα</span>' : ''}</div></div><div class="tk-acts"><button class="ghost sm">Άνοιγμα</button></div></div>`;
+  const body = rx.tab === 'tpl'
+    ? (rx.tpl.length ? rx.tpl.map((t) => `<div class="tk-row" data-t="${t.id}"><span class="tk-ic">${ic(t.kind === 'referral' ? 'form' : 'rx')}</span><div class="tk-main"><b>${esc(t.name)}</b><small>${esc(M.prescriptionSummary(t))}</small></div><div class="tk-acts"><button class="ghost sm" data-tdel>Διαγραφή</button><button class="gold sm" data-tuse>${ic('plus')}Χρήση</button></div></div>`).join('') : `<div class="empty">${ic('rx')}<b>Κανένα πρότυπο ακόμα.</b><p>Ανοίξτε μια συνταγή που γράφετε συχνά και πατήστε «Αποθήκευση ως πρότυπο». Την επόμενη φορά ξεκινάτε από εκεί.</p></div>`)
+    : (shown.length ? shown.map(row).join('') : `<div class="empty">${ic('rx')}<b>${rx.list.length ? 'Καμία συνταγή με αυτά τα φίλτρα.' : 'Καμία συνταγή ακόμα.'}</b><p>Με το «Νέα συνταγή» ετοιμάζετε διαγνώσεις και φάρμακα με αναζήτηση. Μετά τα αντιγράφετε στην ΗΔΙΚΑ με ένα πάτημα.</p></div>`);
+  $('view').innerHTML = `<p class="rx-note">${ic('alert')}<span>${RX_NOTE}</span></p>
+  <div class="tiles">
+    <div class="tile"><span class="lb">Πρόχειρα</span><b class="v">${n('draft')}</b><span class="d">δεν έχουν ολοκληρωθεί</span></div>
+    <div class="tile ${n('ready') ? 'warn' : ''}"><span class="lb">Έτοιμα για ΗΔΙΚΑ</span><b class="v">${n('ready')}</b><span class="d">${n('ready') ? 'περιμένουν έκδοση και barcode' : 'τίποτα σε αναμονή'}</span></div>
+    <div class="tile"><span class="lb">Εκδόθηκαν τον μήνα</span><b class="v">${rx.list.filter((p) => p.status === 'issued' && dISO(new Date(p.issued_at)).slice(0, 7) === ym).length}</b><span class="d">με barcode ΗΔΙΚΑ</span></div>
+    <div class="tile"><span class="lb">Επαναλήψεις που λήγουν</span><b class="v">${exp.length}</b><span class="d">μέσα σε 14 ημέρες</span></div></div>
+  <section class="panel"><div class="panel-head"><div class="seg" id="rxSeg"><button data-k="list" class="${rx.tab === 'list' ? 'on' : ''}">Συνταγές</button><button data-k="tpl" class="${rx.tab === 'tpl' ? 'on' : ''}">Πρότυπα ${rx.tpl.length || ''}</button></div><span style="flex:1"></span>
+    <button class="ghost sm" id="rxNewR">${ic('plus')}Νέο παραπεμπτικό</button><button class="gold sm" id="rxNew">${ic('plus')}Νέα συνταγή</button></div>
+    ${rx.tab === 'list' ? `<div class="row" style="margin-bottom:12px"><div class="chips" id="rxChips">${[['all', 'Όλα'], ...Object.entries(RXS).map(([k, [l]]) => [k, l])].map(([k, l]) => `<button data-f="${k}" class="${rx.filter === k ? 'on' : ''}">${l}</button>`).join('')}</div><input id="rxQ" placeholder="Αναζήτηση πελάτη ή φαρμάκου" value="${esc(rx.q)}" style="max-width:260px;min-height:36px"></div>` : ''}
+    <div id="rxBody">${body}</div></section>`;
+  $('rxSeg').onclick = (e) => { const b = e.target.closest('button[data-k]'); if (b) { rx.tab = b.dataset.k; viewPrescriptions(); } };
+  $('rxNew').onclick = () => openRx(null, { kind: 'medication' }); $('rxNewR').onclick = () => openRx(null, { kind: 'referral' });
+  if ($('rxChips')) $('rxChips').onclick = (e) => { const b = e.target.closest('button[data-f]'); if (b) { rx.filter = b.dataset.f; viewPrescriptions(); } };
+  if ($('rxQ')) { let t; $('rxQ').oninput = () => { clearTimeout(t); t = setTimeout(async () => { rx.q = $('rxQ').value.trim(); await viewPrescriptions(); const i = $('rxQ'); if (i) { i.focus(); i.setSelectionRange(i.value.length, i.value.length); } }, 350); }; }
+  $('rxBody').onclick = async (e) => {
+    const r = e.target.closest('[data-id]'), t = e.target.closest('[data-t]');
+    if (r) return openRxView(rx.list.find((p) => p.id === r.dataset.id));
+    if (!t) return; const tp = rx.tpl.find((x) => x.id === t.dataset.t);
+    if (e.target.closest('[data-tuse]')) return openRx(null, { kind: tp.kind, diagnoses: tp.diagnoses, items: tp.items, notes: tp.notes });
+    const del = e.target.closest('[data-tdel]'); if (!del) return;
+    if (del.dataset.armed !== '1') { del.dataset.armed = '1'; del.textContent = 'Πατήστε ξανά'; return; }
+    const { error: er } = await sb.from('prescription_templates').delete().eq('id', tp.id); if (er) return toast(er.message, 'alert'); toast('Το πρότυπο διαγράφηκε.'); viewPrescriptions();
+  };
+}
+function rxSuggest(input, box, search, label, onPick) {
+  let t; input.addEventListener('input', () => { clearTimeout(t); t = setTimeout(() => { const res = search(input.value.trim()); box.innerHTML = res.map((x, i) => `<button type="button" data-i="${i}">${label(x)}</button>`).join(''); box.onclick = (e) => { const b = e.target.closest('button'); if (!b) return; box.innerHTML = ''; onPick(res[Number(b.dataset.i)]); }; }, 120); });
+}
+async function openRx(p, pre = {}) { // p: υπάρχον πρόχειρο/έτοιμο· pre: {kind, contact, diagnoses, items, notes}
+  const c = state.clinic, M = await rxLoadLib();
+  const d = { kind: p?.kind || pre.kind || 'medication', diagnoses: structuredClone(p?.diagnoses || pre.diagnoses || []), items: structuredClone(p?.items || pre.items || []), notes: p?.notes || pre.notes || '', repeat_months: p?.repeat_months || 0 };
+  let picked = p?.contacts || pre.contact || null; const R = d.kind === 'referral';
+  if (!d.items.length) d.items.push(R ? { category: M.EXAM_CATEGORIES[0], exam: '', reason: '' } : { inn: '', form: 'δισκίο', strength: '', dose: 1, frequency: '1x1', duration_days: 7, quantity: 1, instructions: '' });
+  const opt = (list, v, lab = (x) => x, val = (x) => x) => list.map((x) => `<option value="${esc(val(x))}" ${val(x) === v ? 'selected' : ''}>${esc(lab(x))}</option>`).join('');
+  const itemHtml = (it, i) => { if (R) return `<div class="rx-item" data-item="${i}"><div class="grid2"><div><label>Κατηγορία</label><select data-f="category">${opt(M.EXAM_CATEGORIES, it.category || M.EXAM_CATEGORIES[0])}</select></div><div><label>Εξέταση</label><input data-f="exam" data-exam autocomplete="off" placeholder="Αναζήτηση εξέτασης" value="${esc(it.exam || '')}"><div class="sug"></div></div></div><label>Αιτιολογία</label><input data-f="reason" placeholder="Προαιρετικά: κλινική ένδειξη" value="${esc(it.reason || '')}"><button class="quiet sm rx-rm" data-rm>Αφαίρεση γραμμής</button></div>`;
+    const dr = M.drugByInn(it.inn), forms = dr ? dr.forms : M.FORMS, st = dr ? dr.strengths : [];
+    return `<div class="rx-item" data-item="${i}"><label>Φάρμακο (δραστική ουσία)</label><input data-f="inn" data-drug autocomplete="off" placeholder="Αναζήτηση, ελληνικά ή λατινικά" value="${esc(it.inn || '')}"><div class="sug"></div>
+      <div class="rx-g"><div><label>Μορφή</label><select data-f="form">${opt(forms.includes(it.form) || !it.form ? forms : [it.form, ...forms], it.form || forms[0])}</select></div>
+      <div><label>Περιεκτικότητα</label>${st.length ? `<select data-f="strength">${opt(st.includes(it.strength) || !it.strength ? st : [it.strength, ...st], it.strength || st[0])}</select>` : `<input data-f="strength" placeholder="π.χ. 500mg" value="${esc(it.strength || '')}">`}</div>
+      <div><label>Δόση (${esc(M.unitForForm(it.form || forms[0]))})</label><input data-f="dose" type="number" min="0" step="0.5" value="${it.dose ?? 1}"></div>
+      <div><label>Συχνότητα</label><select data-f="frequency">${opt(M.FREQUENCIES, it.frequency || '1x1', (f) => f.label, (f) => f.id)}</select></div>
+      <div><label>Ημέρες</label><input data-f="duration_days" type="number" min="1" step="1" value="${it.duration_days ?? 7}"></div>
+      <div><label>Κουτιά</label><input data-f="quantity" type="number" min="1" step="1" value="${it.quantity ?? 1}"></div></div>
+      <label>Οδηγίες</label><input data-f="instructions" placeholder="π.χ. μετά το φαγητό" value="${esc(it.instructions || '')}"><p class="hint rx-dose">${esc(M.dosageText(it))}</p><button class="quiet sm rx-rm" data-rm>Αφαίρεση γραμμής</button></div>`; };
+  sheetShell(p ? (R ? 'Αλλαγή παραπεμπτικού' : 'Αλλαγή συνταγής') : (R ? 'Νέο παραπεμπτικό' : 'Νέα συνταγή'), 'Εσωτερικό προσχέδιο. Η έκδοση γίνεται στην ΗΔΙΚΑ.',
+    `<label for="rxNm">Πελάτης</label><input id="rxNm" autocomplete="off" placeholder="Γράψτε όνομα για αναζήτηση" value="${esc(picked?.name || '')}" ${p ? 'disabled' : ''}><div class="sug" id="rxSug"></div>
+    <label for="rxAmka">ΑΜΚΑ πελάτη</label><input id="rxAmka" inputmode="numeric" maxlength="11" placeholder="11 ψηφία, χρειάζεται για την ΗΔΙΚΑ" value="${esc(picked?.amka || '')}">
+    <label for="rxDx">Διαγνώσεις (ICD-10)</label><div class="tk-meta" id="rxDxList"></div><input id="rxDx" autocomplete="off" placeholder="Κωδικός ή περιγραφή, π.χ. J06 ή φαρυγγίτιδα"><div class="sug" id="rxDxSug"></div>
+    <label>${R ? 'Εξετάσεις' : 'Φάρμακα'}</label><div id="rxItems"></div><button class="ghost sm" id="rxAdd">${ic('plus')}${R ? 'Άλλη εξέταση' : 'Άλλο φάρμακο'}</button>
+    ${R ? '' : `<label for="rxRep">Επανάληψη</label><select id="rxRep">${Object.entries(M.REPEAT_LABELS).map(([k, l]) => `<option value="${k}" ${Number(k) === Number(d.repeat_months) ? 'selected' : ''}>${l}</option>`).join('')}</select>`}
+    <label for="rxNotes">Σημειώσεις</label><textarea id="rxNotes" maxlength="2000" placeholder="Προαιρετικά">${esc(d.notes)}</textarea>
+    <div id="rxErr" class="rx-err hide"></div>
+    <div class="row" style="margin-top:18px"><button class="gold" id="rxReady" style="flex:1;min-height:50px">Έτοιμο για ΗΔΙΚΑ</button><button class="ghost" id="rxDraft">Αποθήκευση πρόχειρου</button></div>`);
+  const drawDx = () => { $('rxDxList').innerHTML = d.diagnoses.map((x, i) => `<span class="chip"><b>${esc(x.code)}</b>&nbsp;${esc(x.title || '')}<button class="quiet rx-x" data-dx="${i}" aria-label="Αφαίρεση">×</button></span>`).join(''); };
+  const drawItems = () => {
+    $('rxItems').innerHTML = d.items.map(itemHtml).join('');
+    $('rxItems').querySelectorAll('.rx-item').forEach((el) => { const i = Number(el.dataset.item), box = el.querySelector('.sug');
+      const dg = el.querySelector('[data-drug]'), ex = el.querySelector('[data-exam]');
+      if (dg) rxSuggest(dg, box, M.searchDrugs, (x) => `<b>${esc(x.inn_el)}</b>&nbsp;· ${esc(x.inn_en)} · ${esc(x.class)}`, (x) => { Object.assign(d.items[i], { inn: x.inn_el, form: x.forms[0], strength: x.strengths[0] || '' }); drawItems(); });
+      if (ex) rxSuggest(ex, box, M.searchExams, (x) => `<b>${esc(x.exam)}</b>&nbsp;· ${esc(x.category)}`, (x) => { Object.assign(d.items[i], { exam: x.exam, category: x.category }); drawItems(); }); });
+  };
+  drawDx(); drawItems();
+  $('rxItems').addEventListener('input', (e) => { const el = e.target.closest('.rx-item'), f = e.target.dataset.f; if (!el || !f) return; const it = d.items[Number(el.dataset.item)]; it[f] = ['dose', 'duration_days', 'quantity'].includes(f) ? (e.target.value === '' ? null : Number(e.target.value)) : e.target.value; const dz = el.querySelector('.rx-dose'); if (dz) dz.textContent = M.dosageText(it); });
+  $('rxItems').addEventListener('change', (e) => { if (e.target.dataset.f === 'form') drawItems(); });
+  $('rxItems').addEventListener('click', (e) => { const b = e.target.closest('[data-rm]'); if (!b) return; d.items.splice(Number(b.closest('.rx-item').dataset.item), 1); if (!d.items.length) d.items.push(R ? { category: M.EXAM_CATEGORIES[0], exam: '', reason: '' } : { inn: '', form: 'δισκίο', strength: '', dose: 1, frequency: '1x1', duration_days: 7, quantity: 1, instructions: '' }); drawItems(); });
+  $('rxAdd').onclick = () => { d.items.push(R ? { category: M.EXAM_CATEGORIES[0], exam: '', reason: '' } : { inn: '', form: 'δισκίο', strength: '', dose: 1, frequency: '1x1', duration_days: 7, quantity: 1, instructions: '' }); drawItems(); };
+  rxSuggest($('rxDx'), $('rxDxSug'), M.searchIcd10, (x) => `<b>${esc(x.code)}</b>&nbsp;· ${esc(x.title)}`, (x) => { if (!d.diagnoses.some((y) => y.code === x.code)) d.diagnoses.push({ code: x.code, title: x.title }); $('rxDx').value = ''; drawDx(); });
+  $('rxDxList').onclick = (e) => { const b = e.target.closest('[data-dx]'); if (b) { d.diagnoses.splice(Number(b.dataset.dx), 1); drawDx(); } };
+  if (!p) { let tm; $('rxNm').oninput = () => { picked = null; clearTimeout(tm); const q = $('rxNm').value.trim(); if (q.length < 2) { $('rxSug').innerHTML = ''; return; }
+    tm = setTimeout(async () => { const { data } = await sb.from('contacts').select('id,name,phone,amka').eq('clinic_id', c.id).ilike('name', `%${q}%`).limit(5);
+      $('rxSug').innerHTML = (data || []).map((k) => `<button data-id="${k.id}"><b>${esc(k.name)}</b>&nbsp;· ${esc(prettyPhone(k.phone))}</button>`).join('') || '<p class="hint">Δεν βρέθηκε. Προσθέστε τον πρώτα στους Πελάτες.</p>';
+      $('rxSug').onclick = (e) => { const b = e.target.closest('button'); if (!b) return; picked = data.find((k) => k.id === b.dataset.id); $('rxNm').value = picked.name; $('rxAmka').value = picked.amka || ''; $('rxSug').innerHTML = ''; }; }, 200); }; }
+  const save = async (status) => {
+    d.notes = $('rxNotes').value.trim(); d.repeat_months = R ? 0 : Number($('rxRep').value) || 0;
+    const amka = $('rxAmka').value.replace(/\s+/g, ''), items = d.items.filter((it) => String(R ? it.exam : it.inn || '').trim());
+    const errs = M.validatePrescription({ ...d, items, patient_id: picked?.id, patient_amka: amka }, { forReady: status === 'ready' }).map((x) => x.replace('Επίλεξε ασθενή.', 'Διαλέξτε τον πελάτη από τη λίστα.').replace('Πρόσθεσε', 'Προσθέστε').replace('Διάλεξε', 'Διαλέξτε'));
+    if (amka && !M.validateAmka(amka) && status !== 'ready') errs.push('Το ΑΜΚΑ δεν φαίνεται σωστό. Διορθώστε το ή αφήστε το κενό.');
+    if (errs.length) { $('rxErr').classList.remove('hide'); $('rxErr').innerHTML = errs.map((x) => `<div>${esc(x)}</div>`).join(''); return $('rxErr').scrollIntoView({ block: 'center' }); }
+    $('rxReady').disabled = $('rxDraft').disabled = true;
+    try {
+      if (amka !== (picked.amka || '')) { const { error } = await sb.from('contacts').update({ amka }).eq('id', picked.id); if (error) throw error; }
+      const v = { kind: d.kind, diagnoses: d.diagnoses, items, notes: d.notes, repeat_months: d.repeat_months, status };
+      const { error } = p ? await sb.from('prescriptions').update(v).eq('id', p.id) : await sb.from('prescriptions').insert({ ...v, clinic_id: c.id, contact_id: picked.id, prescriber: '', created_name: state.user.email });
+      if (error) throw error;
+      $('sheet').close(); toast(status === 'ready' ? 'Έτοιμο για έκδοση στην ΗΔΙΚΑ.' : 'Το πρόχειρο αποθηκεύτηκε.'); rx.tab = 'list'; if (state.tab === 'prescriptions') viewPrescriptions(); else if (pre.after) pre.after();
+    } catch (e) { $('rxReady').disabled = $('rxDraft').disabled = false; toast(e.message || 'Δεν αποθηκεύτηκε.', 'alert'); }
+  };
+  $('rxReady').onclick = () => save('ready'); $('rxDraft').onclick = () => save('draft');
+}
+function rxPrint(p, M) {
+  const c = state.clinic, R = p.kind === 'referral', w = window.open('', '_blank'); if (!w) return toast('Ο browser μπλόκαρε το νέο παράθυρο.', 'alert');
+  const rows = p.items.map((it, i) => (R ? `<tr><td>${i + 1}</td><td><b>${esc(it.exam)}</b><br><small>${esc(it.category || '')}</small></td><td>${esc(it.reason || '')}</td></tr>` : `<tr><td>${i + 1}</td><td><b>${esc([it.inn, it.form, it.strength].filter(Boolean).join(' '))}</b></td><td>${esc(M.dosageText(it))}${it.instructions ? '<br><small>' + esc(it.instructions) + '</small>' : ''}</td></tr>`)).join('');
+  w.document.write(`<!DOCTYPE html><html lang="el"><head><meta charset="utf-8"><title>${esc(p.contacts?.name || '')} · ${R ? 'Παραπεμπτικό' : 'Συνταγή'} (εσωτερικό σημείωμα)</title>
+  <style>@page{size:A4;margin:18mm}body{font-family:Arial,Helvetica,sans-serif;color:#111;font-size:12.5pt;line-height:1.45}h1{font-size:17pt;margin:0}table{width:100%;border-collapse:collapse;margin-top:8px}td,th{border-bottom:1px solid #ccc;padding:7px 6px;text-align:left;vertical-align:top}small{color:#555}.warn{border:2px solid #111;padding:9px 12px;margin:14px 0;font-weight:bold;font-size:11.5pt}.top{display:flex;justify-content:space-between;gap:20px;border-bottom:2px solid #111;padding-bottom:10px}.f{margin-top:26px;font-size:10pt;color:#555}</style></head><body>
+  <div class="top"><div><h1>${esc(c.name)}</h1><small>${R ? 'Παραπεμπτικό' : 'Συνταγή φαρμάκων'} · ${dm(p.created_at)}</small></div><div style="text-align:right">${esc(p.contacts?.name || '')}<br><small>ΑΜΚΑ: ${esc(p.contacts?.amka || '—')}</small></div></div>
+  <div class="warn">ΕΣΩΤΕΡΙΚΟ ΣΗΜΕΙΩΜΑ. ΔΕΝ ΕΙΝΑΙ ΗΛΕΚΤΡΟΝΙΚΗ ΣΥΝΤΑΓΗ ΚΑΙ ΔΕΝ ΕΚΤΕΛΕΙΤΑΙ ΣΕ ΦΑΡΜΑΚΕΙΟ Η ΔΙΑΓΝΩΣΤΙΚΟ ΚΕΝΤΡΟ.${p.status === 'issued' ? ` Η συνταγή εκδόθηκε στην ΗΔΙΚΑ με barcode ${esc(p.idika_barcode)}.` : ''}</div>
+  <p><b>Διαγνώσεις (ICD-10):</b> ${p.diagnoses.map((x) => esc(x.code + ' ' + (x.title || ''))).join(' · ') || '—'}</p>
+  <table><tr><th>#</th><th>${R ? 'Εξέταση' : 'Φάρμακο'}</th><th>${R ? 'Αιτιολογία' : 'Δοσολογία'}</th></tr>${rows}</table>
+  ${!R ? `<p><b>Επανάληψη:</b> ${esc(M.REPEAT_LABELS[p.repeat_months || 0])}</p>` : ''}${p.notes ? `<p><b>Σημειώσεις:</b> ${esc(p.notes)}</p>` : ''}
+  <p class="f">Η συνταγή εκδίδεται νόμιμα μόνο στο σύστημα της ΗΔΙΚΑ (e-prescription.gr). Υπεύθυνος για κάθε γραμμή είναι ο θεράπων ιατρός.</p>
+  <script>onload=()=>setTimeout(()=>print(),300)<\/script></body></html>`); w.document.close();
+}
+async function openRxView(p) {
+  if (!p) return; const M = await rxLoadLib(), R = p.kind === 'referral', open = p.status === 'draft' || p.status === 'ready';
+  const back = () => { if (state.tab === 'prescriptions') viewPrescriptions(); else if (state.patient) render(); };
+  sheetShell(esc(p.contacts?.name || 'Πελάτης'), `${R ? 'Παραπεμπτικό' : 'Συνταγή φαρμάκων'} · ${dm(p.created_at)}${p.created_name ? ' · ' + esc(p.created_name) : ''}`,
+    `<div class="ld-facts"><span class="chip ${RXS[p.status][1]}">${RXS[p.status][0]}</span>${p.status === 'issued' ? `<span class="chip">Barcode ${esc(p.idika_barcode)}</span><span class="chip">${dm(p.issued_at)}</span>` : ''}<span class="chip">ΑΜΚΑ ${esc(p.contacts?.amka || '—')}</span></div>
+    <p class="rx-note" style="margin-top:12px">${ic('alert')}<span>${p.status === 'issued' ? 'Αντίγραφο για το αρχείο σας. Η επίσημη συνταγή είναι αυτή που εκδόθηκε στην ΗΔΙΚΑ.' : 'Εσωτερικό προσχέδιο, όχι ηλεκτρονική συνταγή. Δεν εκτελείται σε φαρμακείο μέχρι να εκδοθεί στην ΗΔΙΚΑ.'}</span></p>
+    <pre class="rx-pre">${esc(M.clipboardText(p, { name: p.contacts?.name, amka: p.contacts?.amka }))}</pre>
+    ${p.status === 'cancelled' ? `<p class="soft">Ακυρώθηκε ${dm(p.cancelled_at)}${p.cancel_reason ? ': ' + esc(p.cancel_reason) : ''}</p>` : ''}
+    ${p.status === 'ready' ? `<div class="rx-steps"><b>Έκδοση στην ΗΔΙΚΑ</b><ol><li>Πατήστε «Αντιγραφή για ΗΔΙΚΑ».</li><li>Ανοίξτε το e-prescription.gr, συνδεθείτε με τους δικούς σας κωδικούς και εκδώστε τη συνταγή.</li><li>Γράψτε εδώ το barcode που σας έδωσε.</li></ol>
+      <div class="row" style="flex-wrap:nowrap;align-items:stretch"><input id="rvBar" inputmode="numeric" maxlength="20" placeholder="Barcode ΗΔΙΚΑ" style="flex:1"><button class="gold" id="rvIssue">Καταχώριση</button></div></div>` : ''}
+    <div class="row" style="margin-top:16px">${open ? `<button class="gold" id="rvCopy">${ic('copy')}Αντιγραφή για ΗΔΙΚΑ</button><a class="btn ghost" href="https://www.e-prescription.gr/" target="_blank" rel="noopener" id="rvGo">Άνοιγμα e-prescription.gr</a><button class="ghost" id="rvEdit">Αλλαγή</button>` : ''}<button class="ghost" id="rvPrint">${ic('print')}Εκτύπωση</button><button class="ghost" id="rvAgain">Νέα ίδια</button><button class="ghost" id="rvTpl">Αποθήκευση ως πρότυπο</button>
+      ${p.status === 'draft' ? '<button class="ghost" id="rvDel">Διαγραφή</button>' : p.status !== 'cancelled' ? '<button class="ghost" id="rvCancel">Ακύρωση</button>' : ''}</div>
+    <div id="rvCancelBox" class="hide"><label for="rvWhy">Λόγος ακύρωσης</label><input id="rvWhy" maxlength="500" placeholder="π.χ. Αλλαγή αγωγής">${p.status === 'issued' ? '<p class="hint">Η ακύρωση εδώ δεν ακυρώνει τη συνταγή στην ΗΔΙΚΑ. Ακυρώστε την και εκεί.</p>' : ''}<button class="ghost" id="rvCancelGo" style="margin-top:10px">Ακύρωση συνταγής</button></div>`);
+  const upd = async (v, msg) => { const { error } = await sb.from('prescriptions').update(v).eq('id', p.id); if (error) return toast(error.message, 'alert'); $('sheet').close(); toast(msg); back(); };
+  if ($('rvCopy')) $('rvCopy').onclick = async () => { try { await navigator.clipboard.writeText(M.clipboardText(p, { name: p.contacts?.name, amka: p.contacts?.amka })); toast('Αντιγράφηκε. Επικολλήστε το στην ΗΔΙΚΑ.'); } catch { toast('Δεν έγινε η αντιγραφή. Επιλέξτε το κείμενο και αντιγράψτε το.', 'alert'); } };
+  if ($('rvEdit')) $('rvEdit').onclick = () => openRx(p);
+  $('rvPrint').onclick = () => rxPrint(p, M);
+  $('rvAgain').onclick = () => openRx(null, { kind: p.kind, contact: p.contacts, diagnoses: p.diagnoses, items: p.items, notes: p.notes });
+  $('rvTpl').onclick = async () => { const b = $('rvTpl'); if (!b.dataset.ask) { b.dataset.ask = '1'; b.insertAdjacentHTML('afterend', '<input id="rvTplName" maxlength="120" placeholder="Όνομα προτύπου" style="flex:1 1 100%">'); b.textContent = 'Αποθήκευση'; return $('rvTplName').focus(); }
+    const name = $('rvTplName').value.trim(); if (!name) return $('rvTplName').focus();
+    const { error } = await sb.from('prescription_templates').insert({ clinic_id: p.clinic_id, name, kind: p.kind, diagnoses: p.diagnoses, items: p.items, notes: p.notes }); if (error) return toast(error.message, 'alert'); toast('Το πρότυπο αποθηκεύτηκε.'); $('sheet').close(); back(); };
+  if ($('rvIssue')) $('rvIssue').onclick = () => { const b = $('rvBar').value.replace(/\s+/g, ''); if (!M.validateBarcode(b)) { toast('Το barcode έχει 8 έως 20 ψηφία.', 'alert'); return $('rvBar').focus(); } upd({ status: 'issued', idika_barcode: b }, 'Καταχωρίστηκε ως εκδομένη στην ΗΔΙΚΑ.'); };
+  if ($('rvDel')) $('rvDel').onclick = async () => { const b = $('rvDel'); if (b.dataset.armed !== '1') { b.dataset.armed = '1'; b.textContent = 'Πατήστε ξανά για διαγραφή'; return; } const { error } = await sb.from('prescriptions').delete().eq('id', p.id); if (error) return toast(error.message, 'alert'); $('sheet').close(); toast('Το πρόχειρο διαγράφηκε.'); back(); };
+  if ($('rvCancel')) $('rvCancel').onclick = () => { $('rvCancelBox').classList.toggle('hide'); $('rvWhy').focus(); };
+  if ($('rvCancelGo')) $('rvCancelGo').onclick = () => { const why = $('rvWhy').value.trim(); if (!why) { toast('Γράψτε τον λόγο.', 'alert'); return $('rvWhy').focus(); } upd({ status: 'cancelled', cancel_reason: why }, 'Η συνταγή ακυρώθηκε.'); };
+}
+
+async function openPatientRx(k) { // ιστορικό συνταγών ενός πελάτη, από την Καρτέλα ασθενή
+  const M = await rxLoadLib(); const { data, error } = await sb.from('prescriptions').select('*, contacts(id,name,phone,amka)').eq('contact_id', k.id).order('created_at', { ascending: false }).limit(200);
+  if (error) return toast(error.message, 'alert');
+  sheetShell('Συνταγές', esc(k.name), `<p class="rx-note">${ic('alert')}<span>${RX_NOTE}</span></p><div id="prList">${(data || []).map((p) => `<div class="tk-row" data-id="${p.id}"><span class="tk-ic">${ic(p.kind === 'referral' ? 'form' : 'rx')}</span><div class="tk-main"><b>${esc(M.prescriptionSummary(p))}</b><div class="tk-meta"><span class="chip ${RXS[p.status][1]}">${RXS[p.status][0]}</span><span class="chip">${dm(p.issued_at || p.created_at)}</span></div></div><div class="tk-acts"><button class="ghost sm">Άνοιγμα</button></div></div>`).join('') || '<p class="hint">Καμία συνταγή ακόμα για αυτόν τον πελάτη.</p>'}</div>
+    <div class="row" style="margin-top:16px"><button class="gold" id="prNew" style="flex:1">${ic('plus')}Νέα συνταγή</button><button class="ghost" id="prNewR">Νέο παραπεμπτικό</button></div>`);
+  $('prList').onclick = (e) => { const r = e.target.closest('[data-id]'); if (r) openRxView(data.find((p) => p.id === r.dataset.id)); };
+  $('prNew').onclick = () => openRx(null, { kind: 'medication', contact: k }); $('prNewR').onclick = () => openRx(null, { kind: 'referral', contact: k });
 }
 
 function viewSettings() {
