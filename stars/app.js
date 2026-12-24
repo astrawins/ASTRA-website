@@ -870,6 +870,7 @@ async function onFile(f) {
 async function viewReactivation() {
   const c = state.clinic;
   skyHead('Επαναφορά πελατών', 'Όσοι έχουν καιρό να έρθουν, παίρνουν ένα μήνυμα με link για ραντεβού. Όσοι έχουν ζητήσει να μην παίρνουν μηνύματα εξαιρούνται πάντα.');
+  if (!c.addons?.reactivation) return lockedAddon('reactivation');
   $('view').innerHTML = `<section class="panel"><div class="skel" style="height:240px"></div></section>`;
   const contacts = await fetchAll(() => sb.from('contacts').select('id,name,phone,last_visit,opted_out').eq('clinic_id', c.id).eq('opted_out', false));
   if (state.tab !== 'reactivation') return;
@@ -996,6 +997,7 @@ ${paras}${btn}
 async function viewEmail() {
   const c = state.clinic;
   skyHead('Email', 'Ενημερωτικά email στους πελάτες σας: ευχές, νέες θεραπείες, επαναφορά. Όποιος δεν θέλει, διαγράφεται με ένα πάτημα.');
+  if (!c.addons?.email) return lockedAddon('email');
   $('view').innerHTML = `<section class="panel"><div class="skel" style="height:260px"></div></section>`;
   const contacts = await fetchAll(() => sb.from('contacts').select('id,name,email,last_visit,email_opted_out').eq('clinic_id', c.id).neq('email', ''));
   if (state.tab !== 'email') return;
@@ -1543,6 +1545,8 @@ async function viewGoogle() {
 const SWATCHES = ['#241B14', '#1F3A5F', '#2E6A48', '#7A2E3B', '#5B3F8C', '#0F6E74', '#B05A2A', '#8A6A3A'];
 // ---------- Αποδείξεις με myDATA (πρόσθετο με επιπλέον χρέωση: το ανοίγει η Astra ανά κλινική) ----------
 const ADDONS = {
+  reactivation: { name: 'Επαναφορά πελατών', icon: 'reactivation', sub: 'Καμπάνιες SMS σε όσους έχουν καιρό να έρθουν, με link για ραντεβού και μέτρηση για το ποιοι άνοιξαν και ποιοι πάτησαν.' },
+  email: { name: 'Email', icon: 'mail', sub: 'Ενημερωτικά email στους πελάτες σας: ευχές, νέες θεραπείες, επαναφορά. Με έτοιμα πρότυπα, μέτρηση ανοιγμάτων και διαγραφή με ένα πάτημα.' },
   calendar: { name: 'Ραντεβού & Υπηρεσίες', icon: 'calendar', sub: 'Ημερολόγιο ραντεβού και υπηρεσίες με τιμές. Μόλις τελειώσει η επίσκεψη, απόδειξη και αίτημα κριτικής από το ίδιο σημείο.' },
   records: { name: 'Καρτέλα ασθενή', icon: 'folder', tab: 'contacts', sub: 'Ιστορικό ανά πελάτη: στοιχεία, αλλεργίες, σημειώσεις επίσκεψης (SOAP) με υπογραφή, συγκαταθέσεις και χρονολόγιο.' },
   forms: { name: 'Φόρμες', icon: 'form', sub: 'Ιστορικό πρώτης επίσκεψης, φύλλο επίσκεψης και επανέλεγχος με τα δικά σας πεδία. Κάθε συμπλήρωση μένει στην καρτέλα του πελάτη.' },
@@ -3347,13 +3351,13 @@ function viewSettings() {
         <h2>Google & ραντεβού</h2>
         <div class="gbp-box" id="gbpBox">${gbpStatusHtml(c)}</div>
         ${f('google_review_url', 'Link κριτικής Google', 'url', 'Google Business Profile → «Ζητήστε κριτικές» → αντιγραφή link. Χωρίς αυτό δεν εμφανίζεται το κουμπί Google.', 'https://g.page/r/…')}
-        ${f('booking_url', 'Link για ραντεβού', 'url', 'Για την επαναφορά πελατών: σελίδα κρατήσεων ή tel:+30210…', 'https://…')}
+        ${c.addons?.reactivation || c.addons?.email ? f('booking_url', 'Link για ραντεβού', 'url', 'Για την επαναφορά πελατών: σελίδα κρατήσεων ή tel:+30210…', 'https://…') : ''}
       </section>
       <section class="panel">
         <h2>Μηνύματα</h2>
         <label for="s_review_template">Αίτημα κριτικής</label><textarea id="s_review_template">${esc(c.review_template)}</textarea>
         <p class="hint">Μπαίνουν αυτόματα: {όνομα}, {κλινική}, {link}</p>
-        <label for="s_reactivation_template">Επαναφορά (προεπιλογή)</label><textarea id="s_reactivation_template">${esc(c.reactivation_template)}</textarea>
+        ${c.addons?.reactivation ? `<label for="s_reactivation_template">Επαναφορά (προεπιλογή)</label><textarea id="s_reactivation_template">${esc(c.reactivation_template)}</textarea>` : ''}
         <div class="grid2">
           <div><label for="s_sender_name">Όνομα αποστολέα SMS</label><input id="s_sender_name" maxlength="11" value="${esc(state.isAdmin ? c.sender_name : (c.sender_requested || c.sender_name))}" placeholder="π.χ. DrPapadakis"><p class="hint">Το όνομα που βλέπει ο πελάτης ως αποστολέα. Έως 11 λατινικοί χαρακτήρες.</p></div>
           <div>${f('review_delay_minutes', 'Αυτόματο SMS μετά από (λεπτά)', 'number')}</div>
@@ -3362,13 +3366,13 @@ function viewSettings() {
         <p class="hint">Αυτόματα SMS: ${c.sms_mode === 'test' ? 'ανενεργά. Όλα στέλνονται από το κινητό σας, δωρεάν. Για αυτόματα SMS με το όνομα της κλινικής, γράψτε πιο πάνω το όνομα αποστολέα που θέλετε και πατήστε «Αποθήκευση».' : `ενεργά, με αποστολέα «${esc(c.sender_name || 'INFO')}». Φεύγουν μόνο 09:00–21:00· ό,τι μπει αργότερα φεύγει το πρωί.`}</p>
       </section>
       <section class="panel" id="smsBill"></section>
-      <section class="panel">
+      ${c.addons?.email ? `      <section class="panel">
         <h2>Email</h2>
         <p class="soft" style="margin:6px 0 14px">Πώς εμφανίζονται τα email που στέλνετε από την καρτέλα Email.</p>
         ${f('email_from_name', 'Όνομα αποστολέα', 'text', 'Αυτό βλέπει ο πελάτης στα εισερχόμενα. Κενό = το όνομα της κλινικής.', c.name)}
         ${f('email_reply_to', 'Οι απαντήσεις έρχονται στο', 'email', 'Όταν ο πελάτης πατήσει «Απάντηση», το μήνυμα έρχεται εδώ.', 'info@clinic.gr')}
         <label for="s_email_footer">Υπογραφή (διεύθυνση, τηλέφωνο)</label><textarea id="s_email_footer" style="min-height:70px" placeholder="Οδός 12, Αθήνα · 210 …">${esc(c.email_footer || '')}</textarea>
-      </section>
+      </section>` : ''}
       <section class="panel">
         <div class="qr-card"><div class="qr-box" id="qrSet"></div><div>
           <h2>QR στο γκισέ</h2>
@@ -3409,7 +3413,7 @@ function viewSettings() {
   wireGbpBox(c);
   $('save').onclick = async () => {
     const keys = ['name', 'sender_name', 'google_review_url', 'booking_url', 'phone', 'review_template', 'reactivation_template', 'email_from_name', 'email_reply_to', 'email_footer'];
-    const upd = Object.fromEntries(keys.map((k) => [k, $('s_' + k).value.trim()]));
+    const upd = Object.fromEntries(keys.filter((k) => $('s_' + k)).map((k) => [k, $('s_' + k).value.trim()]));
     upd.review_delay_minutes = Math.max(0, parseInt($('s_review_delay_minutes').value, 10) || 0);
     upd.brand_color = brand; upd.logo_data = logo; upd.walkin_enabled = $('walk').checked;
     upd.reward_enabled = $('rew').checked;
