@@ -49,6 +49,7 @@ const P = {
   plus: '<path d="M12 5v14M5 12h14"/>',
   tasks: '<path d="M4 6.5l1.5 1.5L8 5.5M4 12.5l1.5 1.5L8 11.5M4 18.5l1.5 1.5L8 17.5M11.5 7h8.5M11.5 13h8.5M11.5 19h8.5"/>',
   team: '<circle cx="8.5" cy="8.5" r="3"/><circle cx="16.8" cy="9.5" r="2.4"/><path d="M2.5 19.5c.6-3.2 3-5 6-5s5.4 1.8 6 5M15.5 14.6c3 0 5 1.6 6 4.4"/>',
+  compass: '<circle cx="12" cy="12" r="8.5"/><path d="m15.5 8.5-2 5-5 2 2-5z"/>',
   ledger: '<path d="M4 20V4M4 20h16M8 16v-4M12 16V8M16 16v-6M20 16v-9"/>',
   leads: '<path d="M3.5 5h17l-6.5 7.5v6l-4 2v-8z"/>',
   form: '<rect x="5" y="4.5" width="14" height="16" rx="2"/><path d="M9 3h6v3H9zM9 11h6M9 15h4"/>',
@@ -81,7 +82,7 @@ function starField(el, n = 14) {
 }
 
 const TABS = [
-  ['overview', 'Σύνοψη', 'overview'], ['reviews', 'Κριτικές', 'reviews'], ['google', 'Google', 'google'], ['contacts', 'Πελάτες', 'contacts'], ['calendar', 'Ραντεβού', 'calendar'], ['forms', 'Φόρμες', 'form'], ['tasks', 'Εργασίες', 'tasks'], ['team', 'Ομάδα', 'team'], ['leads', 'Leads', 'leads'],
+  ['overview', 'Σύνοψη', 'overview'], ['reviews', 'Κριτικές', 'reviews'], ['google', 'Google', 'google'], ['contacts', 'Πελάτες', 'contacts'], ['calendar', 'Ραντεβού', 'calendar'], ['forms', 'Φόρμες', 'form'], ['tasks', 'Εργασίες', 'tasks'], ['team', 'Ομάδα', 'team'], ['leads', 'Leads', 'leads'], ['consulting', 'Συμβουλευτική', 'compass'],
   ['reactivation', 'Επαναφορά', 'reactivation'], ['email', 'Email', 'mail'], ['receipts', 'Αποδείξεις', 'receipt'], ['accounting', 'Λογιστήριο', 'ledger'], ['addons', 'Πρόσθετα', 'grid'], ['settings', 'Ρυθμίσεις', 'settings'],
 ];
 // Μέσα στο Astra HQ (καρτέλα «astra stars») η σελίδα φορτώνει ως /stars/?embed=1: χωρίς πλαϊνή στήλη, λογότυπο και αποσύνδεση
@@ -252,7 +253,7 @@ function render() {
   $('fab').classList.toggle('hide', state.tab === 'settings' || state.tab === 'admin'); // στις ρυθμίσεις κάτω δεξιά είναι η «Αποθήκευση»
   if (state.tab === 'admin' && !state.isAdmin) state.tab = 'overview';
   $('app').classList.toggle('home', state.tab === 'admin');
-  ({ overview: viewOverview, reviews: viewReviews, contacts: viewContacts, reactivation: viewReactivation, settings: viewSettings, admin: viewAdmin, google: viewGoogle, email: viewEmail, receipts: viewReceipts, calendar: viewCalendar, forms: viewForms, tasks: viewTasks, team: viewTeam, leads: viewLeads, accounting: viewAccounting, addons: viewAddons })[state.tab]();
+  ({ overview: viewOverview, reviews: viewReviews, contacts: viewContacts, reactivation: viewReactivation, settings: viewSettings, admin: viewAdmin, google: viewGoogle, email: viewEmail, receipts: viewReceipts, calendar: viewCalendar, forms: viewForms, tasks: viewTasks, team: viewTeam, leads: viewLeads, accounting: viewAccounting, consulting: viewConsulting, addons: viewAddons })[state.tab]();
   live();
 }
 
@@ -1543,6 +1544,7 @@ const ADDONS = {
   tasks: { name: 'Εργασίες', icon: 'tasks', sub: 'Μία λίστα με ό,τι περιμένει ενέργεια: δικές σας εργασίες με προθεσμία και ανάθεση, μαζί με κριτικές, ραντεβού, σημειώσεις και αποδείξεις που ζητούν προσοχή.' },
   leads: { name: 'Leads', icon: 'leads', sub: 'Όσοι ενδιαφέρθηκαν και δεν έχουν κλείσει ακόμα: στάδια επικοινωνίας, υπενθύμιση για το επόμενο τηλέφωνο, μετατροπή σε πελάτη και ραντεβού.' },
   team: { name: 'Ομάδα', icon: 'team', sub: 'Το προσωπικό της κλινικής: θέσεις, υπηρεσίες ανά μέλος και ανάθεση ραντεβού και εργασιών στον καθένα.' },
+  consulting: { name: 'Συμβουλευτική ειδικότητας', icon: 'compass', sub: 'Περιπτώσεις ανά πελάτη με έτοιμα πεδία για 6 ειδικότητες: επισκέψεις, ερωτηματολόγια με ενδεικτικό σκορ, στόχοι, πρόοδος και σημεία προσοχής.' },
   accounting: { name: 'Λογιστήριο', icon: 'ledger', sub: 'Έξοδα με κατηγορίες, έσοδα, αποτέλεσμα και ΦΠΑ ανά μήνα, και ένα αρχείο έτοιμο για τον λογιστή.' },
   receipts: { name: 'Αποδείξεις & myDATA', icon: 'receipt', sub: 'Απόδειξη σε 10 δευτερόλεπτα, διαβίβαση στην ΑΑΔΕ και αίτημα κριτικής με το ίδιο πάτημα.' },
 };
@@ -2683,6 +2685,176 @@ function accCsv(R) { // UTF-8 με BOM και «;», για να ανοίγει 
   for (const r of acc.expenses) L.push(['Έξοδο', cell(r.document_ref), r.expense_date, cell(r.vendor), cell(r.category || 'Αταξινόμητο'), PAYX[r.payment_method], n(r.amount - r.vat_amount), n(r.vat_amount), n(r.amount)].join(';'));
   const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob(['\ufeff' + L.join('\r\n')], { type: 'text/csv;charset=utf-8' })); a.download = `logistis_${R.from}_${R.to}.csv`; document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 2000);
   toast('Το αρχείο κατέβηκε.');
+}
+
+// ---------- Συμβουλευτική ειδικότητας (πρόσθετο· μεταφορά από το ClinicBrain Medical OS) ----------
+// Περιπτώσεις ανά πελάτη με τα πεδία της ειδικότητας (consulting-packs.js): επισκέψεις, ερωτηματολόγια, στόχοι, πρόοδος, σημεία προσοχής.
+// Χωρίς τεχνητή νοημοσύνη: τα σκορ είναι ενδεικτικά και τίποτα δεν φεύγει από τη βάση.
+const CSTATUS = { active: ['Ενεργή', 'ok'], on_hold: ['Σε αναμονή', 'gold'], closed: ['Κλειστή', ''] };
+const cs = { P: null, pack: null, status: 'active', area: '', cases: [], caseId: null };
+const csPack = () => cs.P.getPack(cs.pack) || cs.P.PACKS.general;
+const csGoals = (g) => (Array.isArray(g) ? g : []).map((x, i) => (typeof x === 'string' ? { id: 'g' + (i + 1), text: x, done: false } : { id: x.id || 'g' + (i + 1), text: String(x.text || ''), done: !!x.done })).filter((x) => x.text);
+const oV = (o) => (typeof o === 'object' ? o.value : o), oL = (o) => (typeof o === 'object' ? o.label : o);
+function csField(f, value) {
+  const v = value ?? '', k = esc(f.key); let ctl;
+  if (f.type === 'select') ctl = `<select data-key="${k}"><option value="">—</option>${(f.options || []).map((o) => `<option value="${esc(oV(o))}" ${String(oV(o)) === String(v) ? 'selected' : ''}>${esc(oL(o))}</option>`).join('')}</select>`;
+  else if (f.type === 'number') ctl = `<input type="number" inputmode="decimal" step="any" data-key="${k}" ${f.min != null ? `min="${f.min}"` : ''} ${f.max != null ? `max="${f.max}"` : ''} value="${esc(v)}">`;
+  else if (f.type === 'scale') { let b = ''; for (let i = f.min ?? 0; i <= (f.max ?? 10); i++) b += `<button type="button" data-val="${i}" class="${String(v) === String(i) ? 'on' : ''}">${i}</button>`; ctl = `<div class="cs-scale" data-pick="${k}">${b}<input type="hidden" data-key="${k}" value="${esc(v)}"></div>`; }
+  else if (f.type === 'date') ctl = `<input type="date" data-key="${k}" value="${esc(v)}">`;
+  else if (f.type === 'textarea') ctl = `<textarea data-key="${k}">${esc(v)}</textarea>`;
+  else if (f.type === 'checklist') { const set = new Set(Array.isArray(value) ? value : []); ctl = `<div class="tm-svcs">${(f.options || []).map((o) => `<label class="tm-svc"><input type="checkbox" data-check="${k}" value="${esc(o)}" ${set.has(o) ? 'checked' : ''}>${esc(o)}</label>`).join('')}</div>`; }
+  else if (f.type === 'links') ctl = `<textarea data-links="${k}" placeholder="https://… (ένας σύνδεσμος ανά γραμμή)" style="min-height:64px">${esc(Array.isArray(value) ? value.join('\n') : v)}</textarea>`;
+  else if (f.type === 'computed') ctl = `<p class="cs-comp" data-computed="${esc(f.compute)}"><b>—</b></p>`;
+  else ctl = `<input type="text" data-key="${k}" value="${esc(v)}">`;
+  return `<div class="cs-f ${['textarea', 'checklist', 'links', 'scale'].includes(f.type) ? 'wide' : ''}"><label>${esc(f.label)}${f.unit ? ` <span class="faint">(${esc(f.unit)})</span>` : ''}</label>${ctl}${f.hint ? `<p class="hint">${esc(f.hint)}</p>` : ''}</div>`;
+}
+function csRead(root, fields) {
+  const out = {};
+  for (const f of fields) {
+    if (f.type === 'computed') continue;
+    if (f.type === 'checklist') { const a = [...root.querySelectorAll(`[data-check="${f.key}"]:checked`)].map((i) => i.value); if (a.length) out[f.key] = a; continue; }
+    if (f.type === 'links') { const a = (root.querySelector(`[data-links="${f.key}"]`)?.value || '').split('\n').map((s) => s.trim()).filter((s) => /^https?:\/\//i.test(s)); if (a.length) out[f.key] = a; continue; }
+    const raw = root.querySelector(`[data-key="${f.key}"]`)?.value ?? ''; if (String(raw).trim() === '') continue;
+    out[f.key] = f.type === 'number' || f.type === 'scale' ? Number(raw) : String(raw).trim();
+  }
+  return out;
+}
+function csWire(root) {
+  const bmi = () => root.querySelectorAll('[data-computed="bmi"]').forEach((el) => { const b = cs.P.computeBmi(root.querySelector('[data-key="weight"]')?.value, root.querySelector('[data-key="height"]')?.value), band = cs.P.bmiBand(b); el.innerHTML = b ? `<b>${String(b).replace('.', ',')} kg/m²</b> ${band ? `<span class="faint">· ${esc(band.label)}</span>` : ''}` : '<b>—</b> <span class="faint">συμπληρώστε ύψος και βάρος</span>'; });
+  root.addEventListener('click', (e) => { const b = e.target.closest('[data-pick] button'); if (!b) return; const box = b.parentElement, on = b.classList.contains('on'); box.querySelectorAll('button').forEach((x) => x.classList.toggle('on', x === b && !on)); box.querySelector('input[type=hidden]').value = on ? '' : b.dataset.val; });
+  root.addEventListener('input', bmi); bmi();
+}
+function csShow(f, v) { if (v == null || v === '') return ''; if (Array.isArray(v)) return f.type === 'links' ? v.map((u, i) => `<a href="${esc(u)}" target="_blank" rel="noopener">Σύνδεσμος ${i + 1}</a>`).join(', ') : esc(v.join(', ')); if (f.type === 'date') return dm(v); const o = (f.options || []).find((x) => String(oV(x)) === String(v)); return esc(o ? oL(o) : v) + (f.unit ? ' ' + esc(f.unit) : ''); }
+function csProgress(entries, pack) {
+  const better = (m, a, b) => (m.better === 'higher' ? b > a : m.better === 'lower' ? b < a : false);
+  return (pack.outcomeMetrics || []).map((m) => {
+    const pts = entries.map((e) => Number(e.scores?.[m.key])).filter((n, i) => entries[i].scores?.[m.key] != null && entries[i].scores[m.key] !== '' && Number.isFinite(n)); if (!pts.length) return null;
+    const first = pts[0], last = pts[pts.length - 1], min = m.min ?? 0, max = m.max ?? Math.max(...pts, 1);
+    return { ...m, n: pts.length, first, last, delta: Math.round((last - first) * 10) / 10, improved: pts.length > 1 && better(m, first, last), worse: pts.length > 1 && m.better !== 'track' && last !== first && !better(m, first, last), pct: Math.max(0, Math.min(100, Math.round(((last - min) / ((max - min) || 1)) * 100))) };
+  }).filter(Boolean);
+}
+async function viewConsulting() {
+  const c = state.clinic;
+  skyHead('Συμβουλευτική', 'Περιπτώσεις ανά πελάτη με τα πεδία της ειδικότητάς σας: επισκέψεις, ερωτηματολόγια, στόχοι και πρόοδος σε ένα σημείο.');
+  if (!c.addons?.consulting) return lockedAddon('consulting');
+  $('view').innerHTML = `<div class="panel"><div class="skel" style="height:220px"></div></div>`;
+  try { cs.P ||= await import('./consulting-packs.js'); } catch { $('view').innerHTML = '<section class="panel"><p class="hint">Δεν φόρτωσαν τα πακέτα ειδικότητας. Δοκιμάστε ανανέωση.</p></section>'; return; }
+  if (!cs.pack || !cs.P.PACKS[cs.pack]) cs.pack = localStorage.getItem('rv_pack_' + c.id) || 'general';
+  if (!cs.P.PACKS[cs.pack]) cs.pack = 'general';
+  if (cs.caseId) return viewCase(cs.caseId);
+  const { data, error } = await sb.from('consult_cases').select('*, contacts(id,name,phone)').eq('clinic_id', c.id).eq('pack', cs.pack).order('updated_at', { ascending: false }).limit(1000);
+  if (state.tab !== 'consulting' || state.clinic.id !== c.id) return;
+  if (error) { $('view').innerHTML = `<section class="panel"><p class="hint">Δεν φόρτωσαν οι περιπτώσεις: ${esc(error.message)}</p></section>`; return; }
+  cs.cases = data || [];
+  const p = csPack(), stale = new Date(Date.now() - 14 * 86400000).toISOString(), act = cs.cases.filter((x) => x.status === 'active');
+  const gAll = cs.cases.flatMap((x) => csGoals(x.goals));
+  const shown = cs.cases.filter((x) => x.status === cs.status && (!cs.area || x.area === cs.area));
+  const row = (x) => { const g = csGoals(x.goals); return `<div class="item" data-id="${x.id}"><span class="ava">${esc(initials(x.contacts?.name))}</span><div><div class="who">${esc(x.contacts?.name || 'Πελάτης')} <span class="chip">${esc(cs.P.areaLabel(p, x.area))}</span></div>
+    <div class="meta">${[x.title, x.last_entry_at ? 'Τελευταία καταγραφή ' + ago(x.last_entry_at) : 'Χωρίς καταγραφή ακόμα', g.length ? `${g.filter((y) => y.done).length}/${g.length} στόχοι` : ''].filter(Boolean).map(esc).join(' · ')}</div></div><div class="acts"><button class="ghost sm">Άνοιγμα</button></div></div>`; };
+  $('view').innerHTML = `<div class="cs-top"><label for="csPack">Ειδικότητα</label><select id="csPack">${Object.values(cs.P.PACKS).map((k) => `<option value="${k.id}" ${k.id === cs.pack ? 'selected' : ''}>${esc(k.label)}</option>`).join('')}</select><p class="soft">${esc(p.intro)}</p></div>
+  <div class="tiles">
+    <div class="tile"><span class="lb">Ενεργές περιπτώσεις</span><b class="v">${act.length}</b><span class="d">${cs.cases.filter((x) => x.status === 'on_hold').length} σε αναμονή, ${cs.cases.filter((x) => x.status === 'closed').length} κλειστές</span></div>
+    <div class="tile ${act.some((x) => !x.last_entry_at || x.last_entry_at < stale) ? 'warn' : ''}"><span class="lb">Χωρίς καταγραφή 14 ημέρες</span><b class="v">${act.filter((x) => !x.last_entry_at || x.last_entry_at < stale).length}</b><span class="d">ενεργές που θέλουν επανέλεγχο</span></div>
+    <div class="tile"><span class="lb">Στόχοι</span><b class="v">${gAll.filter((g) => g.done).length}/${gAll.length}</b><span class="d">${gAll.length ? 'ολοκληρωμένοι' : 'κανένας στόχος ακόμα'}</span></div></div>
+  <section class="panel"><div class="panel-head"><div class="chips" id="csChips">${Object.entries(CSTATUS).map(([k, [l]]) => `<button data-f="${k}" class="${cs.status === k ? 'on' : ''}">${l} <span class="n">${cs.cases.filter((x) => x.status === k).length}</span></button>`).join('')}</div>
+    <select id="csArea" style="width:auto;min-height:36px"><option value="">Όλες οι περιοχές</option>${p.areas.map((a) => `<option value="${a.id}" ${a.id === cs.area ? 'selected' : ''}>${esc(a.label)}</option>`).join('')}</select><button class="gold sm" id="csNew">${ic('plus')}Νέα περίπτωση</button></div>
+    <div id="csList">${shown.length ? shown.map(row).join('') : `<div class="empty">${ic('compass')}<b>${cs.cases.length ? 'Καμία περίπτωση με αυτά τα φίλτρα.' : 'Καμία περίπτωση ακόμα.'}</b><p>Ανοίξτε μια περίπτωση για έναν πελάτη: τα πεδία, τα ερωτηματολόγια και οι στόχοι έρχονται έτοιμα για την ειδικότητα «${esc(p.label)}».</p></div>`}</div>
+    <p class="hint" style="margin-top:14px">Τα σκορ είναι ενδεικτικά, για συζήτηση με τον θεράποντα. Δεν αποτελούν διάγνωση.</p></section>`;
+  $('csPack').onchange = () => { cs.pack = $('csPack').value; cs.area = ''; localStorage.setItem('rv_pack_' + c.id, cs.pack); viewConsulting(); };
+  $('csChips').onclick = (e) => { const b = e.target.closest('button[data-f]'); if (b) { cs.status = b.dataset.f; viewConsulting(); } };
+  $('csArea').onchange = () => { cs.area = $('csArea').value; viewConsulting(); };
+  $('csNew').onclick = () => openCaseForm(null);
+  $('csList').onclick = (e) => { const r = e.target.closest('[data-id]'); if (r) { cs.caseId = r.dataset.id; viewConsulting(); scrollTo(0, 0); } };
+}
+async function viewCase(id) {
+  const c = state.clinic;
+  const [{ data: x, error }, { data: E }] = await Promise.all([
+    sb.from('consult_cases').select('*, contacts(id,name,phone)').eq('id', id).maybeSingle(),
+    sb.from('consult_entries').select('*').eq('case_id', id).order('created_at').limit(500),
+  ]);
+  if (state.tab !== 'consulting' || state.clinic.id !== c.id || cs.caseId !== id) return;
+  if (error || !x || x.clinic_id !== c.id) { cs.caseId = null; return viewConsulting(); }
+  cs.pack = x.pack; const p = csPack(), entries = E || [], goals = csGoals(x.goals), prog = csProgress(entries, p);
+  const lastScr = [...entries].reverse().find((e) => e.kind === 'screening'), raised = lastScr?.flags || [];
+  const facts = p.caseFields.map((f) => (f.type === 'computed' ? (f.compute === 'bmi' && cs.P.computeBmi(x.fields.weight, x.fields.height) ? [f.label, `${String(cs.P.computeBmi(x.fields.weight, x.fields.height)).replace('.', ',')} kg/m² <span class="faint">· ${esc(cs.P.bmiBand(cs.P.computeBmi(x.fields.weight, x.fields.height)).label)}</span>`] : null) : (csShow(f, x.fields[f.key]) ? [f.label, csShow(f, x.fields[f.key])] : null))).filter(Boolean);
+  const byKey = Object.fromEntries(p.sessionLog.map((f) => [f.key, f]));
+  const evRow = (e) => { const bits = e.kind === 'screening' ? [esc(e.label || 'Ερωτηματολόγιο')] : Object.entries(e.scores || {}).filter(([k, v]) => byKey[k] && byKey[k].type !== 'textarea' && v !== '' && v != null).map(([k, v]) => `${esc(byKey[k].label.split(' (')[0])}: <b>${csShow(byKey[k], v)}</b>`);
+    return `<div class="ld-ev"><b>${e.kind === 'screening' ? esc(p.screeningTitle || 'Ερωτηματολόγιο') : 'Επίσκεψη'}</b> <span class="faint">· ${dm(e.created_at)} ${hm(e.created_at)}</span>${bits.length ? `<div class="cs-bits">${bits.join(' · ')}</div>` : ''}${(e.flags || []).length ? `<div class="cs-bits" style="color:var(--red)">Σημεία προσοχής: ${e.flags.map(esc).join(' · ')}</div>` : ''}${e.scores?.notes || e.notes ? `<div class="cs-bits">${esc(e.notes || e.scores.notes)}</div>` : ''}<small>${esc(e.created_name)}</small></div>`; };
+  skyHead(esc(x.contacts?.name || 'Πελάτης'), `${esc(p.label)} · ${esc(cs.P.areaLabel(p, x.area))}${x.title ? ' · ' + esc(x.title) : ''}`);
+  $('view').innerHTML = `<div class="row" style="margin-bottom:14px"><button class="ghost sm" id="csBack">‹ Όλες οι περιπτώσεις</button><span style="flex:1"></span><select id="csStatus" style="width:auto;min-height:36px">${Object.entries(CSTATUS).map(([k, [l]]) => `<option value="${k}" ${k === x.status ? 'selected' : ''}>${l}</option>`).join('')}</select>
+    ${p.screening?.length ? `<button class="ghost sm" id="csScr">${ic('form')}${esc(p.screeningTitle || 'Ερωτηματολόγιο')}</button>` : ''}<button class="gold sm" id="csSes">${ic('plus')}Νέα επίσκεψη</button></div>
+  ${raised.length ? `<p class="ac-warn">${ic('alert')}<span><b>Σημεία προσοχής από το τελευταίο ερωτηματολόγιο (${dm(lastScr.created_at)}):</b> ${raised.map(esc).join(' · ')}</span></p>` : ''}
+  <div class="cs-grid"><div class="cs-col">
+    <section class="panel"><div class="panel-head"><h2>Πρόοδος</h2></div>${prog.length ? `<div class="cs-prog">${prog.map((m) => `<div><span>${esc(m.label)}</span><b class="num">${String(m.last).replace('.', ',')}${m.unit ? (m.unit[0] === '/' ? '' : ' ') + esc(m.unit) : ''}</b><i><u style="width:${m.pct}%" class="${m.improved ? 'ok' : m.worse ? 'bad' : ''}"></u></i><small>${m.n > 1 ? `από ${String(m.first).replace('.', ',')} σε ${String(m.last).replace('.', ',')} (${m.delta > 0 ? '+' : ''}${String(m.delta).replace('.', ',')})${m.improved ? ' · βελτίωση' : m.worse ? ' · επιδείνωση' : ''}` : 'μία μέτρηση'}</small></div>`).join('')}</div>` : '<p class="hint">Η πρόοδος εμφανίζεται μόλις καταγραφεί η πρώτη επίσκεψη ή το πρώτο ερωτηματολόγιο.</p>'}</section>
+    <section class="panel"><div class="panel-head"><h2>Ιστορικό <span class="faint num">${entries.length || ''}</span></h2></div><div class="ld-log">${entries.length ? [...entries].reverse().map(evRow).join('') : '<p class="hint">Καμία καταγραφή ακόμα.</p>'}</div></section></div>
+  <div class="cs-col">
+    <section class="panel"><div class="panel-head"><h2>Στόχοι <span class="faint num">${goals.length ? `${goals.filter((g) => g.done).length}/${goals.length}` : ''}</span></h2></div>
+      <div id="csGoals">${goals.map((g) => `<label class="cs-goal ${g.done ? 'done' : ''}"><input type="checkbox" data-g="${esc(g.id)}" ${g.done ? 'checked' : ''}><span>${esc(g.text)}</span><button class="quiet icon-btn" data-gx="${esc(g.id)}" aria-label="Αφαίρεση">${ic('x')}</button></label>`).join('')}</div>
+      <div class="row" style="flex-wrap:nowrap;margin-top:10px"><input id="csGoalNew" maxlength="200" placeholder="Νέος στόχος" style="flex:1"><button class="ghost" id="csGoalAdd">Προσθήκη</button></div>
+      <div class="tk-meta" id="csTpl" style="margin-top:10px">${(p.goalTemplates || []).filter((t) => !goals.some((g) => g.text === t)).map((t) => `<button class="chip" data-t="${esc(t)}">+ ${esc(t)}</button>`).join('')}</div></section>
+    <section class="panel"><div class="panel-head"><h2>Στοιχεία περίπτωσης</h2><button class="ghost sm" id="csEdit">Αλλαγή</button></div>${facts.length ? `<dl class="cs-dl">${facts.map(([l, v]) => `<dt>${esc(l)}</dt><dd>${v}</dd>`).join('')}</dl>` : '<p class="hint">Δεν έχουν συμπληρωθεί στοιχεία.</p>'}
+      ${c.addons?.records ? '<button class="ghost sm" id="csCard" style="margin-top:12px">Καρτέλα πελάτη</button>' : ''}</section>
+    <section class="panel"><div class="panel-head"><h2>Προσοχή / παραπομπή</h2></div>${cs.P.redFlagsFor(p, x.area).length ? `<ul class="cs-flags">${cs.P.redFlagsFor(p, x.area).map((t) => `<li>${esc(t)}</li>`).join('')}</ul>` : '<p class="hint">Δεν υπάρχουν ειδικά σημεία για αυτή την περιοχή.</p>'}<p class="hint" style="margin-top:10px">Υπενθύμιση για τον θεράποντα. Δεν αποτελεί διάγνωση.</p></section></div></div>`;
+  const patch = async (v, msg) => { const { error: er } = await sb.from('consult_cases').update(v).eq('id', x.id); if (er) return toast(er.message, 'alert'); if (msg) toast(msg); viewCase(id); };
+  $('csBack').onclick = () => { cs.caseId = null; viewConsulting(); };
+  $('csStatus').onchange = () => patch({ status: $('csStatus').value }, 'Η κατάσταση άλλαξε.');
+  $('csEdit').onclick = () => openCaseForm(x);
+  if ($('csCard')) $('csCard').onclick = () => openPatient(x.contact_id);
+  $('csSes').onclick = () => openCaseEntry(x, 'session'); if ($('csScr')) $('csScr').onclick = () => openCaseEntry(x, 'screening');
+  $('csGoals').onchange = (e) => { const g = e.target.dataset.g; if (g) patch({ goals: goals.map((y) => (y.id === g ? { ...y, done: e.target.checked } : y)) }); };
+  $('csGoals').onclick = (e) => { const b = e.target.closest('[data-gx]'); if (b) { e.preventDefault(); patch({ goals: goals.filter((y) => y.id !== b.dataset.gx) }, 'Ο στόχος αφαιρέθηκε.'); } };
+  const addGoal = (t) => { t = t.trim(); if (!t) return $('csGoalNew').focus(); patch({ goals: [...goals, { id: 'g' + Date.now().toString(36), text: t.slice(0, 200), done: false }] }); };
+  $('csGoalAdd').onclick = () => addGoal($('csGoalNew').value); $('csGoalNew').onkeydown = (e) => { if (e.key === 'Enter') addGoal($('csGoalNew').value); };
+  $('csTpl').onclick = (e) => { const b = e.target.closest('[data-t]'); if (b) addGoal(b.dataset.t); };
+}
+function openCaseForm(x) {
+  const c = state.clinic, p = csPack(); let picked = x?.contacts || null;
+  sheetShell(x ? 'Στοιχεία περίπτωσης' : 'Νέα περίπτωση', x ? esc(x.contacts?.name || '') : `Ειδικότητα: ${esc(p.label)}`,
+    `${x ? '' : `<label for="csNm">Πελάτης</label><input id="csNm" autocomplete="off" placeholder="Γράψτε όνομα για αναζήτηση"><div class="sug" id="csSug"></div>`}
+    <div class="grid2"><div><label for="csAr">Περιοχή</label><select id="csAr">${p.areas.map((a) => `<option value="${a.id}" ${a.id === x?.area ? 'selected' : ''}>${esc(a.label)}</option>`).join('')}</select></div>
+    <div><label for="csTitle">Τίτλος (προαιρετικά)</label><input id="csTitle" maxlength="160" placeholder="π.χ. Πόνος μέσης μετά από τραυματισμό" value="${esc(x?.title || '')}"></div></div>
+    <div class="cs-form" id="csFields">${p.caseFields.map((f) => csField(f, x?.fields?.[f.key])).join('')}</div>
+    <button class="gold" id="csGo" style="width:100%;margin-top:18px;min-height:50px">${x ? 'Αποθήκευση' : 'Άνοιγμα περίπτωσης'}</button>`);
+  csWire($('csFields'));
+  if (!x) { let tm; $('csNm').oninput = () => { picked = null; clearTimeout(tm); const q = $('csNm').value.trim(); if (q.length < 2) { $('csSug').innerHTML = ''; return; }
+    tm = setTimeout(async () => { const { data } = await sb.from('contacts').select('id,name,phone').eq('clinic_id', c.id).ilike('name', `%${q}%`).limit(5);
+      $('csSug').innerHTML = (data || []).map((k) => `<button data-id="${k.id}"><b>${esc(k.name)}</b>&nbsp;· ${esc(prettyPhone(k.phone))}</button>`).join('') || '<p class="hint">Δεν βρέθηκε. Προσθέστε τον πρώτα στους Πελάτες.</p>';
+      $('csSug').onclick = (e) => { const b = e.target.closest('button'); if (!b) return; picked = data.find((k) => k.id === b.dataset.id); $('csNm').value = picked.name; $('csSug').innerHTML = ''; }; }, 200); }; }
+  $('csGo').onclick = async () => {
+    if (!picked) { toast('Διαλέξτε τον πελάτη από τη λίστα.', 'alert'); return $('csNm')?.focus(); }
+    const v = { area: $('csAr').value, title: $('csTitle').value.trim(), fields: csRead($('csFields'), p.caseFields) };
+    $('csGo').disabled = true;
+    const { data, error } = x ? await sb.from('consult_cases').update(v).eq('id', x.id).select('id').single() : await sb.from('consult_cases').insert({ ...v, clinic_id: c.id, contact_id: picked.id, pack: p.id, created_name: state.user.email }).select('id').single();
+    if (error) { $('csGo').disabled = false; return toast(error.message, 'alert'); }
+    $('sheet').close(); toast(x ? 'Αποθηκεύτηκε.' : 'Η περίπτωση άνοιξε.'); cs.caseId = data.id; if (state.tab === 'consulting') viewConsulting();
+  };
+}
+function openCaseEntry(x, kind) {
+  const p = csPack(), S = kind === 'screening';
+  const item = (it, i) => { let ctl; const k = esc(it.key);
+    if (it.type === 'yesno') ctl = `<div class="cs-scale" data-pick="${k}"><button type="button" data-val="yes">Ναι</button><button type="button" data-val="no">Όχι</button><input type="hidden" data-scr="${k}"></div>`;
+    else if (it.type === 'scale') { let b = ''; for (let n = it.min ?? 0; n <= (it.max ?? 10); n++) b += `<button type="button" data-val="${n}">${n}</button>`; ctl = `<div class="cs-scale" data-pick="${k}">${b}<input type="hidden" data-scr="${k}"></div>`; }
+    else ctl = `<div class="cs-scale col" data-pick="${k}">${(it.options || []).map((o) => `<button type="button" data-val="${esc(oV(o))}">${esc(oL(o))}</button>`).join('')}<input type="hidden" data-scr="${k}"></div>`;
+    return `<div class="cs-q ${it.flag ? 'flag' : ''}"><p><span class="num faint">${i + 1}.</span> ${esc(it.question)}${it.flag ? ' <span class="chip gold">προσοχή</span>' : ''}</p>${ctl}</div>`; };
+  sheetShell(S ? esc(p.screeningTitle || 'Ερωτηματολόγιο') : 'Νέα επίσκεψη', S ? esc(p.screeningNote || 'Ενδεικτικό σκορ για συζήτηση με τον θεράποντα. Δεν αποτελεί διάγνωση.') : esc(x.contacts?.name || ''),
+    `<div id="ceBody" class="${S ? '' : 'cs-form'}">${S ? p.screening.map(item).join('') : p.sessionLog.map((f) => csField(f)).join('')}</div>
+    ${S ? `<p class="cs-score" id="ceScore">Απαντήστε για να δείτε το ενδεικτικό σκορ.</p><label for="ceNotes">Σημείωση</label><textarea id="ceNotes" placeholder="Προαιρετικά"></textarea>` : ''}
+    <button class="gold" id="ceGo" style="width:100%;margin-top:18px;min-height:50px">Αποθήκευση στο ιστορικό</button><p class="hint" style="margin-top:8px">Μόλις αποθηκευτεί, η καταγραφή δεν αλλάζει.</p>`);
+  csWire($('ceBody'));
+  const answers = () => { const a = {}; $('ceBody').querySelectorAll('[data-scr]').forEach((i) => { if (i.value !== '') a[i.dataset.scr] = i.value; }); return a; };
+  if (S) $('ceBody').addEventListener('click', () => setTimeout(() => { const r = cs.P.scoreScreening(p, answers()); $('ceScore').innerHTML = r.answered ? `<b>${esc(r.label)}</b> <span class="faint">· ${r.answered}/${r.count} απαντήσεις</span>${r.groups.filter((g) => g.max).map((g) => `<br>${esc(g.label)}: ${g.total}/${g.max}${g.band ? ' · ' + esc(g.band.label) : ''}`).join('')}${r.flags.length ? `<br><span style="color:var(--red)">Σημεία προσοχής: ${r.flags.length}</span>` : ''}` : 'Απαντήστε για να δείτε το ενδεικτικό σκορ.'; }, 0));
+  $('ceGo').onclick = async () => {
+    let row;
+    if (S) { const a = answers(); if (!Object.keys(a).length) return toast('Απαντήστε τουλάχιστον σε μία ερώτηση.', 'alert'); const r = cs.P.scoreScreening(p, a), scores = { screening_total: r.total };
+      for (const g of r.groups) scores[g.id] = g.total;
+      for (const it of p.screening) if (a[it.key] !== undefined) scores[it.key] = it.type === 'yesno' ? (a[it.key] === 'yes' ? 1 : 0) : (Number.isFinite(Number(a[it.key])) ? Number(a[it.key]) : a[it.key]);
+      row = { kind, scores, flags: r.flags, label: r.label, notes: $('ceNotes').value.trim() };
+    } else { const scores = csRead($('ceBody'), p.sessionLog); if (!Object.keys(scores).length) return toast('Συμπληρώστε τουλάχιστον ένα πεδίο.', 'alert'); row = { kind, scores, notes: String(scores.notes || '') }; }
+    $('ceGo').disabled = true;
+    const { error } = await sb.from('consult_entries').insert({ ...row, clinic_id: x.clinic_id, case_id: x.id, created_name: state.user.email });
+    if (error) { $('ceGo').disabled = false; return toast(error.message, 'alert'); }
+    $('sheet').close(); toast(S ? `Αποθηκεύτηκε · ${row.label}` : 'Η επίσκεψη αποθηκεύτηκε.'); if (state.tab === 'consulting') viewCase(x.id);
+  };
 }
 
 function viewSettings() {
