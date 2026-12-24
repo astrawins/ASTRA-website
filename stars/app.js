@@ -53,6 +53,7 @@ const P = {
   rx: '<rect x="3.5" y="8.5" width="17" height="7" rx="3.5" transform="rotate(-45 12 12)"/><path d="m9.2 9.2 5.6 5.6"/>',
   bolt: '<path d="M13 2.5 5 13.5h6l-1 8 8-11h-6l1-8Z"/>',
   clock: '<circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3 2"/>',
+  spark: '<path d="M12 3.5l1.8 4.7 4.7 1.8-4.7 1.8L12 16.5l-1.8-4.7-4.7-1.8 4.7-1.8L12 3.5Z"/><path d="M18.5 15.5l.8 2 2 .8-2 .8-.8 2-.8-2-2-.8 2-.8.8-2Z"/>',
   ledger: '<path d="M4 20V4M4 20h16M8 16v-4M12 16V8M16 16v-6M20 16v-9"/>',
   leads: '<path d="M3.5 5h17l-6.5 7.5v6l-4 2v-8z"/>',
   form: '<rect x="5" y="4.5" width="14" height="16" rx="2"/><path d="M9 3h6v3H9zM9 11h6M9 15h4"/>',
@@ -85,7 +86,7 @@ function starField(el, n = 14) {
 }
 
 const TABS = [
-  ['overview', 'Σύνοψη', 'overview'], ['reviews', 'Κριτικές', 'reviews'], ['google', 'Google', 'google'], ['contacts', 'Πελάτες', 'contacts'], ['calendar', 'Ραντεβού', 'calendar'], ['forms', 'Φόρμες', 'form'], ['tasks', 'Εργασίες', 'tasks'], ['team', 'Ομάδα', 'team'], ['leads', 'Leads', 'leads'], ['consulting', 'Συμβουλευτική', 'compass'], ['prescriptions', 'Συνταγές', 'rx'], ['automations', 'Αυτοματισμοί', 'bolt'], ['ergani', 'ΕΡΓΑΝΗ', 'clock'],
+  ['overview', 'Σύνοψη', 'overview'], ['reviews', 'Κριτικές', 'reviews'], ['google', 'Google', 'google'], ['contacts', 'Πελάτες', 'contacts'], ['calendar', 'Ραντεβού', 'calendar'], ['forms', 'Φόρμες', 'form'], ['tasks', 'Εργασίες', 'tasks'], ['team', 'Ομάδα', 'team'], ['leads', 'Leads', 'leads'], ['consulting', 'Συμβουλευτική', 'compass'], ['prescriptions', 'Συνταγές', 'rx'], ['automations', 'Αυτοματισμοί', 'bolt'], ['ergani', 'ΕΡΓΑΝΗ', 'clock'], ['assistant', 'Βοηθός AI', 'spark'],
   ['reactivation', 'Επαναφορά', 'reactivation'], ['email', 'Email', 'mail'], ['receipts', 'Αποδείξεις', 'receipt'], ['accounting', 'Λογιστήριο', 'ledger'], ['addons', 'Πρόσθετα', 'grid'], ['settings', 'Ρυθμίσεις', 'settings'],
 ];
 // Μέσα στο Astra HQ (καρτέλα «astra stars») η σελίδα φορτώνει ως /stars/?embed=1: χωρίς πλαϊνή στήλη, λογότυπο και αποσύνδεση
@@ -257,7 +258,7 @@ function render() {
   if (state.tab === 'admin' && !state.isAdmin) state.tab = 'overview';
   $('app').classList.toggle('home', state.tab === 'admin');
   if (state.tab !== 'admin') autoTick();
-  ({ overview: viewOverview, reviews: viewReviews, contacts: viewContacts, reactivation: viewReactivation, settings: viewSettings, admin: viewAdmin, google: viewGoogle, email: viewEmail, receipts: viewReceipts, calendar: viewCalendar, forms: viewForms, tasks: viewTasks, team: viewTeam, leads: viewLeads, accounting: viewAccounting, consulting: viewConsulting, prescriptions: viewPrescriptions, automations: viewAutomations, ergani: viewErgani, addons: viewAddons })[state.tab]();
+  ({ overview: viewOverview, reviews: viewReviews, contacts: viewContacts, reactivation: viewReactivation, settings: viewSettings, admin: viewAdmin, google: viewGoogle, email: viewEmail, receipts: viewReceipts, calendar: viewCalendar, forms: viewForms, tasks: viewTasks, team: viewTeam, leads: viewLeads, accounting: viewAccounting, consulting: viewConsulting, prescriptions: viewPrescriptions, automations: viewAutomations, ergani: viewErgani, assistant: viewAssistant, addons: viewAddons })[state.tab]();
   live();
 }
 
@@ -1552,6 +1553,7 @@ const ADDONS = {
   prescriptions: { name: 'Συνταγογράφηση', icon: 'rx', sub: 'Προσχέδια συνταγών και παραπεμπτικών με αναζήτηση ICD-10, φαρμάκων και εξετάσεων, πρότυπα και ιστορικό ανά πελάτη. Η έκδοση γίνεται από εσάς στην ΗΔΙΚΑ.' },
   automations: { name: 'Αυτοματισμοί', icon: 'bolt', sub: 'Κανόνες που δουλεύουν μόνοι τους: εργασία όταν κάποιος δεν έρθει, αίτημα κριτικής μετά το ραντεβού, υπενθύμιση για επανέλεγχο.' },
   ergani: { name: 'ΕΡΓΑΝΗ', icon: 'clock', sub: 'Κάρτα εργασίας και ωράριο προσωπικού: ποιοι χτυπούν, έναρξη και λήξη βάρδιας, αποκλίσεις από το δηλωμένο. Προετοιμασία, χωρίς υποβολή στο ΕΡΓΑΝΗ.' },
+  assistant: { name: 'Βοηθός AI', icon: 'spark', sub: 'Ρωτάτε με απλά λόγια για την εικόνα της κλινικής: κριτικές, ραντεβού, εργασίες, leads, έσοδα και έξοδα. Βλέπει μόνο συγκεντρωτικούς αριθμούς, όχι στοιχεία πελατών.' },
   accounting: { name: 'Λογιστήριο', icon: 'ledger', sub: 'Έξοδα με κατηγορίες, έσοδα, αποτέλεσμα και ΦΠΑ ανά μήνα, και ένα αρχείο έτοιμο για τον λογιστή.' },
   receipts: { name: 'Αποδείξεις & myDATA', icon: 'receipt', sub: 'Απόδειξη σε 10 δευτερόλεπτα, διαβίβαση στην ΑΑΔΕ και αίτημα κριτικής με το ίδιο πάτημα.' },
 };
@@ -3259,6 +3261,50 @@ function openErganiStaff(s) {
     if (error) { $('esSave').disabled = false; return toast(error.message, 'alert'); } $('sheet').close(); toast('Αποθηκεύτηκε.'); eg.view = 'people'; viewErgani();
   };
   if ($('esDel')) $('esDel').onclick = async () => { const b = $('esDel'); if (b.dataset.armed !== '1') { b.dataset.armed = '1'; b.textContent = 'Πατήστε ξανά: σβήνονται και τα χτυπήματά του'; return; } const { error } = await sb.from('ergani_staff').delete().eq('id', s.id); if (error) return toast(error.message, 'alert'); $('sheet').close(); toast('Ο εργαζόμενος διαγράφηκε.'); viewErgani(); };
+}
+
+// ---------- Βοηθός AI (πρόσθετο· από το «Ρώτα το ιατρείο» του ClinicBrain Medical OS) ----------
+// Οι ερωτήσεις πάνε στην edge function stars-assistant. Στο μοντέλο φεύγουν μόνο η ερώτηση και συγκεντρωτικοί αριθμοί της κλινικής, όχι στοιχεία πελατών.
+const AI_SUG = ['Πώς πήγαν οι κριτικές μας τις τελευταίες 30 ημέρες;', 'Τι έχουμε να προσέξουμε σήμερα;', 'Πόσα ραντεβού χάθηκαν αυτόν τον μήνα;', 'Ποια έξοδα ήταν τα μεγαλύτερα αυτόν τον μήνα;', 'Σε ποιο στάδιο κολλάνε τα leads μας;'];
+const ai = { st: null, busy: false };
+const aiKey = () => 'rv_ai_' + state.clinic.id;
+const aiThread = () => { try { return JSON.parse(sessionStorage.getItem(aiKey()) || '[]'); } catch { return []; } };
+const aiSave = (t) => { try { sessionStorage.setItem(aiKey(), JSON.stringify(t.slice(-16))); } catch { /* χωρίς αποθήκευση */ } };
+async function aiCall(body) {
+  const { data: { session } } = await sb.auth.getSession();
+  const r = await fetch(`${SUPABASE_URL}/functions/v1/stars-assistant`, { method: 'POST', headers: { 'Content-Type': 'application/json', apikey: SUPABASE_ANON_KEY, Authorization: 'Bearer ' + session.access_token }, body: JSON.stringify({ ...body, clinicId: state.clinic.id }) });
+  const j = await r.json().catch(() => ({})); if (!r.ok && !j.error) j.error = 'Ο βοηθός δεν απάντησε (' + r.status + ').'; return j;
+}
+async function viewAssistant() {
+  const c = state.clinic;
+  skyHead('Βοηθός AI', 'Ρωτήστε για την εικόνα της κλινικής σας: κριτικές, ραντεβού, εργασίες, leads, έσοδα και έξοδα.');
+  if (!c.addons?.assistant) return lockedAddon('assistant');
+  $('view').innerHTML = `<div class="panel"><div class="skel" style="height:220px"></div></div>`;
+  ai.st = await aiCall({ action: 'status' }).catch(() => ({ ok: false, error: 'Δεν υπάρχει σύνδεση.' }));
+  if (state.tab !== 'assistant' || state.clinic.id !== c.id) return;
+  aiDraw();
+}
+function aiDraw() {
+  const st = ai.st || {}, t = aiThread(), off = !st.ok ? (st.error || 'Ο βοηθός δεν είναι διαθέσιμος.') : !st.configured ? 'Ο Βοηθός AI δεν έχει ρυθμιστεί ακόμα. Η Astra πρέπει να ορίσει το κλειδί του μοντέλου.' : st.used >= st.cap ? `Φτάσατε το όριο των ${st.cap} ερωτήσεων για αυτόν τον μήνα.` : '';
+  const turn = (x) => (x.role === 'user' ? `<div class="ai-turn me"><p>${esc(x.content)}</p></div>` : `<div class="ai-turn"><p>${esc(x.content).replace(/\n/g, '<br>')}</p>${x.scopes?.length ? `<small class="faint">Κοίταξα: ${esc(x.scopes.join(', '))}</small>` : ''}</div>`);
+  $('view').innerHTML = `<p class="rx-note">${ic('alert')}<span>Ο βοηθός βλέπει μόνο συγκεντρωτικούς αριθμούς της κλινικής (πλήθη, ποσά, μέσους όρους). Δεν βλέπει ονόματα, τηλέφωνα ή καρτέλες πελατών, γι' αυτό μη γράφετε προσωπικά στοιχεία στην ερώτηση. Δεν δίνει ιατρικές συμβουλές.</span></p>
+  <section class="panel ai-panel"><div class="panel-head"><h2>Συζήτηση</h2><span style="flex:1"></span>${st.ok ? `<span class="chip ${st.used >= st.cap ? 'bad' : ''}">${st.used} από ${st.cap} ερωτήσεις τον μήνα</span>` : ''}${t.length ? '<button class="ghost sm" id="aiNew">Νέα συζήτηση</button>' : ''}</div>
+    <div class="ai-thread" id="aiThread">${t.length ? t.map(turn).join('') : `<div class="ai-sug"><small class="faint">Δοκιμάστε</small>${AI_SUG.map((s) => `<button class="ghost sm" data-sug>${esc(s)}</button>`).join('')}</div>`}${ai.busy ? '<div class="ai-turn"><p class="faint">Γράφει…</p></div>' : ''}</div>
+    ${off ? `<p class="ai-off">${ic('lock')}<span>${esc(off)}</span></p>` : ''}
+    <form id="aiForm" class="ai-form"><textarea id="aiQ" rows="2" maxlength="1500" placeholder="π.χ. Πώς πήγαν οι κριτικές μας αυτόν τον μήνα;" ${off || ai.busy ? 'disabled' : ''}></textarea><button class="gold" id="aiSend" ${off || ai.busy ? 'disabled' : ''}>Ρώτα</button></form></section>`;
+  const th = $('aiThread'); th.scrollTop = th.scrollHeight;
+  if ($('aiNew')) $('aiNew').onclick = () => { aiSave([]); aiDraw(); };
+  th.onclick = (e) => { const b = e.target.closest('[data-sug]'); if (b && !$('aiQ').disabled) { $('aiQ').value = b.textContent; $('aiQ').focus(); } };
+  $('aiQ').onkeydown = (e) => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); $('aiForm').requestSubmit(); } };
+  $('aiForm').onsubmit = async (e) => {
+    e.preventDefault(); const q = $('aiQ').value.trim(); if (q.length < 2 || ai.busy) return;
+    const cid = state.clinic.id, hist = aiThread(); aiSave([...hist, { role: 'user', content: q }]); ai.busy = true; aiDraw();
+    const j = await aiCall({ action: 'ask', question: q, history: hist.map(({ role, content }) => ({ role, content })) }).catch(() => ({ ok: false, error: 'Δεν υπάρχει σύνδεση.' }));
+    ai.busy = false; if (state.clinic.id !== cid) return;
+    if (j.ok) { aiSave([...aiThread(), { role: 'assistant', content: j.answer, scopes: j.scopes }]); ai.st = { ...ai.st, used: j.used, cap: j.cap }; }
+    else { aiSave(hist); toast(j.error || 'Ο βοηθός δεν απάντησε.', 'alert'); if (j.code === 'not_configured') ai.st = { ...ai.st, configured: false }; }
+    if (state.tab === 'assistant') { aiDraw(); if (!j.ok && $('aiQ')) $('aiQ').value = q; }
+  };
 }
 
 function viewSettings() {

@@ -938,3 +938,14 @@ input[type="range"] { width: 100%; padding: 0; min-height: 34px; accent-color: v
 .tk-ic { font-weight: 700; }
 #egSeg { flex-wrap: wrap; }
 @media (max-width: 560px) { .eg-day { grid-template-columns: minmax(0, 1fr) 92px 92px; } }
+/* Βοηθός AI */
+.ai-thread { display: grid; gap: 10px; max-height: min(56vh, 560px); overflow-y: auto; padding: 4px 2px 12px; align-content: start; }
+.ai-turn { max-width: 78ch; padding: 12px 16px; border-radius: 16px 16px 16px 4px; background: #FBF6EE; justify-self: start; }
+.ai-turn.me { background: var(--ink); color: var(--moon); border-radius: 16px 16px 4px 16px; justify-self: end; }
+.ai-turn p { margin: 0; line-height: 1.55; overflow-wrap: anywhere; } .ai-turn small { display: block; margin-top: 6px; font-size: 12px; }
+.ai-sug { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; padding: 18px 0; } .ai-sug small { flex: 1 1 100%; }
+.ai-sug button { white-space: normal; text-align: left; height: auto; padding: 8px 12px; line-height: 1.3; }
+.ai-form { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 10px; align-items: end; margin-top: 8px; }
+.ai-form textarea { min-height: 54px; resize: vertical; } .ai-form button { min-height: 54px; padding: 0 22px; }
+.ai-off { display: flex; gap: 10px; align-items: center; padding: 12px 14px; border-radius: 12px; background: var(--red-wash); color: var(--red); font-size: 14px; margin: 8px 0 0; }
+.ai-off svg.i { width: 18px; height: 18px; flex: none; }
