@@ -43,6 +43,7 @@ const P = {
   folder: '<path d="M3.5 7a2 2 0 0 1 2-2h4l2 2.5h7a2 2 0 0 1 2 2V17a2 2 0 0 1-2 2h-13a2 2 0 0 1-2-2z"/>',
   lock: '<rect x="5" y="10.5" width="14" height="10" rx="2"/><path d="M8 10.5V8a4 4 0 0 1 8 0v2.5"/>',
   alert: '<path d="M12 3.5 2.5 20h19z"/><path d="M12 10v4M12 17h.01"/>',
+  play: '<circle cx="12" cy="12" r="9"/><path d="M10 8.5v7l6-3.5z"/>',
   upload: '<path d="M12 15V4M7.5 8.5 12 4l4.5 4.5"/><path d="M4 15v3.5A1.5 1.5 0 0 0 5.5 20h13a1.5 1.5 0 0 0 1.5-1.5V15"/>',
   download: '<path d="M12 4v11M7.5 10.5 12 15l4.5-4.5"/><path d="M4 15v3.5A1.5 1.5 0 0 0 5.5 20h13a1.5 1.5 0 0 0 1.5-1.5V15"/>',
   admin: '<path d="M12 3.5 19.5 6v5.5c0 4.4-3.1 8.1-7.5 9-4.4-.9-7.5-4.6-7.5-9V6z"/><path d="m9 12 2 2 4-4"/>',
@@ -3636,76 +3637,153 @@ function openThemeSheet(c, after) {
 const SETUP_FROM = '2026-12-24';
 let setupShown = false;
 function needsSetup(c) { return !!c && !c.setup && String(c.created_at || '') >= SETUP_FROM; }
+const ONB_STAR = 'M50.0 8.0L61.5 36.2L91.8 38.4L68.5 58.0L75.9 87.6L50.0 71.5L24.1 87.6L31.5 58.0L8.2 38.4L38.5 36.2Z';
+// Το αστέρι του στησίματος: γεμίζει από κάτω προς τα πάνω (p από 0 έως 1)
+const onbStar = (p = 1) => `<svg class="onb-star" viewBox="0 0 100 100" aria-hidden="true"><defs><clipPath id="onbClip"><rect id="onbLvl" x="0" y="${100 - 100 * p}" width="100" height="100"/></clipPath></defs><path class="st-bg" d="${ONB_STAR}"/><path class="st-fg" d="${ONB_STAR}" clip-path="url(#onbClip)"/></svg>`;
+const onbBurst = () => `<i class="onb-ring"></i>${Array.from({ length: 12 }, (_, i) => `<i class="onb-spark" style="--a:${i * 30}deg;--d:${i % 3 * 40}ms"></i>`).join('')}`;
 function openSetup(c) {
   setupShown = true;
-  const a = { url: c.website || '', name: c.name || '', phone: c.phone || '', sender: c.sender_requested || '', google: c.google_review_url || '' };
-  let step = 0, found = null, theme = cleanTheme(c.theme), logoPick = '';
-  const d = $('sheet');
-  const STEPS = [
-    ['Η ιστοσελίδα σας', 'Γράψτε τη διεύθυνση και το Astra Stars θα πάρει τα χρώματα, τη γραμματοσειρά και το λογότυπό σας.'],
-    ['Η κλινική σας', 'Έτσι θα σας βλέπουν οι πελάτες σας στα μηνύματα και στη σελίδα κριτικής.'],
-    ['Από ποιο όνομα φεύγουν τα SMS', 'Αντί για αριθμό, ο πελάτης βλέπει ένα όνομα. Το εγκρίνει ο πάροχος, συνήθως μέσα σε μία εργάσιμη.'],
-    ['Οι κριτικές σας στη Google', 'Εκεί στέλνουμε όσους μείνουν ευχαριστημένοι.'],
+  const a = { url: c.website || '', name: c.name || '', phone: c.phone || '', sender: c.sender_requested || '', google: c.google_review_url || '', tpl: c.review_template || '' };
+  let found = null, theme = cleanTheme(c.theme), logo = '', logoUrl = '', q = 0;
+  const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+  document.getElementById('onb')?.remove();
+  const el = document.createElement('div'); el.id = 'onb'; el.className = 'onb'; el.setAttribute('role', 'dialog'); el.setAttribute('aria-modal', 'true'); el.setAttribute('aria-label', 'Στήσιμο λογαριασμού');
+  document.body.appendChild(el);
+  const g = (id) => el.querySelector('#' + id);
+  const close = () => { el.classList.add('bye'); setTimeout(() => el.remove(), 450); };
+  const later = () => { applyTheme(state.clinic); close(); };
+  // Κάθε οθόνη φεύγει προς τα πάνω και η επόμενη ανεβαίνει από κάτω
+  const show = (html, wire) => {
+    const put = () => { el.innerHTML = `<div class="onb-card">${html}</div>`; el.scrollTop = 0; if (wire) wire(); const f = el.querySelector('[data-focus]'); if (f) setTimeout(() => f.focus({ preventScroll: true }), 380); };
+    const old = el.querySelector('.onb-card');
+    if (old) { old.classList.add('out'); setTimeout(put, 240); } else put();
+  };
+  const fetchLogo = async (u) => { const l = await brandCall({ action: 'logo', url: u }); if (l.data && l.data.length < 380000) { logo = l.data; logoUrl = u; return true; } return false; };
+
+  const urlStage = (msg = '') => show(`
+    <div class="onb-mark">${onbStar(1)}</div>
+    <h1>Καλώς ήρθατε στο Astra Stars</h1>
+    <p class="onb-sub">Γράψτε την ιστοσελίδα σας. Παίρνουμε από εκεί τα χρώματα, τη γραμματοσειρά και το λογότυπό σας και στήνουμε τον λογαριασμό στο δικό σας ύφος.</p>
+    <label for="obUrl" class="onb-lab">Η ιστοσελίδα σας</label>
+    <input id="obUrl" data-focus inputmode="url" autocomplete="url" autocapitalize="off" spellcheck="false" placeholder="www.klinikimou.gr" value="${esc(a.url)}">
+    <p class="onb-err" id="obErr">${esc(msg)}</p>
+    <button class="gold onb-go" id="obGo" type="button">Ξεκινάμε</button>
+    <div class="onb-links"><button class="quiet small" id="obNoSite" type="button">Δεν έχω ιστοσελίδα</button><button class="quiet small" id="obLater" type="button">Θα το κάνω αργότερα</button></div>`, () => {
+    const go = () => { a.url = g('obUrl').value.trim(); if (!a.url) { g('obErr').textContent = 'Γράψτε τη διεύθυνση της ιστοσελίδας σας.'; return; } loadStage(); };
+    g('obGo').onclick = go; g('obUrl').onkeydown = (e) => { if (e.key === 'Enter') go(); };
+    g('obNoSite').onclick = () => { a.url = ''; found = null; askStage(); };
+    g('obLater').onclick = later;
+  });
+
+  const loadStage = () => show(`
+    <div class="onb-load"><div class="onb-starwrap" id="obStar">${onbStar(0)}${onbBurst()}</div>
+    <p class="onb-status" id="obStatus" aria-live="polite">Ανοίγουμε την ιστοσελίδα σας…</p></div>`, async () => {
+    const lvl = g('onbLvl'), t0 = performance.now(); let done = false, p = 0, raf = 0;
+    const set = (v) => { p = v; lvl.setAttribute('y', String(100 - 100 * v)); };
+    const tick = () => { if (done) return; set(0.86 * (1 - Math.exp(-(performance.now() - t0) / 3800))); raf = requestAnimationFrame(tick); };
+    tick();
+    const say = (t) => { const x = g('obStatus'); if (!x) return; x.classList.add('swap'); setTimeout(() => { if (g('obStatus')) { x.textContent = t; x.classList.remove('swap'); } }, 180); };
+    const t1 = setTimeout(() => say('Βρίσκουμε τα χρώματά σας…'), 1500);
+    const [j] = await Promise.all([brandCall({ url: a.url }), wait(2800)]);
+    clearTimeout(t1);
+    if (j.error || !j.style) { done = true; cancelAnimationFrame(raf); urlStage(j.error || 'Δεν βρέθηκε ύφος σε αυτή τη σελίδα. Δοκιμάστε άλλη διεύθυνση ή συνεχίστε χωρίς ιστοσελίδα.'); return; }
+    found = j;
+    theme = cleanTheme({ bg: j.style.bg, ink: j.style.ink, accent: j.colors?.[0] || j.style.ink, font: j.style.font, googleFont: j.style.googleFont, weight: j.style.weight && j.style.weight <= 300 ? 300 : 0, radius: null, caps: false });
+    if (j.logos?.length) { say('Παίρνουμε το λογότυπό σας…'); await Promise.race([fetchLogo(j.logos[0].url), wait(7000)]); }
+    done = true; cancelAnimationFrame(raf);
+    const from = p, t2 = performance.now();
+    await new Promise((r) => { const up = () => { const k = Math.min(1, (performance.now() - t2) / 520); set(from + (1 - from) * (1 - Math.pow(1 - k, 3))); k < 1 ? requestAnimationFrame(up) : r(); }; up(); });
+    say('Έτοιμο'); g('obStar')?.classList.add('done');
+    await wait(650); applyTheme({ ...c, theme });
+    await wait(950); welcomeStage();
+  });
+
+  const logoBox = () => (logo || c.logo_data) ? `<img src="${esc(logo || c.logo_data)}" alt="">` : onbStar(1);
+  const welcomeStage = () => show(`
+    <div class="onb-logo" id="obLogo">${logoBox()}</div>
+    <p class="onb-kicker">Το ύφος σας είναι έτοιμο</p>
+    <h1>Καλώς ήρθατε${a.name ? `,<br>${esc(a.name)}` : ''}</h1>
+    ${found ? `<div class="onb-found">${[found.style.bg, found.style.ink, ...(found.colors || []).slice(0, 3)].map((x) => `<i class="th-dot" style="background:${esc(x)}"></i>`).join('')}${found.style.font ? `<span>${esc(found.style.font)}</span>` : ''}</div>` : ''}
+    ${found && (found.logos.length > 1 || (found.logos.length && !logo)) ? `<details class="onb-alt"><summary>${logo ? 'Δεν είναι αυτό το λογότυπό σας;' : 'Διαλέξτε το λογότυπό σας'}</summary>
+      <div class="th-logos">${found.logos.map((l, i) => `<button type="button" class="th-logo ${logoUrl === l.url ? 'on' : ''}" data-i="${i}"><img src="${esc(l.url)}" alt="" referrerpolicy="no-referrer"></button>`).join('')}</div>
+      <p class="hint">Αν δεν είναι κανένα, πατήστε ξανά το επιλεγμένο για να φύγει και ανεβάστε το δικό σας από τις Ρυθμίσεις.</p></details>` : ''}
+    <button class="gold onb-go" id="obNext" data-focus type="button">Συνέχεια</button>
+    <p class="onb-note">Μένουν 4 σύντομες ερωτήσεις. Τα χρώματα αλλάζουν όποτε θέλετε από τις Ρυθμίσεις.</p>`, () => {
+    g('obNext').onclick = () => askStage();
+    el.querySelectorAll('.th-logo').forEach((b) => { b.onclick = async () => {
+      const u = found.logos[+b.dataset.i].url;
+      if (logoUrl === u) { logo = ''; logoUrl = ''; } else { b.classList.add('busy'); const ok = await fetchLogo(u); b.classList.remove('busy'); if (!ok) { b.classList.add('bad'); return; } }
+      el.querySelectorAll('.th-logo').forEach((x) => x.classList.toggle('on', found.logos[+x.dataset.i].url === logoUrl));
+      g('obLogo').innerHTML = logoBox();
+    }; });
+  });
+
+  // Οι ερωτήσεις, μία μία. skip: μπορεί να μείνει για αργότερα.
+  const draftC = () => ({ ...c, name: a.name || c.name, theme, logo_data: logo || c.logo_data, brand_color: theme && found ? theme.bg : c.brand_color, sender_name: a.sender || c.sender_name });
+  const QS = [
+    { t: 'Πώς λέγεται η κλινική σας;', s: 'Έτσι θα σας βλέπουν οι πελάτες σας στα μηνύματα και στη σελίδα κριτικής.',
+      h: () => `<label for="obName" class="onb-lab">Όνομα κλινικής</label><input id="obName" data-focus maxlength="80" value="${esc(a.name)}">
+        <label for="obPhone" class="onb-lab">Τηλέφωνο κλινικής</label><input id="obPhone" inputmode="tel" autocomplete="tel" value="${esc(a.phone)}" placeholder="210 …">`,
+      read: () => { a.name = g('obName').value.trim(); a.phone = g('obPhone').value.trim(); },
+      bad: () => a.name ? '' : 'Γράψτε το όνομα της κλινικής.' },
+    { t: 'Το link για τις κριτικές σας στη Google', s: 'Εκεί στέλνουμε όσους μείνουν ευχαριστημένοι. Το δίνει η ίδια η Google, στο προφίλ της επιχείρησής σας.', skip: true,
+      h: () => `<label for="obGoogle" class="onb-lab">Link κριτικής Google</label><input id="obGoogle" data-focus inputmode="url" autocapitalize="off" spellcheck="false" value="${esc(a.google)}" placeholder="https://g.page/r/…/review">
+        <details class="onb-how"><summary>${ic('play')}Δείτε πώς το βρίσκετε (40 δευτερόλεπτα)</summary>
+          <video controls playsinline preload="none" poster="/stars/media/google-link.jpg" src="/stars/media/google-link.mp4"></video>
+          <ol><li>Μπείτε στη Google με τον λογαριασμό που διαχειρίζεται την επιχείρηση.</li><li>Γράψτε στην αναζήτηση το όνομα της επιχείρησής σας.</li><li>Στο πλαίσιο «Η επιχείρησή σας στο Google» πατήστε «Αίτημα για κριτικές».</li><li>Στον «Σύνδεσμο κριτικής» πατήστε την αντιγραφή και επικολλήστε το link εδώ.</li></ol></details>`,
+      wire: () => { el.querySelector('.onb-how').addEventListener('toggle', (e) => { el.querySelector('.onb-card').classList.toggle('wide', e.target.open); if (!e.target.open) e.target.querySelector('video').pause(); }); },
+      read: () => { a.google = g('obGoogle').value.trim(); },
+      bad: () => !a.google ? 'Επικολλήστε το link ή πατήστε «Παράλειψη» για να το βάλετε αργότερα.' : /^https:\/\//.test(a.google) ? '' : 'Το link της Google πρέπει να ξεκινά με https://',
+      undo: () => { a.google = c.google_review_url || ''; } },
+    { t: 'Από ποιο όνομα θα φεύγουν τα SMS;', s: 'Αντί για αριθμό, ο πελάτης βλέπει ένα όνομα, π.χ. το όνομα της κλινικής. Το εγκρίνει ο πάροχος, συνήθως μέσα σε μία εργάσιμη.', skip: true,
+      h: () => `<label for="obSender" class="onb-lab">Όνομα αποστολέα</label><input id="obSender" data-focus maxlength="11" autocapitalize="off" spellcheck="false" value="${esc(a.sender)}" placeholder="π.χ. DrPapadakis">
+        <p class="hint"><span id="obSn">${a.sender.length}</span>/11 · λατινικά γράμματα ή αριθμοί. Μέχρι να εγκριθεί, μπορείτε να στέλνετε από το κινητό της κλινικής.</p>`,
+      wire: () => { g('obSender').oninput = () => { g('obSn').textContent = g('obSender').value.length; }; },
+      read: () => { a.sender = g('obSender').value.trim(); },
+      bad: () => !a.sender ? 'Γράψτε ένα όνομα ή πατήστε «Παράλειψη».' : /^[A-Za-z0-9 .\-]{1,11}$/.test(a.sender) ? '' : 'Έως 11 λατινικοί χαρακτήρες ή αριθμοί.',
+      undo: () => { a.sender = c.sender_requested || ''; } },
+    { t: 'Τι θα λέει το μήνυμα;', s: 'Αυτό λαμβάνει ο πελάτης μετά την επίσκεψη. Το έχουμε έτοιμο· αλλάξτε το αν θέλετε ή αφήστε το για αργότερα.', skip: true, wide: true,
+      h: () => `<div class="onb-msg"><div><label for="obTpl" class="onb-lab">Μήνυμα</label><textarea id="obTpl" data-focus rows="6">${esc(a.tpl)}</textarea>
+        <p class="hint">Το {όνομα} και το {link} συμπληρώνονται μόνα τους για κάθε πελάτη.</p></div><div class="onb-prev" id="obPrev"></div></div>`,
+      wire: () => { const pv = () => { const d = draftC(); g('obPrev').innerHTML = phoneMock(fill(g('obTpl').value, { name: 'Μαρία' }, linkFor('a1B2c3D4')).replaceAll(c.name, d.name), d); }; g('obTpl').oninput = pv; pv(); },
+      read: () => { a.tpl = g('obTpl').value.trim(); },
+      bad: () => !a.tpl ? 'Γράψτε το μήνυμα ή πατήστε «Παράλειψη».' : a.tpl.includes('{link}') ? '' : 'Το μήνυμα χρειάζεται το {link}, αλλιώς ο πελάτης δεν έχει πού να πατήσει.',
+      undo: () => { a.tpl = c.review_template || ''; } },
   ];
-  const body = () => {
-    if (step === 0) return `<label for="suUrl">Ιστοσελίδα</label>
-      <div class="row" style="gap:8px;flex-wrap:nowrap"><input id="suUrl" inputmode="url" autocomplete="url" placeholder="www.klinikimou.gr" value="${esc(a.url)}" style="flex:1;min-width:0"><button class="pri" id="suRead" type="button">Διάβασε</button></div>
-      ${found ? `<div class="su-found"><b>Βρέθηκαν:</b> ${found.style ? `φόντο <i class="th-dot" style="background:${esc(found.style.bg)}"></i> γράμματα <i class="th-dot" style="background:${esc(found.style.ink)}"></i>` : ''} ${(found.colors || []).slice(0, 4).map((x) => `<i class="th-dot" style="background:${esc(x)}"></i>`).join('')}${found.style?.font ? ` · ${esc(found.style.font)}` : ''}</div>
-        ${found.logos?.length ? `<label style="margin-top:14px">Ποιο είναι το λογότυπό σας;</label><div class="th-logos">${found.logos.map((l, i) => `<button type="button" class="th-logo ${logoPick === l.url ? 'on' : ''}" data-i="${i}"><img src="${esc(l.url)}" alt="" referrerpolicy="no-referrer"></button>`).join('')}</div><p class="hint">Αν δεν είναι κανένα, το ανεβάζετε μετά από τις Ρυθμίσεις.</p>` : ''}
-        <p class="hint">Το dashboard πίσω από αυτό το παράθυρο πήρε ήδη το ύφος σας. Το αλλάζετε όποτε θέλετε από τις Ρυθμίσεις.</p>` : '<p class="hint">Δεν έχετε ιστοσελίδα; Πατήστε «Συνέχεια» και μένει η κλασική εμφάνιση.</p>'}`;
-    if (step === 1) return `<label for="suName">Όνομα κλινικής</label><input id="suName" value="${esc(a.name)}" maxlength="80">
-      <label for="suPhone">Τηλέφωνο κλινικής</label><input id="suPhone" inputmode="tel" value="${esc(a.phone)}" placeholder="210 ...">`;
-    if (step === 2) return `<label for="suSender">Όνομα αποστολέα SMS</label><input id="suSender" maxlength="11" value="${esc(a.sender)}" placeholder="π.χ. DrPapadakis">
-      <p class="hint">Έως 11 λατινικοί χαρακτήρες ή αριθμοί. Μέχρι να εγκριθεί, τα SMS είναι σε δοκιμαστική λειτουργία και δεν φεύγει τίποτα.</p>`;
-    return `<label for="suGoogle">Link κριτικής Google</label><input id="suGoogle" inputmode="url" value="${esc(a.google)}" placeholder="https://g.page/r/...">
-      <p class="hint">Το βρίσκετε στο προφίλ της επιχείρησής σας στη Google, στο «Ζητήστε κριτικές». Αν δεν το έχετε τώρα, αφήστε το κενό και το βάζετε μετά.</p>`;
+  const askStage = () => { const Q = QS[q]; show(`
+    <div class="su-dots">${QS.map((_, i) => `<i class="${i === q ? 'on' : i < q ? 'done' : ''}"></i>`).join('')}<span class="faint small">Ερώτηση ${q + 1} από ${QS.length}</span></div>
+    <h1 class="sm">${Q.t}</h1><p class="onb-sub">${Q.s}</p>
+    ${Q.h()}
+    <p class="onb-err" id="obErr"></p>
+    <div class="onb-acts"><button class="ghost" id="obBack" type="button">Πίσω</button><button class="gold onb-go" id="obNext" type="button">${q === QS.length - 1 ? 'Τέλος' : 'Συνέχεια'}</button></div>
+    ${Q.skip ? '<button class="quiet small onb-skip" id="obSkip" type="button">Παράλειψη · το φτιάχνω αργότερα</button>' : ''}`, () => {
+      el.querySelector('.onb-card').classList.toggle('wide', !!Q.wide);
+      if (Q.wire) Q.wire();
+      const fwd = () => { if (q < QS.length - 1) { q++; askStage(); } else finish(); };
+      g('obNext').onclick = () => { Q.read(); const bad = Q.bad(); if (bad) { g('obErr').textContent = bad; return; } fwd(); };
+      g('obBack').onclick = () => { Q.read(); if (q) { q--; askStage(); } else if (found || had) welcomeStage(); else urlStage(); };
+      if (g('obSkip')) g('obSkip').onclick = () => { Q.undo(); fwd(); };
+      el.querySelectorAll('.onb-card input').forEach((x) => { x.onkeydown = (e) => { if (e.key === 'Enter') g('obNext').click(); }; });
+    }); };
+
+  const finish = async () => {
+    const nb = g('obNext'); if (nb) nb.disabled = true;
+    const upd = { name: a.name, phone: a.phone, website: a.url.slice(0, 200), google_review_url: a.google, setup: { done_at: new Date().toISOString() } };
+    if (theme && found) { upd.theme = theme; upd.brand_color = theme.bg; }
+    if (logo) upd.logo_data = logo;
+    if (a.tpl && a.tpl !== c.review_template) upd.review_template = a.tpl;
+    if (a.sender && a.sender !== c.sender_name && a.sender !== c.sender_requested) { upd.sender_requested = a.sender; upd.sender_requested_at = new Date().toISOString(); }
+    const { error } = await sb.from('clinics').update(upd).eq('id', c.id);
+    if (error) { if (g('obErr')) g('obErr').textContent = error.message; if (nb) nb.disabled = false; return; }
+    Object.assign(c, upd); applyTheme(c); render();
+    const todo = [!a.google && 'Το link κριτικής Google: το βάζετε από τις Ρυθμίσεις.', upd.sender_requested && `Το όνομα αποστολέα «${esc(a.sender)}» είναι σε έγκριση. Θα το δείτε στις Ρυθμίσεις.`, !a.sender && !c.sender_name && 'Το όνομα αποστολέα SMS: το ζητάτε από τις Ρυθμίσεις.'].filter(Boolean);
+    show(`<div class="onb-load"><div class="onb-starwrap done" id="obStar">${onbStar(1)}${onbBurst()}</div></div>
+      <h1>Όλα έτοιμα</h1><p class="onb-sub">Ο λογαριασμός σας στήθηκε. Μπορείτε να ζητήσετε την πρώτη σας κριτική.</p>
+      ${todo.length ? `<ul class="onb-todo">${todo.map((x) => `<li>${x}</li>`).join('')}</ul>` : ''}
+      <button class="gold onb-go" id="obDone" data-focus type="button">Πάμε στο dashboard</button>`, () => { g('obDone').onclick = close; });
   };
-  const keep = () => {
-    if ($('suUrl')) a.url = $('suUrl').value.trim();
-    if ($('suName')) { a.name = $('suName').value.trim(); a.phone = $('suPhone').value.trim(); }
-    if ($('suSender')) a.sender = $('suSender').value.trim();
-    if ($('suGoogle')) a.google = $('suGoogle').value.trim();
-  };
-  const check = () => {
-    if (step === 1 && !a.name) return 'Γράψτε το όνομα της κλινικής.';
-    if (step === 2 && !/^[A-Za-z0-9 .\-]{0,11}$/.test(a.sender)) return 'Αποστολέας: έως 11 λατινικοί χαρακτήρες ή αριθμοί.';
-    if (step === 3 && a.google && !/^https:\/\//.test(a.google)) return 'Το link της Google πρέπει να ξεκινά με https://';
-    return '';
-  };
-  const draw = () => {
-    d.innerHTML = `<div class="sheet-in one" style="position:relative"><div>
-      <div class="su-dots">${STEPS.map((_, i) => `<i class="${i === step ? 'on' : i < step ? 'done' : ''}"></i>`).join('')}<span class="faint small">Βήμα ${step + 1} από ${STEPS.length}</span></div>
-      <h2 style="margin-top:14px">${STEPS[step][0]}</h2><p class="soft" style="margin-top:6px">${STEPS[step][1]}</p>
-      ${body()}
-      <div class="row" style="margin-top:22px;gap:8px">${step ? '<button class="ghost" id="suBack" type="button">Πίσω</button>' : ''}<button class="gold" id="suNext" style="flex:1;min-height:48px">${step === STEPS.length - 1 ? 'Τέλος' : 'Συνέχεια'}</button></div>
-      ${step === 0 ? '<button class="quiet small" id="suLater" type="button" style="margin-top:12px">Θα το κάνω αργότερα</button>' : ''}
-    </div></div>`;
-    if ($('suBack')) $('suBack').onclick = () => { keep(); step--; draw(); };
-    if ($('suLater')) $('suLater').onclick = () => { applyTheme(state.clinic); d.close(); };
-    d.querySelectorAll('.th-logo').forEach((b) => { b.onclick = () => { keep(); const u = found.logos[+b.dataset.i].url; logoPick = logoPick === u ? '' : u; draw(); }; });
-    if ($('suRead')) $('suRead').onclick = async () => {
-      keep(); if (!a.url) { toast('Γράψτε τη διεύθυνση της ιστοσελίδας.', 'alert'); return; }
-      $('suRead').disabled = true; $('suRead').textContent = 'Διαβάζω…';
-      const j = await brandCall({ url: a.url });
-      if (j.error || !j.style) { toast(j.error || 'Δεν βρέθηκε ύφος σε αυτή τη σελίδα.', 'alert'); if ($('suRead')) { $('suRead').disabled = false; $('suRead').textContent = 'Διάβασε'; } return; }
-      found = j; logoPick = '';
-      theme = cleanTheme({ bg: j.style.bg, ink: j.style.ink, accent: j.colors?.[0] || j.style.ink, font: j.style.font, googleFont: j.style.googleFont, weight: j.style.weight && j.style.weight <= 300 ? 300 : 0, radius: theme?.radius ?? null, caps: !!theme?.caps });
-      applyTheme({ ...c, theme }); draw();
-    };
-    $('suNext').onclick = async () => {
-      keep(); const bad = check(); if (bad) { toast(bad, 'alert'); return; }
-      if (step < STEPS.length - 1) { step++; draw(); return; }
-      $('suNext').disabled = true;
-      const upd = { name: a.name, phone: a.phone, website: a.url.slice(0, 200), google_review_url: a.google, setup: { done_at: new Date().toISOString() } };
-      if (theme && found) { upd.theme = theme; upd.brand_color = theme.bg; }
-      if (logoPick) { const l = await brandCall({ action: 'logo', url: logoPick }); if (l.data) upd.logo_data = l.data; }
-      if (a.sender && a.sender !== c.sender_name && a.sender !== c.sender_requested) { upd.sender_requested = a.sender; upd.sender_requested_at = new Date().toISOString(); }
-      const { error } = await sb.from('clinics').update(upd).eq('id', c.id);
-      if (error) { toast(error.message, 'alert'); $('suNext').disabled = false; return; }
-      Object.assign(c, upd); d.close(); toast('Ο λογαριασμός σας είναι έτοιμος.'); render();
-    };
-  };
-  d.onclick = null; draw(); d.showModal();
+  const had = !!theme; // το ύφος το έστησε ήδη η Astra: κατευθείαν καλωσόρισμα και ερωτήσεις
+  if (had) welcomeStage(); else urlStage();
 }
 function viewSettings() {
   const c = state.clinic;
@@ -3749,7 +3827,7 @@ function viewSettings() {
       <section class="panel">
         <h2>Google & ραντεβού</h2>
         <div class="gbp-box" id="gbpBox">${gbpStatusHtml(c)}</div>
-        ${f('google_review_url', 'Link κριτικής Google', 'url', 'Google Business Profile → «Ζητήστε κριτικές» → αντιγραφή link. Χωρίς αυτό δεν εμφανίζεται το κουμπί Google.', 'https://g.page/r/…')}
+        ${f('google_review_url', 'Link κριτικής Google', 'url', 'Αναζητήστε την επιχείρησή σας στη Google → «Αίτημα για κριτικές» → αντιγραφή του συνδέσμου. Χωρίς αυτό δεν εμφανίζεται το κουμπί Google.', 'https://g.page/r/…')}
         ${c.addons?.reactivation || c.addons?.email ? f('booking_url', 'Link για ραντεβού', 'url', 'Για την επαναφορά πελατών: σελίδα κρατήσεων ή tel:+30210…', 'https://…') : ''}
       </section>
       <section class="panel">
