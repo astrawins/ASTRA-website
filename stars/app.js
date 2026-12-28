@@ -1374,24 +1374,17 @@ async function smsPanel(clinics, allMsgs) {
     toast(r.ok ? 'Στάλθηκε! Ελέγξτε το κινητό.' : (r.error || 'Δεν στάλθηκε.'), r.ok ? undefined : 'alert');
   };
 }
-function accessMessage(name, link) {
-  return `Καλησπέρα! Ο λογαριασμός σας στο Astra Stars για την ${name} είναι έτοιμος. Πατήστε εδώ για να ορίσετε τον κωδικό σας και να μπείτε: ${link}\n\nΜετά θα μπαίνετε από astramarketing.gr/stars με το email σας.`;
-}
-function showAccessLink(name, email, link) {
-  const msg = accessMessage(name, link);
-  sheetShell('Το link πρόσβασης είναι έτοιμο', `Στείλτε το στον/στην ${esc(email)}. Ισχύει για μία χρήση: με αυτό ορίζει τον κωδικό του/της.`,
-    `<div class="phone-inline">${phoneMock(msg)}</div>
-    <div class="send-row"><button class="wa" id="alWa">${ic('wa')}WhatsApp</button><button class="pri" id="alMail">${ic('mail')}Email</button></div>
-    <button class="ghost" id="alCopy" style="width:100%;margin-top:10px">${ic('copy')}Αντιγραφή μηνύματος</button>`);
-  $('alWa').onclick = () => window.open('https://wa.me/?text=' + encodeURIComponent(msg), '_blank');
-  $('alMail').onclick = () => { location.href = `mailto:${email}?subject=${encodeURIComponent('Ο λογαριασμός σας στο Astra Stars')}&body=${encodeURIComponent(msg)}`; };
-  $('alCopy').onclick = async () => { await navigator.clipboard.writeText(msg); toast('Το μήνυμα αντιγράφηκε.'); };
+function showAccessSent(name, email) {
+  sheetShell('Το link πρόσβασης στάλθηκε', `Πήγε κατευθείαν στο ${esc(email)}. Η Astra δεν το βλέπει: μόνο ο παραλήπτης μπορεί να ορίσει κωδικό και να μπει στην ${esc(name)}.`,
+    `<p class="soft">Ισχύει για μία χρήση και για περιορισμένο χρόνο. Αν δεν το βρίσκει, να κοιτάξει και στα ανεπιθύμητα· αλλιώς στείλτε νέο από το «Link πρόσβασης».</p>
+    <button class="gold" id="alOk" style="width:100%;margin-top:20px;min-height:50px">Εντάξει</button>`);
+  $('alOk').onclick = () => $('sheet').close();
 }
 function openNewClinic(pre = {}) {
-  sheetShell('Νέα κλινική', 'Δημιουργεί τον λογαριασμό και βγάζει link πρόσβασης για τον υπεύθυνο. Δεν στέλνεται τίποτα αυτόματα.',
+  sheetShell('Νέα κλινική', 'Δημιουργεί τον λογαριασμό και στέλνει το link πρόσβασης κατευθείαν στο email του υπεύθυνου. Η Astra δεν βλέπει το link.',
     `<label for="ncName">Όνομα κλινικής</label><input id="ncName" value="${esc(pre.business || '')}" placeholder="π.χ. Healthy Derma Κηφισιά">
     <label for="ncEmail">Email υπεύθυνου</label><input id="ncEmail" type="email" inputmode="email" autocomplete="off" value="${esc(pre.email || '')}" placeholder="name@clinic.gr">
-    <button class="gold" id="ncGo" style="width:100%;margin-top:22px;min-height:50px">Δημιουργία και link πρόσβασης</button>`);
+    <button class="gold" id="ncGo" style="width:100%;margin-top:22px;min-height:50px">Δημιουργία και αποστολή link</button>`);
   $('ncGo').onclick = async () => {
     const name = $('ncName').value.trim(), email = $('ncEmail').value.trim();
     if (!name) return toast('Γράψτε το όνομα της κλινικής.', 'alert');
@@ -1401,20 +1394,20 @@ function openNewClinic(pre = {}) {
       const j = await adminCall({ action: 'create', name, email });
       const { data } = await sb.from('clinics').select('*').order('name'); state.clinics = noRetired(data || state.clinics);
       if (pre.id) await sb.from('demo_requests').update({ handled: true }).eq('id', pre.id);
-      showAccessLink(name, email, j.link); viewAdmin();
-    } catch (e) { toast(e.message, 'alert'); $('ncGo').disabled = false; $('ncGo').textContent = 'Δημιουργία και link πρόσβασης'; }
+      showAccessSent(name, email); viewAdmin();
+    } catch (e) { toast(e.message, 'alert'); $('ncGo').disabled = false; $('ncGo').textContent = 'Δημιουργία και αποστολή link'; }
   };
 }
 function openAccess(c) {
   sheetShell('Link πρόσβασης', `Για νέο μέλος της ${esc(c.name)} ή για κάποιον που ξέχασε τον κωδικό του.`,
     `<label for="acEmail">Email</label><input id="acEmail" type="email" inputmode="email" autocomplete="off" placeholder="name@clinic.gr">
     <div class="segs" style="margin-top:14px"><label class="switch"><input type="checkbox" id="acStaff">Προσωπικό (όχι υπεύθυνος)</label></div>
-    <button class="gold" id="acGo" style="width:100%;margin-top:20px;min-height:50px">Βγάλε link</button>`);
+    <button class="gold" id="acGo" style="width:100%;margin-top:20px;min-height:50px">Στείλε link με email</button>`);
   $('acGo').onclick = async () => {
     const email = $('acEmail').value.trim();
     if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) return toast('Γράψτε σωστό email.', 'alert');
     $('acGo').disabled = true;
-    try { const j = await adminCall({ action: 'invite', clinic_id: c.id, email, role: $('acStaff').checked ? 'staff' : 'owner' }); showAccessLink(c.name, email, j.link); }
+    try { const j = await adminCall({ action: 'invite', clinic_id: c.id, email, role: $('acStaff').checked ? 'staff' : 'owner' }); showAccessSent(c.name, email); }
     catch (e) { toast(e.message, 'alert'); $('acGo').disabled = false; }
   };
 }
