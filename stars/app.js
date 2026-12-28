@@ -3735,7 +3735,7 @@ function openSetup(real) {
       h: () => `<label for="obGoogle" class="onb-lab">Link κριτικής Google</label><input id="obGoogle" data-focus inputmode="url" autocapitalize="off" spellcheck="false" value="${esc(a.google)}" placeholder="https://g.page/r/…/review">
         <details class="onb-how"><summary>${ic('play')}Δείτε πώς το βρίσκετε (40 δευτερόλεπτα)</summary>
           <video controls playsinline preload="none" poster="/stars/media/google-link.jpg" src="/stars/media/google-link.mp4"></video>
-          <ol><li>Μπείτε στη Google με τον λογαριασμό που διαχειρίζεται την επιχείρηση.</li><li>Γράψτε στην αναζήτηση το όνομα της επιχείρησής σας.</li><li>Στο πλαίσιο «Η επιχείρησή σας στο Google» πατήστε «Αίτημα για κριτικές».</li><li>Στον «Σύνδεσμο κριτικής» πατήστε την αντιγραφή και επικολλήστε το link εδώ.</li></ol></details>`,
+          <ol><li>Μπείτε στη Google με τον λογαριασμό που διαχειρίζεται την επιχείρηση.</li><li>Γράψτε στην αναζήτηση: my business</li><li>Στο πλαίσιο «Η επιχείρησή σας στο Google» πατήστε «Αίτημα για κριτικές».</li><li>Στον «Σύνδεσμο κριτικής» πατήστε την αντιγραφή και επικολλήστε το link εδώ.</li></ol></details>`,
       wire: () => { el.querySelector('.onb-how').addEventListener('toggle', (e) => { el.querySelector('.onb-card').classList.toggle('wide', e.target.open); if (!e.target.open) e.target.querySelector('video').pause(); }); },
       read: () => { a.google = g('obGoogle').value.trim(); },
       bad: () => !a.google ? 'Επικολλήστε το link ή πατήστε «Παράλειψη» για να το βάλετε αργότερα.' : /^https:\/\//.test(a.google) ? '' : 'Το link της Google πρέπει να ξεκινά με https://',
@@ -3832,7 +3832,7 @@ function viewSettings() {
       <section class="panel">
         <h2>Google & ραντεβού</h2>
         <div class="gbp-box" id="gbpBox">${gbpStatusHtml(c)}</div>
-        ${f('google_review_url', 'Link κριτικής Google', 'url', 'Αναζητήστε την επιχείρησή σας στη Google → «Αίτημα για κριτικές» → αντιγραφή του συνδέσμου. Χωρίς αυτό δεν εμφανίζεται το κουμπί Google.', 'https://g.page/r/…')}
+        ${f('google_review_url', 'Link κριτικής Google', 'url', 'Γράψτε «my business» στη Google → «Αίτημα για κριτικές» → αντιγραφή του συνδέσμου. Χωρίς αυτό δεν εμφανίζεται το κουμπί Google.', 'https://g.page/r/…')}
         ${c.addons?.reactivation || c.addons?.email ? f('booking_url', 'Link για ραντεβού', 'url', 'Για την επαναφορά πελατών: σελίδα κρατήσεων ή tel:+30210…', 'https://…') : ''}
       </section>
       <section class="panel">
