@@ -88,7 +88,7 @@ function starField(el, n = 14) {
 }
 
 const TABS = [
-  ['overview', 'Σύνοψη', 'overview'], ['reviews', 'Κριτικές', 'reviews'], ['google', 'Google', 'google'], ['contacts', 'Πελάτες', 'contacts'], ['calendar', 'Ραντεβού', 'calendar'], ['forms', 'Φόρμες', 'form'], ['tasks', 'Εργασίες', 'tasks'], ['team', 'Ομάδα', 'team'], ['leads', 'Leads', 'leads'], ['consulting', 'Συμβουλευτική', 'compass'], ['prescriptions', 'Συνταγές', 'rx'], ['automations', 'Αυτοματισμοί', 'bolt'], ['ergani', 'ΕΡΓΑΝΗ', 'clock'], ['assistant', 'Βοηθός AI', 'spark'],
+  ['astats', 'Στατιστικά', 'overview'], ['overview', 'Σύνοψη', 'overview'], ['reviews', 'Κριτικές', 'reviews'], ['google', 'Google', 'google'], ['contacts', 'Πελάτες', 'contacts'], ['calendar', 'Ραντεβού', 'calendar'], ['forms', 'Φόρμες', 'form'], ['tasks', 'Εργασίες', 'tasks'], ['team', 'Ομάδα', 'team'], ['leads', 'Leads', 'leads'], ['consulting', 'Συμβουλευτική', 'compass'], ['prescriptions', 'Συνταγές', 'rx'], ['automations', 'Αυτοματισμοί', 'bolt'], ['ergani', 'ΕΡΓΑΝΗ', 'clock'], ['assistant', 'Βοηθός AI', 'spark'],
   ['reactivation', 'Επαναφορά', 'reactivation'], ['email', 'Email', 'mail'], ['receipts', 'Αποδείξεις', 'receipt'], ['accounting', 'Λογιστήριο', 'ledger'], ['addons', 'Πρόσθετα', 'grid'], ['settings', 'Ρυθμίσεις', 'settings'],
 ];
 // Μέσα στο Astra HQ (καρτέλα «astra stars») η σελίδα φορτώνει ως /stars/?embed=1: χωρίς πλαϊνή στήλη, λογότυπο και αποσύνδεση
@@ -164,6 +164,8 @@ async function boot() {
   state.clinics = noRetired(clinics || []);
   const { data: adm } = await sb.from('admins').select('user_id').eq('user_id', session.user.id).maybeSingle();
   state.isAdmin = !!adm && !BASIC;
+  const { data: mine } = await sb.from('clinic_users').select('clinic_id').eq('user_id', session.user.id);
+  state.mine = new Set((mine || []).map((x) => x.clinic_id));
   // Ο λογαριασμός της Astra ανοίγει στις κλινικές-πελάτες· οι υπόλοιπες ενότητες φαίνονται μόνο όταν ανοίξει μια κλινική
   if (state.isAdmin && !TABS.some((t) => t[0] === 'admin')) { TABS.unshift(['admin', 'Κλινικές', 'admin']); state.tab = 'admin'; }
   if (!state.clinics.length) { showLogin(); $('loginMsg').textContent = 'Ο λογαριασμός δεν είναι συνδεδεμένος με κλινική.'; return; }
@@ -248,15 +250,21 @@ const RETIRED = ['consulting', 'ergani', 'automations', 'assistant', 'leads'];
 const BASIC = /[?&]plan=basic\b/.test(location.search);
 const SETUP_TRY = /[?&]setup=1\b/.test(location.search);
 const noRetired = (list) => { for (const c of list || []) { for (const k of RETIRED) { if (c.addons) delete c.addons[k]; if (c.addon_requests) delete c.addon_requests[k]; } if (BASIC) { c.addons = {}; c.addon_requests = {}; } } return list; };
+// Η Astra δεν βλέπει προσωπικά δεδομένα κλινικών-πελατών (GDPR): σε κλινική όπου δεν είναι μέλος ανοίγει μόνο στατιστικά, Google και ρυθμίσεις.
+// Το ίδιο το επιβάλλει η βάση (migration 030: my_clinic χωρίς εξαίρεση για admin)· εδώ απλώς δεν δείχνουμε άδειες καρτέλες.
+const ASTRA_TABS = ['admin', 'astats', 'google', 'settings'];
+const locked = () => !!state.isAdmin && !!state.clinic && !state.mine?.has(state.clinic.id);
 function buildNav() {
-  const on = state.clinic?.addons || {};
-  const html = TABS.filter(([k]) => !RETIRED.includes(k) && (!(k in ADDONS) || on[k])).map(([k, l, i]) => `<button data-t="${k}">${ic(i)}${l}</button>`).join('');
+  const on = state.clinic?.addons || {}, lk = locked();
+  const html = TABS.filter(([k]) => lk ? ASTRA_TABS.includes(k) : k !== 'astats' && !RETIRED.includes(k) && (!(k in ADDONS) || on[k])).map(([k, l, i]) => `<button data-t="${k}">${ic(i)}${l}</button>`).join('');
   if (html === navLast) return; navLast = html;
   $('nav').innerHTML = `<span class="rail-brand"><svg viewBox="0 0 24 24"><path d="M12 2.8l2.7 5.6 6.1.9-4.4 4.3 1 6.1L12 16.9l-5.4 2.8 1-6.1-4.4-4.3 6.1-.9z"/></svg>astra stars</span>` + html; $('tabbar').innerHTML = html;
 }
 function render() {
   const c = state.clinic;
   if (RETIRED.includes(state.tab)) state.tab = 'overview';
+  if (locked() && !ASTRA_TABS.includes(state.tab)) state.tab = 'astats';
+  if (!locked() && state.tab === 'astats') state.tab = 'overview';
   if ((state.tab in ADDONS) && !c.addons?.[state.tab]) state.tab = 'addons';
   buildNav();
   document.documentElement.style.setProperty('--brand', c.brand_color || '#241B14');
@@ -266,11 +274,11 @@ function render() {
   $('clinicName').textContent = c.name;
   $('testPill').classList.toggle('hide', c.sms_mode !== 'test');
   document.querySelectorAll('#nav button, #tabbar button').forEach((b) => b.classList.toggle('on', b.dataset.t === state.tab));
-  $('fab').classList.toggle('hide', state.tab === 'settings' || state.tab === 'admin'); // στις ρυθμίσεις κάτω δεξιά είναι η «Αποθήκευση»
+  $('fab').classList.toggle('hide', state.tab === 'settings' || state.tab === 'admin' || locked()); // στις ρυθμίσεις κάτω δεξιά είναι η «Αποθήκευση»
   if (state.tab === 'admin' && !state.isAdmin) state.tab = 'overview';
   $('app').classList.toggle('home', state.tab === 'admin');
-  if (state.tab !== 'admin') autoTick();
-  ({ overview: viewOverview, reviews: viewReviews, contacts: viewContacts, reactivation: viewReactivation, settings: viewSettings, admin: viewAdmin, google: viewGoogle, email: viewEmail, receipts: viewReceipts, calendar: viewCalendar, forms: viewForms, tasks: viewTasks, team: viewTeam, leads: viewLeads, accounting: viewAccounting, consulting: viewConsulting, prescriptions: viewPrescriptions, automations: viewAutomations, ergani: viewErgani, assistant: viewAssistant, addons: viewAddons })[state.tab]();
+  if (state.tab !== 'admin' && !locked()) autoTick();
+  ({ overview: viewOverview, reviews: viewReviews, contacts: viewContacts, reactivation: viewReactivation, settings: viewSettings, admin: viewAdmin, astats: viewAstats, google: viewGoogle, email: viewEmail, receipts: viewReceipts, calendar: viewCalendar, forms: viewForms, tasks: viewTasks, team: viewTeam, leads: viewLeads, accounting: viewAccounting, consulting: viewConsulting, prescriptions: viewPrescriptions, automations: viewAutomations, ergani: viewErgani, assistant: viewAssistant, addons: viewAddons })[state.tab]();
   live();
 }
 
@@ -1222,6 +1230,7 @@ const eur = (n) => (n || 0).toLocaleString('el-GR', { style: 'currency', currenc
 // Χρεώσεις SMS: τι έστειλε η κλινική και τι θα πληρώσει την 1η του μήνα μαζί με τη συνδρομή
 async function smsBillPanel(c) {
   const el = $('smsBill'); if (!el) return;
+  if (locked()) { el.innerHTML = `<h2>Χρεώσεις SMS</h2><p class="soft" style="margin-top:8px">Τα σύνολα του μήνα είναι στην καρτέλα «Στατιστικά». Η αναλυτική λίστα φαίνεται μόνο στην κλινική.</p>`; return; }
   el.innerHTML = `<h2>Χρεώσεις SMS</h2><div class="skel" style="height:90px;margin-top:14px"></div>`;
   const m0 = new Date(); m0.setDate(1); m0.setHours(0, 0, 0, 0); const p0 = new Date(m0.getFullYear(), m0.getMonth() - 1, 1);
   let msgs;
@@ -1263,6 +1272,37 @@ function openSmsSheet(c, after) {
     if (state.clinic?.id === c.id) Object.assign(state.clinic, upd);
     $('sheet').close(); toast('Αποθηκεύτηκε.'); after && after();
   };
+}
+async function viewAstats() {
+  const c = state.clinic;
+  skyHead('Στατιστικά', 'Τι βλέπει η Astra για αυτή την κλινική: αριθμούς και βαθμολογίες, χωρίς ονόματα, τηλέφωνα ή μηνύματα.');
+  $('view').innerHTML = `<div class="panel"><div class="skel" style="height:220px"></div></div>`;
+  const since = new Date(Date.now() - 90 * 864e5).toISOString();
+  const [rows, rv] = await Promise.all([
+    fetchAll(() => sb.rpc('admin_message_stats', { since })).catch(() => []),
+    sb.rpc('admin_reviews', { c: c.id, lim: 60 }).then((r) => r.data || []),
+  ]);
+  if (state.tab !== 'astats' || state.clinic.id !== c.id) return;
+  const all = rows.filter((x) => x.clinic_id === c.id), d30 = new Date(Date.now() - 30 * 864e5).toISOString();
+  const box = (list) => { const q = list.filter((x) => x.kind === 'review'), r = q.filter((x) => x.rating); return { n: q.length, open: q.filter((x) => x.opened).length, r: r.length, avg: r.length ? r.reduce((a, x) => a + x.rating, 0) / r.length : 0, g: q.filter((x) => x.google_clicked).length }; };
+  const a = box(all.filter((x) => x.created_at >= d30)), b = box(all);
+  const m0 = new Date(); m0.setDate(1); m0.setHours(0, 0, 0, 0);
+  const sms = all.filter((x) => x.channel === 'auto' && (x.status === 'sent' || x.status === 'failed') && new Date(x.sent_at || x.created_at) >= m0);
+  const parts = sms.reduce((t, x) => t + (x.segments || 1), 0), charge = sms.reduce((t, x) => t + (Number(x.charge) || 0), 0);
+  const dist = [5, 4, 3, 2, 1].map((n) => [n, b.r ? all.filter((x) => x.rating === n).length : 0]);
+  const tile = (lb, v, d) => `<div class="tile"><span class="lb">${lb}</span><b class="v">${v}</b><span class="d">${d}</span></div>`;
+  $('view').innerHTML = `
+  <div class="tiles">${tile('Αιτήματα κριτικής', a.n, `30 μέρες · ${b.n} σε 90`)}${tile('Βαθμολόγησαν', a.r, a.n ? `${Math.round(a.r / a.n * 100)}% όσων το έλαβαν` : 'κανένα αίτημα ακόμα')}${tile('Μέση βαθμολογία', a.r ? nf1(a.avg) : '–', b.r ? `90 μέρες: ${nf1(b.avg)}` : 'χωρίς βαθμολογίες')}${tile('Πήγαν στη Google', a.g, `30 μέρες · ${b.g} σε 90`)}</div>
+  <div class="split" style="align-items:start">
+    <section class="panel"><div class="panel-head"><h2>Βαθμολογίες και σχόλια</h2><span class="count">${rv.length}</span></div>
+      ${rv.length ? `<div class="feed">${rv.map((x) => `<div class="item" style="grid-template-columns:minmax(0,1fr)"><div><div class="who">${miniStars(x.rating)} ${x.google_clicked ? '<span class="chip ok">πήγε στη Google</span>' : ''}</div><div class="meta">${dt(x.rated_at)}</div>${x.comment ? `<p class="say">${esc(x.comment)}</p>` : ''}</div></div>`).join('')}</div>` : '<p class="soft" style="padding:8px 0">Καμία βαθμολογία ακόμα.</p>'}
+    </section>
+    <div style="display:grid;gap:18px">
+      <section class="panel"><h2>Κατανομή · 90 μέρες</h2><div style="display:grid;gap:8px;margin-top:14px">${dist.map(([n, k]) => `<div style="display:grid;grid-template-columns:18px minmax(0,1fr) 28px;gap:10px;align-items:center;font-size:14px"><span>${n}</span><span style="height:8px;border-radius:99px;background:var(--line);overflow:hidden"><i style="display:block;height:100%;width:${b.r ? Math.round(k / b.r * 100) : 0}%;background:var(--gold)"></i></span><span class="faint" style="text-align:right">${k}</span></div>`).join('')}</div></section>
+      <section class="panel"><h2>Αυτόματα SMS · αυτόν τον μήνα</h2><p class="soft" style="margin-top:8px">${sms.length} μηνύματα · ${parts} τμήματα · χρέωση ${eur(charge)}</p></section>
+      <section class="panel"><h2>${ic('lock')} Τι δεν βλέπει η Astra</h2><p class="soft" style="margin-top:8px">Πελάτες, τηλέφωνα, κείμενα μηνυμάτων, ραντεβού, αποδείξεις και καρτέλες ασθενών. Τα βλέπουν μόνο οι χρήστες της κλινικής. Το κλείδωμα γίνεται στη βάση δεδομένων, όχι μόνο στην οθόνη.</p></section>
+    </div>
+  </div>`;
 }
 async function smsPanel(clinics, allMsgs) {
   const el = $('smsPanel'); if (!el) return;
@@ -1379,17 +1419,18 @@ function openAccess(c) {
   };
 }
 async function viewAdmin() {
-  skyHead('Κλινικές', 'Μόνο για την Astra: νέοι πελάτες, links πρόσβασης και αιτήματα παρουσίασης από τη σελίδα.');
+  skyHead('Κλινικές', 'Μόνο για την Astra: νέοι πελάτες, links πρόσβασης και στατιστικά. Πελάτες, μηνύματα, ραντεβού και αποδείξεις κάθε κλινικής τα βλέπει μόνο η ίδια.');
   $('view').innerHTML = `<div class="panel"><div class="skel" style="height:220px"></div></div>`;
   const since = new Date(Date.now() - 30 * 864e5).toISOString();
   const monthStart = new Date(); monthStart.setDate(1); monthStart.setHours(0, 0, 0, 0);
-  const [{ data: clinics }, msgs, { data: reqs }, { data: members }, monthMsgs] = await Promise.all([
+  const prevMonth = new Date(monthStart.getFullYear(), monthStart.getMonth() - 1, 1).toISOString();
+  const [{ data: clinics }, rows, { data: reqs }, { data: members }] = await Promise.all([
     sb.from('clinics').select('id,name,brand_color,logo_data,created_at,google_review_url,sms_mode,sender_name,sender_requested,sender_note,sms_monthly_cap,sms_price,gbp_title,gbp_location,gbp_error,addons,addon_requests').order('created_at', { ascending: false }),
-    fetchAll(() => sb.from('messages').select('clinic_id,rating,created_at,kind').gte('created_at', since)),
+    fetchAll(() => sb.rpc('admin_message_stats', { since: since < prevMonth ? since : prevMonth })).catch(() => []),
     sb.from('demo_requests').select('*').order('created_at', { ascending: false }).limit(50),
     sb.from('clinic_users').select('clinic_id,role'),
-    fetchAll(() => sb.from('messages').select('clinic_id,channel,status,segments,cost,charge,delivered_at,sent_at,created_at').gte('created_at', new Date(monthStart.getFullYear(), monthStart.getMonth() - 1, 1).toISOString())),
   ]);
+  const msgs = rows.filter((x) => x.created_at >= since), monthMsgs = rows.filter((x) => x.created_at >= prevMonth);
   if (state.tab !== 'admin') return;
   const st = (id) => { const m = msgs.filter((x) => x.clinic_id === id && x.kind === 'review'), r = m.filter((x) => x.rating); return { n: m.length, r: r.length, avg: r.length ? r.reduce((a, x) => a + x.rating, 0) / r.length : 0 }; };
   const open = (reqs || []).filter((x) => !x.handled);
