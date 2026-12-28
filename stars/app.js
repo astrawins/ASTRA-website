@@ -169,6 +169,7 @@ async function boot() {
   if (!state.clinics.length) { showLogin(); $('loginMsg').textContent = 'Ο λογαριασμός δεν είναι συνδεδεμένος με κλινική.'; return; }
   const saved = localStorage.getItem('rv_clinic');
   state.clinic = state.clinics.find((c) => c.id === saved) || state.clinics[0];
+  if (state.isAdmin && SETUP_TRY) { const t = state.clinics.find((c) => /^ΔΟΚΙΜΗ/.test(c.name)); if (t) { state.clinic = t; state.tab = 'overview'; } }
   if (state.clinics.length > 1) {
     const sel = $('clinicSel'); sel.classList.remove('hide'); $('clinicName').classList.add('hide');
     sel.innerHTML = state.clinics.map((c) => `<option value="${c.id}">${esc(c.name)}</option>`).join('');
@@ -245,6 +246,7 @@ let navLast = '';
 const RETIRED = ['consulting', 'ergani', 'automations', 'assistant', 'leads'];
 // Προεπισκόπηση βασικού πακέτου: ?plan=basic δείχνει την κλινική όπως τη βλέπει πελάτης χωρίς πρόσθετα. Μόνο στην οθόνη, δεν αλλάζει τίποτα στη βάση.
 const BASIC = /[?&]plan=basic\b/.test(location.search);
+const SETUP_TRY = /[?&]setup=1\b/.test(location.search);
 const noRetired = (list) => { for (const c of list || []) { for (const k of RETIRED) { if (c.addons) delete c.addons[k]; if (c.addon_requests) delete c.addon_requests[k]; } if (BASIC) { c.addons = {}; c.addon_requests = {}; } } return list; };
 function buildNav() {
   const on = state.clinic?.addons || {};
@@ -3641,8 +3643,11 @@ const ONB_STAR = 'M50.0 8.0L61.5 36.2L91.8 38.4L68.5 58.0L75.9 87.6L50.0 71.5L24
 // Το αστέρι του στησίματος: γεμίζει από κάτω προς τα πάνω (p από 0 έως 1)
 const onbStar = (p = 1) => `<svg class="onb-star" viewBox="0 0 100 100" aria-hidden="true"><defs><clipPath id="onbClip"><rect id="onbLvl" x="0" y="${100 - 100 * p}" width="100" height="100"/></clipPath></defs><path class="st-bg" d="${ONB_STAR}"/><path class="st-fg" d="${ONB_STAR}" clip-path="url(#onbClip)"/></svg>`;
 const onbBurst = () => `<i class="onb-ring"></i>${Array.from({ length: 12 }, (_, i) => `<i class="onb-spark" style="--a:${i * 30}deg;--d:${i % 3 * 40}ms"></i>`).join('')}`;
-function openSetup(c) {
+// Δοκιμή της Astra (?setup=1): τρέχει όλη η ροή σαν νέος πελάτης, αλλά δεν γράφεται τίποτα στη βάση.
+function openSetup(real) {
   setupShown = true;
+  const trial = state.isAdmin && SETUP_TRY;
+  const c = trial ? { ...real, theme: null, website: '', google_review_url: '', phone: '', sender_requested: '', sender_name: '', logo_data: '', setup: null } : real;
   const a = { url: c.website || '', name: c.name || '', phone: c.phone || '', sender: c.sender_requested || '', google: c.google_review_url || '', tpl: c.review_template || '' };
   let found = null, theme = cleanTheme(c.theme), logo = '', logoUrl = '', q = 0;
   const wait = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -3654,7 +3659,7 @@ function openSetup(c) {
   const later = () => { applyTheme(state.clinic); close(); };
   // Κάθε οθόνη φεύγει προς τα πάνω και η επόμενη ανεβαίνει από κάτω
   const show = (html, wire) => {
-    const put = () => { el.innerHTML = `<div class="onb-card">${html}</div>`; el.scrollTop = 0; if (wire) wire(); const f = el.querySelector('[data-focus]'); if (f) setTimeout(() => f.focus({ preventScroll: true }), 380); };
+    const put = () => { el.innerHTML = `${trial ? '<span class="onb-try">Δοκιμή της Astra · δεν αποθηκεύεται τίποτα</span>' : ''}<div class="onb-card">${html}</div>`; el.scrollTop = 0; if (wire) wire(); const f = el.querySelector('[data-focus]'); if (f) setTimeout(() => f.focus({ preventScroll: true }), 380); };
     const old = el.querySelector('.onb-card');
     if (old) { old.classList.add('out'); setTimeout(put, 240); } else put();
   };
@@ -3773,14 +3778,14 @@ function openSetup(c) {
     if (logo) upd.logo_data = logo;
     if (a.tpl && a.tpl !== c.review_template) upd.review_template = a.tpl;
     if (a.sender && a.sender !== c.sender_name && a.sender !== c.sender_requested) { upd.sender_requested = a.sender; upd.sender_requested_at = new Date().toISOString(); }
-    const { error } = await sb.from('clinics').update(upd).eq('id', c.id);
+    const { error } = trial ? { error: null } : await sb.from('clinics').update(upd).eq('id', c.id);
     if (error) { if (g('obErr')) g('obErr').textContent = error.message; if (nb) nb.disabled = false; return; }
-    Object.assign(c, upd); applyTheme(c); render();
+    Object.assign(c, upd); applyTheme(c); if (!trial) render();
     const todo = [!a.google && 'Το link κριτικής Google: το βάζετε από τις Ρυθμίσεις.', upd.sender_requested && `Το όνομα αποστολέα «${esc(a.sender)}» είναι σε έγκριση. Θα το δείτε στις Ρυθμίσεις.`, !a.sender && !c.sender_name && 'Το όνομα αποστολέα SMS: το ζητάτε από τις Ρυθμίσεις.'].filter(Boolean);
     show(`<div class="onb-load"><div class="onb-starwrap done" id="obStar">${onbStar(1)}${onbBurst()}</div></div>
       <h1>Όλα έτοιμα</h1><p class="onb-sub">Ο λογαριασμός σας στήθηκε. Μπορείτε να ζητήσετε την πρώτη σας κριτική.</p>
       ${todo.length ? `<ul class="onb-todo">${todo.map((x) => `<li>${x}</li>`).join('')}</ul>` : ''}
-      <button class="gold onb-go" id="obDone" data-focus type="button">Πάμε στο dashboard</button>`, () => { g('obDone').onclick = close; });
+      <button class="gold onb-go" id="obDone" data-focus type="button">Πάμε στο dashboard</button>`, () => { g('obDone').onclick = () => { if (trial) applyTheme(state.clinic); close(); }; });
   };
   const had = !!theme; // το ύφος το έστησε ήδη η Astra: κατευθείαν καλωσόρισμα και ερωτήσεις
   if (had) welcomeStage(); else urlStage();
