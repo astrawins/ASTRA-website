@@ -108,6 +108,18 @@ html.themed .rx-item { background: var(--t-wash); }
 html.themed .rx-pre { background: var(--t-wash); }
 html.themed .eg-card { background: var(--t-wash); }
 html.themed .ai-turn { background: var(--t-wash); }
+html.themed .cal-who button, html.themed .free-chip { background: var(--t-wash); }
+html.themed .cal-head .ava { color: var(--t-on-accent); }
+html.themed .cal-head .ava:not([style]) { background: var(--t-wash); }
+html.themed .cal-off { background: repeating-linear-gradient(135deg, rgba(var(--t-ink-rgb), 0.07) 0 6px, rgba(var(--t-ink-rgb), 0.035) 6px 12px); }
+html.themed .cal-legend i.lg-pend { background: repeating-linear-gradient(135deg, var(--t-wash) 0 3px, var(--t-wash2) 3px 6px); }
+html.themed .cal-legend i.lg-done { background: var(--t-wash2); }
+html.themed .cal-legend i.lg-off { background: repeating-linear-gradient(135deg, rgba(var(--t-ink-rgb), 0.16) 0 3px, rgba(var(--t-ink-rgb), 0.06) 3px 6px); }
+html.themed .free-chip { color: var(--green); }
+html.themed .free-chip.off { background: var(--t-wash); }
+html.themed .onb-star .st-bg { fill: rgba(var(--t-ink-rgb), 0.16); stroke: rgba(var(--t-ink-rgb), 0.16); }
+html.themed .onb-logo { background: rgba(var(--t-ink-rgb), 0.1); }
+html.themed .onb-how video { background: var(--t-wash2); }
 
 /* Σταθεροί κανόνες θέματος (γραμμένοι με το χέρι) */
 html.themed body, html.themed button, html.themed input, html.themed select, html.themed textarea { font-family: var(--font); }
@@ -122,6 +134,9 @@ html.themed:not(.embed) #app .nav button.on::before { background: var(--gold); }
 html.themed .rail-brand.logo { padding: 6px 10px 20px; justify-content: center; }
 html.themed .rail-brand.logo img { max-width: 150px; max-height: 84px; object-fit: contain; }
 html.themed .starrow svg { fill: var(--gold); }
+html.themed .mini-stars svg.on { fill: var(--gold); }
+html.themed .item.alarm .mini-stars svg.on { fill: var(--red); }
+html.themed .chip.gold { color: var(--gold-deep); }
 html.themed .t-rate::after { display: none; }
 html.themed .skel { background: var(--t-wash); }
 html.themed.t-thin :is(h1, h2, h3, b, strong, .ov-title, .big b, .ring-num b, .flow b, .tile b) { font-weight: var(--t-wt-strong); }
