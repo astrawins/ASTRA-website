@@ -392,7 +392,7 @@ function wireRedeem() {
   };
   $('rbtn').onclick = go; inp.onkeydown = (e) => { if (e.key === 'Enter') go(); };
 }
-const needsReminder = (m) => !m.rating && !m.reminded_at && m.contacts?.phone && (m.status === 'sent') && Date.now() - new Date(m.sent_at || m.created_at) > 864e5 && Date.now() - new Date(m.sent_at || m.created_at) < 14 * 864e5;
+const needsReminder = (m) => !m.rating && !m.google_clicked_at && !m.reminded_at && m.contacts?.phone && (m.status === 'sent') && Date.now() - new Date(m.sent_at || m.created_at) > 864e5 && Date.now() - new Date(m.sent_at || m.created_at) < 14 * 864e5;
 function skyHead(title, sub) { $('skyBody').innerHTML = `<div class="page-head"><h1>${title}</h1>${sub ? `<p>${sub}</p>` : ''}</div>`; }
 
 // ---------- Δεδομένα κριτικών ----------
@@ -433,6 +433,9 @@ async function viewOverview() {
   const cur = inPeriod(all, days), prev = inPeriod(all, days, 1);
   const rated = cur.filter((m) => m.rating), prevRated = prev.filter((m) => m.rating);
   const avg = rated.length ? rated.reduce((a, m) => a + m.rating, 0) / rated.length : 0;
+  // Από 29/12/2026 το link κριτικής ανοίγει κατευθείαν τη Google: χωρίς δικές μας βαθμολογίες η Σύνοψη δείχνει τη βαθμολογία της Google.
+  const direct = !!state.clinic.google_review_url && !rated.length, gAvg = Number(state.clinic.gbp_rating) || 0;
+  const showAvg = direct ? gAvg : avg, hasNum = direct ? gAvg > 0 : rated.length > 0;
   const pavg = prevRated.length ? prevRated.reduce((a, m) => a + m.rating, 0) / prevRated.length : 0;
   const dist = [5, 4, 3, 2, 1].map((s) => [s, rated.filter((m) => m.rating === s).length]);
   const maxd = Math.max(1, ...dist.map((d) => d[1]));
@@ -469,12 +472,12 @@ async function viewOverview() {
 
   $('view').innerHTML = `${onboard}<div class="bento">
     <section class="tile t-rate">
-      <div class="tile-lab">Μέση βαθμολογία · ${pLabel}</div>
-      <div class="big"><b class="num" id="avgNum" ${rated.length ? '' : 'style="opacity:.25"'}>${rated.length ? nf1(reduced ? avg : 0) : '0,0'}</b><span class="outof">/5</span></div>
-      <div class="starrow lg" aria-label="${rated.length ? nf1(avg) : 'Καμία'} στα 5"><span class="base" style="display:flex;gap:6px">${[1, 2, 3, 4, 5].map(() => starSvg()).join('')}</span><span class="fillr" id="fillr" style="width:0">${[1, 2, 3, 4, 5].map(() => starSvg()).join('')}</span></div>
-      <p class="rate-meta">${rated.length ? `<b>${rated.length}</b> ${rated.length === 1 ? 'βαθμολογία' : 'βαθμολογίες'}` : 'Καμία βαθμολογία ακόμα'}${delta != null ? ` <span class="delta ${delta > 0.05 ? 'up' : delta < -0.05 ? 'down' : ''}">${delta > 0.05 ? '▲' : delta < -0.05 ? '▼' : '='} ${nf1(Math.abs(delta))}</span>` : ''}</p>
-      ${c.gbp_location && c.gbp_rating ? `<button class="g-line" id="gLine">${ic('google')}<span>Στη Google: <b>${nf1(Number(c.gbp_rating))}★</b> · ${(c.gbp_count || 0).toLocaleString('el-GR')} κριτικές</span>${ic('chev')}</button>` : ''}
-      <div class="dist">${dist.map(([s, n]) => `<div class="r ${s <= 2 ? 'low' : ''}"><span>${s}</span><span class="track"><i data-w="${(100 * n) / maxd}"></i></span><b class="num">${n}</b></div>`).join('')}</div>
+      <div class="tile-lab">${direct ? 'Βαθμολογία στη Google' : `Μέση βαθμολογία · ${pLabel}`}</div>
+      <div class="big"><b class="num" id="avgNum" ${hasNum ? '' : 'style="opacity:.25"'}>${hasNum ? nf1(reduced ? showAvg : 0) : '0,0'}</b><span class="outof">/5</span></div>
+      <div class="starrow lg" aria-label="${hasNum ? nf1(showAvg) : 'Καμία'} στα 5"><span class="base" style="display:flex;gap:6px">${[1, 2, 3, 4, 5].map(() => starSvg()).join('')}</span><span class="fillr" id="fillr" style="width:0">${[1, 2, 3, 4, 5].map(() => starSvg()).join('')}</span></div>
+      <p class="rate-meta">${direct ? (gAvg ? `<b>${(c.gbp_count || 0).toLocaleString('el-GR')}</b> κριτικές στη Google` : 'Συνδέστε το Google για να φαίνεται εδώ η βαθμολογία σας') : rated.length ? `<b>${rated.length}</b> ${rated.length === 1 ? 'βαθμολογία' : 'βαθμολογίες'}` : 'Καμία βαθμολογία ακόμα'}${delta != null ? ` <span class="delta ${delta > 0.05 ? 'up' : delta < -0.05 ? 'down' : ''}">${delta > 0.05 ? '▲' : delta < -0.05 ? '▼' : '='} ${nf1(Math.abs(delta))}</span>` : ''}</p>
+      ${c.gbp_location && c.gbp_rating ? `<button class="g-line" id="gLine" ${direct ? 'style="display:none"' : ''}>${ic('google')}<span>Στη Google: <b>${nf1(Number(c.gbp_rating))}★</b> · ${(c.gbp_count || 0).toLocaleString('el-GR')} κριτικές</span>${ic('chev')}</button>` : ''}
+      <div class="dist" ${direct ? 'style="display:none"' : ''}>${dist.map(([s, n]) => `<div class="r ${s <= 2 ? 'low' : ''}"><span>${s}</span><span class="track"><i data-w="${(100 * n) / maxd}"></i></span><b class="num">${n}</b></div>`).join('')}</div>
     </section>
 
     <section class="tile t-goal">
@@ -492,10 +495,10 @@ async function viewOverview() {
         <div><b class="num">${reqs.length + qr.length}</b><span>Αιτήματα${qr.length ? ` <em>${qr.length} QR</em>` : ''}</span></div>
         <i>${ic('chev')}</i>
         <div><b class="num">${opened.length + qr.length}</b><span>Άνοιξαν <em>${pct(opened.length + qr.length, reqs.length + qr.length)}</em></span></div>
+        ${direct ? '' : `        <i>${ic('chev')}</i>
+        <div><b class="num">${ratedReq.length + qr.filter((m) => m.rating).length}</b><span>Βαθμολόγησαν <em>${pct(ratedReq.length + qr.filter((m) => m.rating).length, reqs.length + qr.length)}</em></span></div>`}
         <i>${ic('chev')}</i>
-        <div><b class="num">${ratedReq.length + qr.filter((m) => m.rating).length}</b><span>Βαθμολόγησαν <em>${pct(ratedReq.length + qr.filter((m) => m.rating).length, reqs.length + qr.length)}</em></span></div>
-        <i>${ic('chev')}</i>
-        <div><b class="num">${g.length}</b><span>Google <em>${pct(g.length, rated.length)}</em></span></div>
+        <div><b class="num">${g.length}</b><span>Google <em>${pct(g.length, direct ? reqs.length + qr.length : rated.length)}</em></span></div>
       </div>
       ${remind.length ? `<button class="nudge" id="nudge">${ic('bell')}<span><b>${remind.length}</b> ${remind.length === 1 ? 'πελάτης δεν απάντησε' : 'πελάτες δεν απάντησαν'} · στείλτε υπενθύμιση</span>${ic('chev')}</button>` : ''}
     </section>
@@ -532,12 +535,12 @@ async function viewOverview() {
 
   // Η μία «στιγμή» κίνησης: ο αριθμός μετράει, τα αστέρια γεμίζουν, ο δακτύλιος κλείνει
   requestAnimationFrame(() => requestAnimationFrame(() => {
-    $('fillr') && ($('fillr').style.width = `${(avg / 5) * 100}%`);
+    $('fillr') && ($('fillr').style.width = `${(showAvg / 5) * 100}%`);
     $('ringFg') && ($('ringFg').style.strokeDashoffset = $('ringFg').dataset.off);
     document.querySelectorAll('.dist i').forEach((i) => (i.style.width = i.dataset.w + '%'));
-    if (!reduced && rated.length) {
+    if (!reduced && hasNum) {
       const t0 = performance.now(), el = $('avgNum');
-      const step = (t) => { const k = Math.min(1, (t - t0) / 1100), e = 1 - Math.pow(2, -10 * k); el.textContent = nf1(avg * (k === 1 ? 1 : e)); if (k < 1) requestAnimationFrame(step); };
+      const step = (t) => { const k = Math.min(1, (t - t0) / 1100), e = 1 - Math.pow(2, -10 * k); el.textContent = nf1(showAvg * (k === 1 ? 1 : e)); if (k < 1) requestAnimationFrame(step); };
       requestAnimationFrame(step);
     }
   }));
@@ -560,7 +563,7 @@ function sheetShell(title, sub, body) {
   d.showModal();
 }
 function openQrSheet() {
-  sheetShell('QR για το γκισέ', 'Ο πελάτης σκανάρει με την κάμερα, βάζει αστέρια και σχόλιο. Χωρίς SMS, χωρίς κόστος.',
+  sheetShell('QR για το γκισέ', state.clinic.google_review_url ? 'Ο πελάτης σκανάρει με την κάμερα και ανοίγει κατευθείαν η κριτική σας στη Google. Χωρίς SMS, χωρίς κόστος.' : 'Ο πελάτης σκανάρει με την κάμερα, βάζει αστέρια και σχόλιο. Χωρίς SMS, χωρίς κόστος.',
     `<div class="qr-sheet"><div class="qr-box" id="qrMini"></div><div class="row" style="justify-content:center"><button class="pri" id="qrPrint">${ic('print')}Αφίσα για εκτύπωση</button><button class="ghost" id="qrCopy">${ic('link')}Αντιγραφή link</button></div></div>`);
   renderQr($('qrMini'));
   $('qrPrint').onclick = printPoster;
@@ -660,7 +663,7 @@ function wireItems(root) {
 
 // ---------- Κριτικές ----------
 async function viewReviews() {
-  skyHead('Κριτικές', 'Κάθε αίτημα, κάθε βαθμός, κάθε σχόλιο. Τα παράπονα έρχονται πρώτα σε εσάς.');
+  skyHead('Κριτικές', state.clinic?.google_review_url ? 'Κάθε αίτημα που στείλατε: ποιος το άνοιξε και ποιος πήγε στη Google.' : 'Κάθε αίτημα, κάθε βαθμός, κάθε σχόλιο. Τα παράπονα έρχονται πρώτα σε εσάς.');
   $('view').innerHTML = `<section class="panel"><div class="skel" style="height:280px"></div></section>`;
   let all; try { all = await loadReviews(); } catch (e) { $('view').innerHTML = `<div class="panel">${esc(e.message)}</div>`; return; }
   if (state.tab !== 'reviews') return;
@@ -669,6 +672,13 @@ async function viewReviews() {
     low: ['1–3 ★', (m) => m.rating && m.rating <= 3], top: ['5 ★', (m) => m.rating === 5],
     wait: ['Χωρίς απάντηση', (m) => !m.rating], remind: ['Για υπενθύμιση', needsReminder], qr: ['Από QR', (m) => m.channel === 'qr'],
   };
+  // Άμεση ροή προς Google (29/12/2026): χωρίς δικές μας βαθμολογίες τα φίλτρα αστεριών δεν έχουν νόημα.
+  if (state.clinic.google_review_url && !all.some((m) => m.rating)) {
+    for (const k of ['open', 'low', 'top', 'wait', 'qr']) delete F[k];
+    F.g = ['Πήγαν στη Google', (m) => !!m.google_clicked_at]; F.nog = ['Δεν το άνοιξαν', (m) => !m.opened_at && !m.google_clicked_at];
+    const rm = F.remind; delete F.remind; F.remind = rm;
+    if (!F[state.filter]) state.filter = 'all';
+  }
   $('view').innerHTML = `<section class="panel">
     <div class="toolbar">
       <div class="chips" id="chips">${Object.entries(F).map(([k, [l, f]]) => `<button data-f="${k}" class="${state.filter === k ? 'on' : ''}">${l} <span class="n">${all.filter(f).length}</span></button>`).join('')}</div>
