@@ -128,7 +128,7 @@ const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
 })();
 
 const stage = $('stage');
-const dead = (msg = 'Αυτός ο σύνδεσμος δεν είναι πια ενεργός.') => { stage.innerHTML = `<div class="fade">${star('big-star')}<h1 style="font-size:32px">${msg}</h1><p class="sub">Αν θέλετε να μας πείτε κάτι, επικοινωνήστε απευθείας με την κλινική.</p></div>`; };
+const dead = (msg = 'Αυτός ο σύνδεσμος δεν είναι πια ενεργός.') => { stage.innerHTML = `<div class="done fade">${star('big-star')}<h1 style="font-size:32px">${msg}</h1><p class="sub">Αν θέλετε να μας πείτε κάτι, επικοινωνήστε απευθείας με την κλινική.</p></div>`; };
 if (SUPABASE_URL.includes('YOUR-PROJECT')) { dead(); throw 0; }
 
 const qs = new URLSearchParams(location.search);
@@ -140,7 +140,7 @@ if (!m) { dead(); throw 0; }
 
 // Οδηγία 29/12/2026: το link κριτικής ανοίγει κατευθείαν τη Google. Τα αστέρια εδώ μένουν μόνο για κλινική χωρίς link Google.
 if (m.kind !== 'reactivation' && m.google_review_url) {
-  stage.innerHTML = `<div class="fade">${star('big-star')}<h1 style="font-size:32px">Σας μεταφέρουμε στη Google…</h1><p class="sub"><a href="${esc(m.google_review_url)}" style="color:inherit">Πατήστε εδώ αν δεν ανοίξει.</a></p></div>`;
+  stage.innerHTML = `<div class="done fade">${star('big-star')}<h1 style="font-size:32px">Σας μεταφέρουμε στη Google…</h1><p class="sub"><a href="${esc(m.google_review_url)}" style="color:inherit">Πατήστε εδώ αν δεν ανοίξει.</a></p></div>`;
   if (t) { try { await sb.rpc('public_click', { t, what: 'google' }); } catch {} }
   location.replace(m.google_review_url); throw 0;
 }
