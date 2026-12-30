@@ -28,6 +28,8 @@ const QUERY = {
   archive_leads: 'archive_leads?select=*&order=updated_at.desc&limit=5000',
   cg_leads: 'cg_leads?select=*&order=created_at.desc&limit=5000',
   cg_finance: 'cg_finance?select=*&order=date.desc&limit=5000',
+  cg_pipeline: 'cg_pipeline?select=*&order=updated_at.desc&limit=5000',
+  cg_pipeline_events: 'cg_pipeline_events?select=*&order=at.desc&limit=20000',
   daily_log: 'daily_log?select=*&order=day.desc&limit=400',
   lead_upsells: 'lead_upsells?select=*&order=sale_date.desc&limit=5000',
 };
@@ -35,7 +37,7 @@ const QUERY = {
 export async function loadAll() {
   const keys = Object.keys(QUERY);
   // blocked_leads / archive_leads: προαιρετικοί πίνακες (migrations 0047/0048) — αν λείπει ακόμη, η εφαρμογή δουλεύει κανονικά
-  const res = await Promise.all(keys.map((k) => rest(QUERY[k]).catch((e) => { if (k === 'blocked_leads' || k === 'archive_leads' || k === 'cg_leads' || k === 'cg_finance' || k === 'daily_log' || k === 'lead_upsells') return []; throw e; })));
+  const res = await Promise.all(keys.map((k) => rest(QUERY[k]).catch((e) => { if (k === 'blocked_leads' || k === 'archive_leads' || k === 'cg_leads' || k === 'cg_finance' || k === 'cg_pipeline' || k === 'cg_pipeline_events' || k === 'daily_log' || k === 'lead_upsells') return []; throw e; })));
   return Object.fromEntries(keys.map((k, i) => [k, res[i].map(rowOut)]));
 }
 

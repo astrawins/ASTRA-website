@@ -11,6 +11,7 @@ import { sendEmail, welcomeEmail, billingEmail, reportEmail, startEmail, videoEm
 import { metaInsights } from '/app/shared/integrations.js';
 import * as gcal from '/app/shared/gcal.js';
 import { VIDEO_CATS, VIDEO_IDEAS } from './video-ideas.js';
+import { initPipeline, renderPipeline } from './pipeline.js';
 import {
   esc, eur, num, parseNum, todayISO, monthKey, nowMonth, mLabel, lastMonths,
   STATUS, CATS, uid, toast, quarterOf, addDays, downloadCSV, ACC_CATEGORIES, accCategory, PAY_METHODS, FX_RATES, DOC_TYPES, deductibleVat,
@@ -77,7 +78,7 @@ async function refresh() {
     const all = await data.loadAll();
     S.clinics = all.clinics; S.leads = all.leads; S.camps = all.campaigns; S.finAll = all.finance; S.fin = all.finance.filter((f) => String(f.date || '') >= '2026-10-10'); /* Οικονομικά: μετράμε από την 1η καμπάνια (10/10/2026)· τα παλιότερα μένουν στη βάση και πάνε μόνο στον λογιστή */
     S.rec = all.recurring || []; S.act = all.activity || []; S.tasks = all.tasks || []; S.cr = all.creatives || [];
-    S.stats = all.monthly_stats || []; S.trash = all.trash || []; S.acct = all.accountant || []; S.clog = all.client_log || []; S.billing = all.billing || []; S.subs = all.subscriptions || []; S.calls = all.call_log || []; S.blocked = all.blocked_leads || []; S.archive = all.archive_leads || []; S.cgLeads = all.cg_leads || []; S.cgFin = all.cg_finance || [];
+    S.stats = all.monthly_stats || []; S.trash = all.trash || []; S.acct = all.accountant || []; S.clog = all.client_log || []; S.billing = all.billing || []; S.subs = all.subscriptions || []; S.calls = all.call_log || []; S.blocked = all.blocked_leads || []; S.archive = all.archive_leads || []; S.cgLeads = all.cg_leads || []; S.cgFin = all.cg_finance || []; S.pipeline = all.cg_pipeline || []; S.pipelineEv = all.cg_pipeline_events || [];
     S.dlog = all.daily_log || []; S.ups = all.lead_upsells || [];
     { // Κλινικές «DEMO…» (παρουσιάσεις σε πελάτες): τα leads/καμπάνιες/upsells/στατιστικά τους ΔΕΝ μπαίνουν στο dashboard της ομάδας (οδηγία 8/12/2026)
       const demo = new Set(S.clinics.filter((c) => /^DEMO/i.test(c.name || '')).map((c) => c.id));
@@ -255,8 +256,8 @@ function applyRoles() {
 }
 
 /* ============ tabs ============ */
-const TABS = ['leads', 'today', 'tasks', 'calendar', 'overview', 'clinics', 'calls', 'campaigns', 'finance', 'clinicgrowth', 'stars', 'goals', 'videoads', 'reports', 'settings'];
-const TAB_LABELS = { today: 'Σήμερα', tasks: 'Tasks', calendar: 'Ημερολόγιο', overview: 'Επισκόπηση', clinics: 'Κλινικές', leads: 'Leads', calls: 'Στατιστικά κλήσεων', campaigns: 'Campaigns', finance: 'Οικονομικά', clinicgrowth: 'astra leads', stars: 'astra stars', goals: 'GOALS', videoads: 'Video ads', reports: 'Αναφορές', settings: 'Ρυθμίσεις' };
+const TABS = ['leads', 'today', 'tasks', 'calendar', 'overview', 'clinics', 'calls', 'campaigns', 'finance', 'clinicgrowth', 'pipeline', 'stars', 'goals', 'videoads', 'reports', 'settings'];
+const TAB_LABELS = { today: 'Σήμερα', tasks: 'Tasks', calendar: 'Ημερολόγιο', overview: 'Επισκόπηση', clinics: 'Κλινικές', leads: 'Leads', calls: 'Στατιστικά κλήσεων', campaigns: 'Campaigns', finance: 'Οικονομικά', clinicgrowth: 'astra leads', pipeline: 'Pipeline', stars: 'astra stars', goals: 'GOALS', videoads: 'Video ads', reports: 'Αναφορές', settings: 'Ρυθμίσεις' };
 /* Οι καρτέλες Tasks και Campaigns βγήκαν από το μενού (οδηγία 4/12/2026)· παλιά links (#tasks, #campaigns) πάνε αλλού. */
 const GONE_TABS = { today: 'leads', tasks: 'leads', campaigns: 'finance', overview: 'leads', videoads: 'leads' }; // + Video ads (16/12/2026): η καρτέλα βγήκε από το μενού, ο κώδικας μένει // + Σήμερα (4/12/2026): τα meetings της ημέρας έρχονται με email 07:30 // + Επισκόπηση (4/12/2026): τα γραφήματά της πήγαν στα Οικονομικά
 function showTab(t) {
@@ -6075,6 +6076,7 @@ function renderAll() {
   if (activeTab === 'campaigns') { renderCamps(); renderCreatives(); }
   if (activeTab === 'finance') renderFin();
   if (activeTab === 'clinicgrowth') renderCG();
+  if (activeTab === 'pipeline') renderPipeline();
   if (activeTab === 'goals') renderGoals();
   if (activeTab === 'videoads') renderVideoAds();
   if (activeTab === 'reports') { renderReport(); renderStatsArchive(); }
@@ -6084,6 +6086,7 @@ $('btnRefresh').onclick = refresh;
 /* Σε cloud mode, ήπιο auto-refresh για να βλέπει η ομάδα τις αλλαγές των άλλων. */
 if (CONFIG.backend === 'supabase') setInterval(refresh, 60_000);
 
+initPipeline({ S, data, toast, esc, $ });
 initTab();
 renderAll();
 refresh();

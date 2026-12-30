@@ -41,6 +41,7 @@
       <button data-tab="calls"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M3.5 2h2.2l1.1 2.8-1.4 1a7 7 0 0 0 3.8 3.8l1-1.4 2.8 1.1v2.2a1.5 1.5 0 0 1-1.6 1.5A11 11 0 0 1 2 3.6 1.5 1.5 0 0 1 3.5 2Z"/><path d="M10.5 2.5v4M12.5 4v2.5M14.5 1.5v5"/></svg>Στατιστικά κλήσεων</button>
       <button data-tab="finance"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6"><circle cx="8" cy="8" r="6.2"/><path d="M10.4 5.8A2.9 2.9 0 0 0 5.4 8a2.9 2.9 0 0 0 5 2.2M4.6 7.1h3.6M4.6 9h3.6"/></svg>Οικονομικά</button>
       <button data-tab="clinicgrowth"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6"><rect x="1.8" y="2.5" width="12.4" height="9" rx="1.5"/><path d="M5.5 14h5M8 11.5V14M4.5 8.5l2.2-2.2 1.8 1.6 3-3"/></svg>astra leads <span class="chip plain" id="cgCount" style="display:none"></span></button>
+      <button data-tab="pipeline"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M2 3h12l-4.5 5v4.5l-3 1.5V8z"/></svg>Pipeline</button>
       <button data-tab="stars"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"><path d="M8 1.9l1.8 3.7 4.1.6-3 2.9.7 4.1L8 11.3l-3.6 1.9.7-4.1-3-2.9 4.1-.6z"/></svg>astra stars</button>
       <button data-tab="goals"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6"><circle cx="8" cy="8" r="6"/><circle cx="8" cy="8" r="3.2"/><circle cx="8" cy="8" r=".6" fill="currentColor"/></svg>GOALS</button>
       <button data-tab="reports"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M4 2h6l3 3v9H4z"/><path d="M10 2v3h3M6.5 9h3.5M6.5 11.5h3.5"/></svg>Αναφορές</button>
@@ -498,6 +499,28 @@
       <div class="card tablewrap" id="cgMonths"></div>
     </section>
 
+    <!-- ================= PIPELINE (astra prospects) ================= -->
+    <section id="tab-pipeline" hidden>
+      <style>
+        #tab-pipeline .plt{display:grid;grid-template-columns:92px 1fr auto;gap:12px;align-items:start;padding:10px 14px;border-bottom:1px solid var(--hair);cursor:pointer}
+        #tab-pipeline .plt:last-child{border-bottom:0}
+        #tab-pipeline .plt-when{font-weight:700;font-size:15px}
+        #tab-pipeline .plt-act{display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end}
+        #tab-pipeline .plmsg,#plModal .plmsg{margin-top:6px;padding:8px 10px;background:var(--card2);border-radius:8px;font-size:13.5px;white-space:pre-wrap}
+        #tab-pipeline .clsubs{display:flex;flex-wrap:wrap;gap:6px}
+        #plModal .pltl div{padding:5px 0;border-bottom:1px dashed var(--hair);font-size:13.5px}
+        #plModal p{margin:6px 0;font-size:14px;line-height:1.45}
+        @media (max-width:800px){#tab-pipeline .plt{grid-template-columns:70px 1fr}#tab-pipeline .plt-act{grid-column:1/-1;justify-content:flex-start}}
+      </style>
+      <div class="pagehead"><div><h2>Pipeline</h2><div class="sub">Τα δικά μας prospects της astra: πού βρίσκεται ο καθένας, τι ειπώθηκε, ποια είναι η επόμενη κίνηση και τι θα του πούμε. Το κρατάει ενημερωμένο ο pipeline agent· ο Πέτρος εγκρίνει κάθε μήνυμα πριν φύγει.</div></div></div>
+      <div class="tiles" id="plTiles"></div>
+      <h3 class="sectionhead">Σήμερα</h3>
+      <div class="card" id="plToday"></div>
+      <h3 class="sectionhead">Prospects <span class="chip plain" id="plCount"></span><input id="plSearch" placeholder="Αναζήτηση όνομα / τηλ." style="margin-left:auto;max-width:240px"></h3>
+      <div class="clsubs" id="plFilter" style="margin-bottom:10px"></div>
+      <div class="card tablewrap" id="plBody"></div>
+    </section>
+
     <!-- ================= VIDEO ADS ================= -->
     <section id="tab-videoads" hidden>
       <div class="pagehead"><div><h2>Video ads</h2><div class="sub">Vault ιδεών για laser video ads · διάλεξε ανά κλινική τι θα γυρίσουμε. Οι επιλογές αποθηκεύονται για όλη την ομάδα.</div></div></div>
@@ -682,6 +705,12 @@
 </div>
 
 <!-- Event modal (Google Calendar) -->
+<div class="modalback" id="plModal" hidden>
+  <div class="modal" role="dialog" aria-modal="true" aria-labelledby="plTitle" style="max-width:720px">
+    <div class="mhead"><h3 id="plTitle">Prospect</h3><button class="x" id="plClose" aria-label="Κλείσιμο">✕</button></div>
+    <div id="plModalBody"></div>
+  </div>
+</div>
 <div class="modalback" id="dayModal" hidden>
   <div class="modal" role="dialog" aria-modal="true" aria-labelledby="dayTitle" style="max-width:520px">
     <div class="mhead"><h3 id="dayTitle">Ημέρα</h3><button class="x" id="dayClose" aria-label="Κλείσιμο">✕</button></div>
